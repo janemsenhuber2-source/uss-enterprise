@@ -169,7 +169,10 @@
   border-color: #6bd5ff;
   background: #184567;
 }
-#contacts .drone {
+#contacts .guardian {
+  color: #a4e6ff;
+}
+#contacts :is(.drone, .dart, .gunner) {
   color: #ffc194;
 }
 #contacts .foundry {
@@ -1131,5 +1134,14 @@
   #finale .choices button {
     padding: 0 8px;
     font-size: 14px;
+  }
+}
+/* "Abbrechen" is longer than "Cancel" and needs more room beside the route. */
+:lang(de) #interface.travelling #course:has(#abort:not([hidden])) {
+  padding-right: 140px;
+}
+@media (pointer: coarse), (max-width: 570px), (max-height: 370px) {
+  :lang(de) #interface.travelling #course:has(#abort:not([hidden])) {
+    padding-right: 114px;
   }
 }

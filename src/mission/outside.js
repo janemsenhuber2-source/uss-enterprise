@@ -187,7 +187,7 @@ export function createOutside(scene) {
   const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
   // The material is shared, so each hull sets its own damage as it is drawn.
-  const sturdy = { drone: 60, veil: 200, foundry: 165 }
+  const sturdy = new Set(['drone', 'veil', 'foundry'])
   for (const mesh of hulls)
     mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, material) => {
       harm.value = mesh.userData.harm || 0
@@ -239,6 +239,7 @@ export function createOutside(scene) {
   loot.onBeforeRender = hulls[0].onBeforeRender
   const lance = beam('#c07bff', 1.5)
   const bolts = Array.from({ length: 8 }, () => beam('#ff8a2b', 0.62))
+  const covers = Array.from({ length: 4 }, () => beam('#5fd4ff', 0.16))
 
   // 0 is an explosion, 1 the target bracket, 2 a ripple on the shields.
   const card = new T.PlaneGeometry(2, 2, 16, 16)
@@ -396,11 +397,11 @@ export function createOutside(scene) {
           c = state.contacts[i]
         mesh.visible = !!c && !hidden && c.kind !== 'front'
         if (!mesh.visible) continue
-        mesh.geometry = shapes[c.kind]
+        mesh.geometry = shapes[c.role || c.kind]
         mesh.material = c.kind === 'veil' ? cloak : solid
         if (c.kind === 'veil') fade.value = c.fade
         mesh.scale.setScalar(size[c.kind])
-        mesh.userData.harm = sturdy[c.kind] ? Math.max(0, 1 - c.hp / sturdy[c.kind]) : 0
+        mesh.userData.harm = sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
         locate(c, state.yaw, sky, mesh.position)
         const spin = reduced ? 0 : t
         if (c.kind === 'drone') mesh.rotation.set(0.12 * Math.sin(spin + c.id), 0.5 * Math.sin(spin * 0.4 + c.id), 0.2 * Math.sin(spin * 0.7 + c.id * 2))
@@ -423,6 +424,17 @@ export function createOutside(scene) {
         loot.position.y -= 1.7
         loot.scale.setScalar(1.05)
         loot.rotation.set(0.1, reduced ? 0.4 : 0.4 + 0.3 * Math.sin(t * 0.9), 0.08)
+      }
+      // Thin lines lead from the guardian to everybody it covers.
+      const guardian = state.contacts.find((c) => c.role === 'guardian')
+      const wards = guardian ? state.contacts.filter(game.guarded) : []
+      for (let i = 0; i < covers.length; i++) {
+        covers[i].visible = !!wards[i] && !hidden
+        if (!covers[i].visible) continue
+        const u = covers[i].material.uniforms
+        locate(guardian, state.yaw, sky, u.from.value)
+        locate(wards[i], state.yaw, sky, u.to.value)
+        u.power.value = reduced ? 0.5 : 0.5 + 0.15 * Math.sin(t * 3 + i * 2)
       }
       const freighter = state.contacts.find((c) => c.kind === 'freighter')
       const post = state.contacts.find((c) => c.kind === 'post')
@@ -495,7 +507,8 @@ export function createOutside(scene) {
           mesh = bolts[i]
         mesh.visible = !!shot && !hidden
         if (!mesh.visible) continue
-        const { from, to } = mesh.material.uniforms
+        const { from, to, width } = mesh.material.uniforms
+        width.value = shot.blow > 20 ? 1.25 : shot.blow < 10 ? 0.4 : 0.62
         locate(shot.from, state.yaw, sky, point)
         to.value.set(0, 0.4, -22)
         from.value.lerpVectors(point, to.value, shot.t)

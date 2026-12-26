@@ -89,6 +89,73 @@ function drone() {
   clad(list, 11, 15, 1.12, -1, 0.75, [dark, bone, rust], 0.3)
   return list
 }
+// Three drones with a trade, bolted together from the same scrap.
+// The dart is all engine: a thin wedge between two long burners.
+function dart() {
+  const rust = '#7a3d24',
+    bone = '#a39880',
+    dark = '#26262b',
+    list = [
+      part(new T.ConeGeometry(0.62, 3.6, 4), rust, (g) => g.rotateY(Math.PI / 4).scale(1.25, 1, 0.55).rotateX(ahead).translate(0, 0, 0.6), { plate: 0.34 }),
+      part(box(0.9, 0.42, 1.2), dark, at(0, 0.06, -1.1), { plate: 0.24 }),
+      part(ball(0.2), '#ffa531', at(0, 0.24, 1.1), lit),
+      part(box(0.08, 0.9, 1), bone, (g) => g.rotateX(-0.35).translate(0, 0.62, -1.2), { plate: 0.26 }),
+    ]
+  for (const x of [-1, 1]) list.push(
+    part(turned([[0.02, 1.5], [0.2, 1.36], [0.3, 0.9], [0.3, -0.9], [0.4, -1.2], [0.3, -1.2], [0.24, -0.9]], 20), bone, (g) => g.rotateX(ahead).translate(x * 1.15, -0.08, -0.5), { plate: 0.3 }),
+    part(tube(0.25, 0.25, 0.05, 18), '#ffb25a', (g) => g.rotateX(ahead).translate(x * 1.15, -0.08, -1.5), lit),
+    part(ball(0.13), '#ff6d28', at(x * 1.15, -0.08, 1.02), lit),
+    part(box(1.2, 0.09, 0.8), rust, (g) => g.rotateZ(x * 0.16).translate(x * 0.62, -0.06, -0.5), { plate: 0.24 }),
+    part(box(1.5, 0.06, 0.5), dark, (g) => g.rotateY(x * 0.5).rotateZ(x * -0.3).translate(x * 1.95, -0.3, -0.9), { plate: 0.2 }),
+  )
+  clad(list, 19, 7, 0.42, -1.5, -0.7, [dark, bone], 0.22)
+  return list
+}
+// The guardian carries a ring of emitters, held off its hull by four spokes.
+function guardian() {
+  const rust = '#7a3d24',
+    bone = '#a39880',
+    steel = '#4d5a66',
+    list = [
+      part(turned([[0.02, -1], [0.7, -0.86], [0.96, -0.3], [0.96, 0.3], [0.7, 0.8], [0.3, 0.95]], 26), rust, (g) => g.rotateX(ahead), { plate: 0.36 }),
+      part(ball(0.36), '#8fe6ff', at(0, 0, 0.86), lit),
+      part(ring(0.5, 0.09, 28), bone, at(0, 0, 0.88), { plate: 0.2 }),
+      part(ring(2.15, 0.17, 64), steel, () => {}, { plate: 0.3 }),
+      part(ring(2.15, 0.05, 64), '#6fdcff', at(0, 0, 0.2), lit),
+    ]
+  for (let i = 0; i < 4; i++) list.push(part(box(0.2, 1.4, 0.26), bone, (g) => g.translate(0, 1.5, 0).rotateZ(i * ahead + 0.5), { plate: 0.22 }))
+  for (let i = 0; i < 8; i++) {
+    const turn = (i * Math.PI) / 4
+    list.push(
+      part(box(0.52, 0.5, 0.62), i % 3 ? steel : rust, (g) => g.translate(0, 2.2, 0).rotateZ(turn), { plate: 0.18 }),
+      part(new T.ConeGeometry(0.12, 0.5, 8), '#aef0ff', (g) => g.rotateX(ahead).translate(0, 2.2, 0.55).rotateZ(turn), lit),
+    )
+  }
+  clad(list, 23, 12, 0.92, -0.7, 0.4, [steel, bone, rust], 0.26)
+  return list
+}
+// The gunner is a barrel with just enough ship around it to aim.
+function gunner() {
+  const rust = '#7a3d24',
+    bone = '#a39880',
+    dark = '#26262b',
+    list = [
+      part(turned([[0.34, 2.9], [0.46, 2.88], [0.46, 2.5], [0.36, 2.44], [0.36, 0.6], [0.56, 0.4], [0.6, -1.6], [0.3, -1.8]], 26), dark, (g) => g.rotateX(ahead), { plate: 0.34 }),
+      part(tube(0.29, 0.29, 0.05, 20), '#ff5a2a', (g) => g.rotateX(ahead).translate(0, 0, 2.72), lit),
+      part(box(2.3, 1, 1.7), rust, at(0, -0.62, -0.7), { plate: 0.38 }),
+      part(box(1.1, 0.5, 1), bone, at(0.2, 0.72, -0.8), { plate: 0.24 }),
+      part(box(0.7, 0.13, 0.05), '#ffa531', at(0.2, 0.78, -0.28), lit),
+      part(pipe(0.08, [-1, -0.2, -0.2], [-1.1, 0.5, 0.5], [-0.4, 0.5, 1.3]), '#b06a3a'),
+      part(pipe(0.08, [1, -0.2, -0.2], [1.1, 0.4, 0.6], [0.4, 0.45, 1.5]), '#b06a3a'),
+    ]
+  for (const z of [0.9, 1.4, 1.9]) list.push(part(ring(0.4, 0.07, 26), bone, at(0, 0, z)))
+  for (const x of [-1, 1]) list.push(
+    part(turned([[0.02, 0.8], [0.42, 0.7], [0.5, 0.2], [0.5, -0.6], [0.38, -0.9]], 20), bone, (g) => g.rotateX(ahead).translate(x * 1.6, -0.65, -0.8), { plate: 0.3 }),
+    part(box(0.12, 0.9, 1.2), dark, (g) => g.rotateZ(x * 0.35).translate(x * 1.9, -1.35, -0.8), { plate: 0.24 }),
+  )
+  clad(list, 29, 10, 0.6, -1.5, 0.2, [rust, bone, dark], 0.26)
+  return list
+}
 // The buoy hangs a lantern in an open ring, with three long sail panels.
 function buoy() {
   const pale = '#c9ced2',
@@ -355,7 +422,7 @@ export function createShards(colors, seed, count = 64) {
 }
 
 export function createShapes() {
-  const shapes = Object.fromEntries(Object.entries({ drone, buoy, freighter, veil, post, pod, cache, foundry, slag, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
+  const shapes = Object.fromEntries(Object.entries({ drone, buoy, freighter, veil, post, pod, cache, foundry, slag, dart, guardian, gunner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
   shapes.core = shapes.foundry
   // An unscanned echo is only a glint until science knows what it is.
   shapes.echo = part(new T.OctahedronGeometry(0.5), '#9fdcff', () => {}, lit)

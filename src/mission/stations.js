@@ -308,6 +308,8 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (c.hidden) return say(station === 'science' ? 'The Veil is out of sight. Scan its trail to expose it.' : 'The Veil is out of sight.') + (c.scan ? ' ' + Math.round(c.scan * 100) + '%' : '')
     const side = game.angle(c)
     const where = say(c.name) + ' ' + say('at') + ' ' + km(game.range(c)) + ', ' + Math.abs(Math.round((side * 180) / Math.PI)) + '° ' + say(side < 0 ? 'left' : 'right')
+    if (station === 'tactical' && game.guarded(c)) return where + '. ' + say('Covered by the guardian, hits count half.')
+    if (station === 'tactical' && c.scan < 1 && c.kind !== 'slag') return where + '. ' + say('Not scanned, hits count half.')
     if (station !== 'science') return where
     if (c.scan < 1) return where + '. ' + (c.scan ? say('Scan') + ' ' + Math.round(c.scan * 100) + '%' : say('Not scanned'))
     return where + '. ' + say({
@@ -324,7 +326,10 @@ export function createStations(scene, room, ui, warp, reduced) {
       slag: 'Molten metal in a thin crust. One hit bursts it.',
       core: 'The core is running away. It cannot be stopped.',
       drone: 'Weak point found. Two phaser hits will do.',
-    }[c.kind])
+      dart: 'Fast, with a thin hull. One phaser hit will do.',
+      guardian: 'Its shield halves every hit on the others.',
+      gunner: 'Its cannon fires rarely but hits hard. Keep moving.',
+    }[c.role || c.kind])
   }
   function towLine(mark) {
     const off = Math.round((game.angle(mark) * 180) / Math.PI)
@@ -410,7 +415,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (names !== drawn) {
       drawn = names
       list.replaceChildren(...shown.map((o) => {
-        const b = el('button', { type: 'button', 'aria-pressed': String(o.id === state.selected), class: o.kind, text: say(o.name) + (o.scan >= 1 ? ' ✓' : '') })
+        const b = el('button', { type: 'button', 'aria-pressed': String(o.id === state.selected), class: o.role || o.kind, text: say(o.name) + (o.scan >= 1 ? ' ✓' : '') })
         b.onclick = () => { game.choose(o.id); focusView() }
         return b
       }))
@@ -605,7 +610,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         d = Math.min(r - 6, (game.range(c) * r) / 14)
       const x = Math.sin(a) * d,
         y = -Math.cos(a) * d
-      pen.fillStyle = { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', foundry: '#ff7043', slag: '#ffd24a', core: '#ff7043', front: '#54f0b0' }[c.kind]
+      pen.fillStyle = c.role === 'guardian' ? '#7fdcff' : { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', foundry: '#ff7043', slag: '#ffd24a', core: '#ff7043', front: '#54f0b0' }[c.kind]
       // Out of sight, the scope only shows the area it was last seen in.
       pen.globalAlpha = c.hidden ? 0.35 : 1
       pen.beginPath()
@@ -652,6 +657,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     restarted: () => 'The Marigold has power',
     pulse: () => 'Pulse · Opponents stunned',
     hatch: () => 'Hatch open · Fire into it',
+    deflected: () => 'Shot weakened · Take out the guardian',
     slag: () => 'Slag bomb · Shoot it down',
     splash: (e) => (e.dodged ? 'Slag bomb dodged' : 'Slag on the hull'),
     grabbed: () => 'Caught by the crane · Engines to 4',

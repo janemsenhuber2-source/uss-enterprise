@@ -68,6 +68,7 @@ const goals = {
 }
 const sweep = { station: 'tactical', title: 'Clear the system', text: 'Drones ahead. Raise shields, pick a target and fire.' }
 const trail = { station: 'science', title: 'Find its trail', text: 'The Veil is hiding. Select it and hold the scan to pull it back into view.' }
+const survey = { station: 'science', title: 'Scan the Foundry', text: 'Its hatch is shut. Use the time: once it is scanned, every hit counts double.' }
 const caught = { station: 'engineering', title: 'Tear loose', text: 'Its crane holds the ship and drains the phasers. Set the engines to power 4 until it lets go.' }
 const theft = { station: 'tactical', title: 'Stop the thief', text: 'It is getting away with a container. Shoot it down before it is out of reach.' }
 const short = { station: null, title: 'Mission complete', text: 'The Marigold docked safely, one container short. A research station needs help next.' }
@@ -77,6 +78,7 @@ export const objective = ({ stage, mission, patrolling, power, contacts, hull, c
   if (stage === 'combat' && contacts.some((c) => c.hidden)) return trail
   if (stage === 'combat' && contacts.some((c) => c.loot)) return theft
   if (stage === 'combat' && contacts.some((c) => c.grab)) return caught
+  if (stage === 'combat' && contacts.some((c) => c.kind === 'foundry' && c.scan < 1 && !c.open && c.hp === c.full)) return survey
   if (stage === 'complete' && mission === 2 && cargo < 3) return short
   if (patrolling && stage === 'combat') return contacts.some((c) => c.kind === 'foundry') ? goals[4].combat : sweep
   if (stage === 'tow' && power.engines < 3) return { ...goals.tow, station: 'engineering' }
@@ -108,6 +110,16 @@ export const quirks = {
   5: { text: 'Nothing disturbs you here. Shields recover sooner and faster.', mend: 2, calm: 3.5 },
   6: { text: 'Each pulse of the star drains your shields and stuns opponents.', pulse: 11 },
 }
+// Drones on patrol specialize. The numbers replace those of a plain drone.
+export const roles = {
+  dart: { name: 'Dart', hp: 30, blow: 8, pace: 0.6, speed: 1.9, swing: 0.55 },
+  guardian: { name: 'Guardian', hp: 50, blow: 0, pace: 1, speed: 0.8, swing: 0.2, back: 1.5 },
+  gunner: { name: 'Gunner', hp: 60, blow: 32, pace: 1.9, speed: 0.7, swing: 0.2, back: 0.8 },
+}
+const plain = { name: 'Drone', hp: 60, blow: 14, pace: 1, speed: 0.95, swing: 0.3 }
+// They turn up one at a time first. Later all three fly together.
+const rosters = { 1: ['dart'], 3: ['guardian'], 4: ['gunner', 'dart'] }
+const roster = (wave) => (wave > 5 ? Object.keys(roles) : rosters[wave] || [])
 // What may turn up once a system is clear.
 export const surprises = ['pod', 'cache', 'storm']
 const blank = () => ({ times: {}, cargo: null, defeats: 0 })
@@ -197,13 +209,19 @@ export function createEncounter(random = Math.random) {
   }
   function add(kind, name, bearing, distance, h, extra = {}) {
     const contact = { id: ++serial, kind, name, ...polar(bearing, distance), h, scan: 0, hp: 60, ...extra }
+    contact.full = contact.hp
     state.contacts.push(contact)
     return contact
   }
-  function attack(count) {
+  function attack(count, special = []) {
     for (let i = 0; i < count; i++) {
       const spread = count > 1 ? (i / (count - 1) - 0.5) * 1.3 : 0.2
-      add('drone', 'Drone ' + 'ABCDE'[i], state.yaw + spread, 11 + i, 0.35 + 0.22 * (i % 3), {
+      // The plain ones come first, so the specialists are never all in front.
+      const role = special[i - (count - special.length)] ?? null
+      const { name, hp } = roles[role] || plain
+      add('drone', name + ' ' + 'ABCDE'[i], state.yaw + spread, 11 + i, 0.35 + 0.22 * (i % 3), {
+        role,
+        hp,
         slot: spread * 0.75,
         cool: 4 + i * 1.7 + random() + quirk('lull', 0),
       })
@@ -354,7 +372,7 @@ export function createEncounter(random = Math.random) {
       // Every third system hides a Veil, and every second one of those a Foundry.
       if (state.wave % 6 === 5) return brew()
       if (state.wave % 3 === 2) return stalk()
-      return attack(Math.min(5, 2 + Math.floor(state.wave / 3)))
+      return attack(Math.min(5, 2 + Math.floor(state.wave / 3)), roster(state.wave))
     }
     const plan = missions[state.mission]
     if (at !== plan.site) return
@@ -603,23 +621,24 @@ export function createEncounter(random = Math.random) {
         if (state.stage !== 'combat') return
         continue
       }
+      const way = roles[d.role] || plain
       const goal = polar(
-        state.yaw + d.slot + 0.3 * Math.sin(clock * 0.37 + i * 2.1),
-        4.9 + 1.4 * Math.sin(clock * 0.29 + i * 1.3),
+        state.yaw + d.slot + way.swing * Math.sin(clock * 0.37 * (way.speed > 1 ? 2 : 1) + i * 2.1),
+        4.9 + (way.back || 0) + 1.4 * Math.sin(clock * 0.29 + i * 1.3),
       )
       const dx = goal.x - d.x,
         dy = goal.y - d.y,
         gap = Math.hypot(dx, dy) || 1
-      const step = Math.min(gap, (range(d) > 7 ? 2.1 : 0.95) * dt)
+      const step = Math.min(gap, Math.max(way.speed, range(d) > 7 ? 2.1 : 0) * dt)
       d.x += (dx / gap) * step
       d.y += (dy / gap) * step
       d.h += (0.5 + 0.28 * Math.sin(clock * 0.6 + i) - d.h) * Math.min(1, dt)
-      if (d.kind === 'veil' || range(d) > 8) continue
+      if (d.kind === 'veil' || !way.blow || range(d) > 8) continue
       d.cool -= dt
       if (d.cool > 0) continue
       // More than three get in each other's way and fire less often.
-      d.cool = (3.9 + 2.2 * random()) * Math.max(1, drones().length / 3)
-      state.shots.push({ from: { x: d.x, y: d.y, h: d.h }, t: 0, span: range(d) / 4.2 })
+      d.cool = (3.9 + 2.2 * random()) * way.pace * Math.max(1, drones().length / 3)
+      state.shots.push({ from: { x: d.x, y: d.y, h: d.h }, t: 0, span: range(d) / 4.2, blow: way.blow })
       emit('bolt', { contact: { ...d } })
     }
   }
@@ -643,7 +662,7 @@ export function createEncounter(random = Math.random) {
       if (shot.t < 1 || state.stage === 'lost') continue
       shot.done = true
       // A moving ship is harder to hit, which gives the helm a job in a fight.
-      if (random() > quirk('cover', 0) + 0.15 + 0.45 * Math.min(1.2, state.speed / maxSpeed)) hurt()
+      if (random() > quirk('cover', 0) + 0.15 + 0.45 * Math.min(1.2, state.speed / maxSpeed)) hurt(shot.blow)
       else emit('miss')
     }
     state.shots = state.shots.filter((s) => !s.done)
@@ -844,7 +863,7 @@ export function createEncounter(random = Math.random) {
     if (station === 'tactical' || !state.orders.attack || state.stage !== 'combat') return
     // They leave the Foundry alone until its hatch opens.
     const pick = target(),
-      urgent = drones().find((d) => d.loot || d.kind === 'slag')
+      urgent = drones().find((d) => d.loot || d.kind === 'slag') || drones().find((d) => d.role === 'guardian')
     if (urgent) state.selected = urgent.id
     else if (!pick || !hostile(pick) || pick.open === false || drones().some((d) => d.open && d !== pick))
       state.selected = (drones().find((d) => d.open) || drones().find((d) => d.kind !== 'foundry') || drones()[0])?.id ?? null
@@ -854,6 +873,8 @@ export function createEncounter(random = Math.random) {
     aim = 0
     fire()
   }
+  // While a guardian flies, its shield covers all the others.
+  const guarded = (c) => c.kind === 'drone' && c.role !== 'guardian' && state.contacts.some((o) => o.role === 'guardian')
   function solution() {
     const c = target()
     if (!c || !hostile(c)) return 'No target'
@@ -868,7 +889,8 @@ export function createEncounter(random = Math.random) {
     const c = target()
     state.charge = 0
     // A scanned drone gives up its weak point and falls in two hits.
-    c.hp -= (c.scan >= 1 ? 30 : 15) * (1 + 0.15 * state.refit.phasers) * quirk('damage')
+    const cover = guarded(c)
+    c.hp -= (c.scan >= 1 ? 30 : 15) * (cover ? 0.5 : 1) * (1 + 0.15 * state.refit.phasers) * quirk('damage')
     const destroyed = c.hp <= 0
     if (c.lance > 0) {
       c.lance = 0
@@ -877,6 +899,7 @@ export function createEncounter(random = Math.random) {
     }
     emit('phaser', { contact: { ...c }, destroyed })
     if (!destroyed) {
+      if (cover) emit('deflected', { contact: { ...c } })
       if (c.kind === 'foundry') provoke(c)
       return true
     }
@@ -941,6 +964,7 @@ export function createEncounter(random = Math.random) {
     angle,
     target,
     solution,
+    guarded,
     fire,
     energize,
     update,

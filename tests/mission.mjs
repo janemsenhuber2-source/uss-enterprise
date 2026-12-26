@@ -1,7 +1,7 @@
 // Plays the first mission and a patrol without a browser.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createEncounter, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
+import { objective, createEncounter, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
 import { advise, guideTexts } from '../src/mission/guide.js'
 import { farewells, summary } from '../src/mission/finale.js'
 import { createJolt } from '../src/mission/jolt.js'
@@ -197,6 +197,7 @@ for (let seed = 1; seed <= 40; seed++) {
   run(game, ship, () => state.stage === 'combat', 40, () => {
     state.tuneInput = Math.sign(state.carrier - state.tune)
   })
+  assert.equal(objective(state).title, 'Scan the Foundry')
   // The hatch is the only way in. Drones are fair game while it is shut.
   const foundry = state.contacts[0]
   assert(foundry.kind === 'foundry' && !foundry.open && game.solution() === 'Hatch closed' && !game.fire())
@@ -463,6 +464,30 @@ function duel(mission, patrolling, at) {
 }
 assert(duel(4, true, 6) === 1 && duel(4, true, 5) === 0 && duel(1, false, 6) === 0)
 for (const { text } of Object.values(quirks)) assert(source.includes("'" + text + "'"), 'No German for: ' + text)
+// Drones with a trade: the guardian halves hits on the others while it flies.
+{
+  const game = createEncounter(seeded(9)),
+    { state } = game
+  game.resume({ mission: 4, patrolling: true, wave: 6 })
+  const ship = { system: 5, running: false, station: 'tactical' }
+  game.update(step, ship)
+  assert.deepEqual(state.contacts.map((c) => c.role), [null, 'dart', 'guardian', 'gunner'])
+  const [drone, dart, guardian] = state.contacts
+  const hit = (c) => {
+    const before = c.hp
+    run(game, ship, () => {
+      game.choose(c.id)
+      return game.fire()
+    }, 60)
+    return before - c.hp
+  }
+  assert(hit(drone) === 7.5 && game.drain().some((e) => e.type === 'deflected'))
+  guardian.scan = 1
+  assert(hit(guardian) === 30 && hit(guardian) === 30 && !state.contacts.includes(guardian))
+  assert.equal(hit(drone), 15)
+  dart.scan = 1
+  assert(hit(dart) === 30 && !state.contacts.includes(dart), 'One good hit stops a dart')
+}
 // A disabled ship that warps elsewhere arrives repaired, not at its last breath.
 {
   const game = createEncounter(seeded(5))

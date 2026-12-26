@@ -36,6 +36,12 @@ const patrol = {
   cache: ['Science', 'Nobody seals a container that well for nothing.'],
   storm: ['Science', 'We cannot go around it. So we go through it.'],
 }
+// How the crew greets a drone with a trade.
+const trades = {
+  guardian: ['Tactical', 'One of them shields the others. Take out the guardian first.'],
+  gunner: ['Tactical', 'That one carries a cannon. Keep us moving when it fires.'],
+  dart: ['Tactical', 'A fast one. It is quick, but its hull is thin.'],
+}
 const moments = {
   rescued: ['Escape pod', 'Thank you! Now show me your engine room. I have ideas.'],
   battered: ['Engineering', 'Everything is still attached. More or less.'],
@@ -54,7 +60,7 @@ const moments = {
 const ambush = ['Tactical', 'It was bait!'],
   weak = ['Engineering', 'The hull cannot take much more. Keep us moving.'],
   gone = ['Tactical', 'One down.']
-export const lines = [...Object.values(story).flatMap(Object.values), ...Object.values(patrol), ...Object.values(moments), ambush, weak, gone]
+export const lines = [...Object.values(story).flatMap(Object.values), ...Object.values(patrol), ...Object.values(trades), ...Object.values(moments), ambush, weak, gone]
 
 const shown = 5.5,
   rest = 25
@@ -70,6 +76,11 @@ export function createRadio() {
     if (current || next || clock - (last.get(line) ?? -rest) < rest) return
     next = { line, at: clock + 0.6 }
   }
+  // The first trade in the group that has not been explained yet.
+  function greet({ contacts }) {
+    const found = Object.keys(trades).filter((role) => contacts.some((c) => c.role === role))
+    return trades[found.find((role) => !last.has(trades[role])) ?? found[0]]
+  }
   return {
     get line() {
       return current
@@ -79,7 +90,7 @@ export function createRadio() {
         // A new scene makes everything said about the old one stale.
         current = next = null
         if (e.stage === 'combat') warned = false
-        const line = state.patrolling ? (e.stage === 'combat' && state.ambush ? ambush : patrol[e.stage]) : story[state.mission]?.[e.stage]
+        const line = state.patrolling ? (e.stage === 'combat' ? (state.ambush ? ambush : greet(state)) : patrol[e.stage]) : story[state.mission]?.[e.stage]
         if (line) next = { line, at: clock + 1.4 }
       } else if (moments[e.type]) chat(moments[e.type])
       else if (e.type === 'phaser' && e.destroyed && e.contact.kind !== 'slag' && state.stage === 'combat' && state.contacts.some((c) => c.kind === 'drone')) chat(gone)

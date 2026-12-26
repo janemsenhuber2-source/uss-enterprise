@@ -14,7 +14,8 @@ const ink = '#03101c',
   orange = '#ff9a4d',
   red = '#ff6248'
 const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', slag: '#ffd24a', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a' }
-const strength = { drone: 60, veil: 200, foundry: 165, slag: 15 }
+const armed = ['drone', 'veil', 'foundry', 'slag']
+const tone = (o) => (o.role === 'guardian' ? '#7fdcff' : tones[o.kind])
 const tau = Math.PI * 2
 
 function sheet(width, height) {
@@ -119,7 +120,7 @@ export function createScreens() {
         ring(c, x, y, 26, '#cf9bff66', 3)
         continue
       }
-      mark(c, x, y, 9, o.kind, tones[o.kind] || '#a9b4bd')
+      mark(c, x, y, 9, o.kind, tone(o) || '#a9b4bd')
       if (o.id === state.selected) ring(c, x, y, 20, white, 3)
     }
     mark(c, 0, 0, 9, 'drone', white)
@@ -141,10 +142,10 @@ export function createScreens() {
       const y = 92 + i * 80,
         chosen = o.id === state.selected
       box(c, 652, y - 26, 348, 70, chosen ? '#1c4b6a' : '#0d2435')
-      box(c, 652, y - 26, 6, 70, tones[o.kind])
+      box(c, 652, y - 26, 6, 70, tone(o))
       text(c, say(o.name), 672, y - 5, 23, white, 'left', 190)
       text(c, o.hidden ? '– –' : km(range(o)), 988, y - 5, 22, ice, 'right')
-      if (strength[o.kind]) gauge(c, 672, y + 19, 316, 11, 20, o.hp / strength[o.kind], tones[o.kind])
+      if (armed.includes(o.kind)) gauge(c, 672, y + 19, 316, 11, 20, o.hp / o.full, tone(o))
     })
   }
   function ship({ state }) {
@@ -216,7 +217,7 @@ export function createScreens() {
     c.save()
     c.translate(0, 480)
     ground(c, 0, 0, 696, 480, say(state.stage === 'escape' ? 'Distance' : 'Target').toUpperCase())
-    const color = (o && tones[o.kind]) || ice
+    const color = (o && tone(o)) || ice
     if (state.stage === 'escape' && o) {
       text(c, Math.ceil(state.left) + ' s', 348, 178, 150, state.left < 12 ? red : white, 'center')
       text(c, km(game.range(o)) + ' / ' + blastRange + ' km', 348, 308, 48, ice, 'center')
@@ -231,7 +232,7 @@ export function createScreens() {
       text(c, o.hidden ? say('Out of sight') : km(game.range(o)), 326, 196, 42, ice, 'left', 350)
       if (!o.hidden) text(c, Math.abs(side) + '° ' + say(side < 0 ? 'left' : 'right'), 326, 256, 34, ice, 'left', 350)
       if (o.scan >= 1) text(c, say('Weak point marked'), 326, 312, 27, '#7dffd0', 'left', 350)
-      if (strength[o.kind]) gauge(c, 40, 372, 616, 24, 28, o.hp / strength[o.kind], color)
+      if (armed.includes(o.kind)) gauge(c, 40, 372, 616, 24, 28, o.hp / o.full, color)
       const answer = game.solution()
       text(c, say(answer).toUpperCase(), 348, 436, 40, answer === 'Ready' ? '#7dffd0' : orange, 'center', 616)
     } else text(c, say('No target'), 348, 250, 54, ice, 'center')
