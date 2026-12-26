@@ -21,7 +21,7 @@ export const tally = () => ({
   // hit does no such damage.
   harm: 0,
   harmed: null,
-  spared: 0,
+  spared: 12,
 })
 // In the order in which they matter. The first that applies is told.
 const lessons = {

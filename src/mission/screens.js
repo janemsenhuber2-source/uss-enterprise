@@ -174,8 +174,16 @@ export function createScreens() {
     gauge(c, X - 81, Y + 62, 162, 14, 10, hull / 100, color)
     ;['engines', 'shields', 'weapons'].forEach((id, i) => {
       const y = 112 + i * 116
-      text(c, say(id[0].toUpperCase() + id.slice(1)), 436, y, 28, ice)
-      for (let n = 0; n < 4; n++) box(c, 436 + n * 58, y + 26, 50, 46, n < state.power[id] ? cyan : '#17374a')
+      const row = state.damage?.id === id && state.damage.row
+      if (row) box(c, 422, y - 24, 256, 108, '#5a1d14')
+      text(c, say(id[0].toUpperCase() + id.slice(1)), 436, y, 28, row ? '#ffc0a4' : ice, 'left', row ? 118 : 232)
+      for (let n = 0; n < 4; n++) box(c, 436 + n * 58, y + 26, 50, 46, n < state.power[id] ? (row ? orange : cyan) : '#17374a')
+      // Burnt relays are hollow here as well.
+      if (row)
+        for (const [n, good] of row.entries()) {
+          box(c, 562 + n * 18, y - 9, 14, 18, good ? cyan : red)
+          if (!good) box(c, 565 + n * 18, y - 6, 8, 12, '#5a1d14')
+        }
     })
   }
   // The power line to another ship: how hot it is and how far the reactor got.

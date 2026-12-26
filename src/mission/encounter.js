@@ -888,7 +888,7 @@ export function createEncounter(random = Math.random) {
     row[i] = true
     if (!row.every(Boolean)) return emit('fused')
     state.damage = null
-    fight.spared = fight.time + 25
+    fight.spared = fight.time + 35
     emit('repaired', { id })
   }
   function repair(dt, station) {
