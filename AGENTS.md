@@ -44,6 +44,7 @@ npm run dev
 | Pages on the bridge screens, and the close picture of the target | `src/mission/screens.js`, `src/mission/scope.js`, `src/panels.js` |
 | The ship's own shields, seen from the bridge | `src/mission/barrier.js` |
 | The shells a Guardian puts around others | `src/mission/wards.js` |
+| How the Veil and the Foundry break up, fires on the failing core | `src/mission/demise.js` |
 | How ships drop out of their jump and brake | `src/mission/arrivals.js` |
 | What the opponents fire: shots per kind of ship, the lance of the Veil | `src/mission/salvo.js` |
 | The light a hidden Veil bends | `src/bending.js` (drawn in `src/space.js`) |

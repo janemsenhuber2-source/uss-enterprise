@@ -1194,7 +1194,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       const peaceful = ['survey', 'search', 'observe', 'cache'].includes(state.stage) && station === 'science'
       screens.update(game, red || (started && !warp.running && (peaceful || ['escape', 'transfer', 'liner', 'beam', 'hail'].includes(state.stage))), dt, outside.pictured)
       light(glow * (reduced ? 0.85 : 0.84 + 0.16 * Math.sin(t * 2.6)))
-      const moving = outside.update(game, dt, t, sky, warp.running, reduced, warp.frame.system, (c) => missionSound('arrive', Math.sin(game.angle(c))))
+      const moving = outside.update(game, dt, t, sky, warp.running, reduced, warp.frame.system, (kind, c) => missionSound(kind, Math.sin(game.angle(c))))
       refresh()
       guide(dt)
       speak()

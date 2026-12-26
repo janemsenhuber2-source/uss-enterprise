@@ -8,6 +8,7 @@ import { createWards } from './wards.js'
 import { createPhaser } from './phaser.js'
 import { lens, lensAt } from '../bending.js'
 import { createArrivals } from './arrivals.js'
+import { createDemise } from './demise.js'
 import { createHull } from './hull.js'
 import { createSalvo } from './salvo.js'
 import { createSmoke } from './smoke.js'
@@ -335,7 +336,7 @@ export function createOutside(scene) {
   const charge = flare(3)
   const muzzles = Array.from({ length: 4 }, () => flare(5))
   const front = flare(4)
-  const blasts = Array.from({ length: 6 }, () => flare(0))
+  const blasts = Array.from({ length: 9 }, () => flare(0))
   const ripples = Array.from({ length: 4 }, () => flare(2))
   const live = []
   let lanceFrom = null,
@@ -353,6 +354,7 @@ export function createOutside(scene) {
   const skinOf = (c) => skins[c.kind === 'echo' ? (c.real ? 'freighter' : 'ice') : c.look || c.role || c.kind]
   const scope = createScope({ root, fleet, skinOf })
   const ice = createIce({ keep, sail, fleet, locate, onGlass, clip })
+  const demise = createDemise({ keep, onGlass, clip, wrecks, fleet, locate, burst: (at, size, span) => burst(blasts, at, size, span), scatter })
   const shelter = createWards({ sail, locate })
   const barrier = createBarrier({ keep, onGlass, clip })
   // Remembered so that a hit between two frames lands where its shot came from.
@@ -371,7 +373,7 @@ export function createOutside(scene) {
   }
   // Leaves the pieces of a ship behind, drifting where it broke up. A ship from
   // the fleet comes apart along its own plates.
-  function scatter(contact) {
+  function scatter(contact, turned) {
     // The Foundry of the story loses plates but holds together as it burns.
     const skin = contact.kind === 'foundry' && !patrolling ? null : skins[contact.role || contact.kind],
       pool = skin ? wrecks : debris
@@ -385,7 +387,7 @@ export function createOutside(scene) {
       u.leaf.value.set(...hinge)
       u.open.value = skin.model === 'foundry' ? hatch : 0
       const last = ships.find((m) => m.userData.id === contact.id)
-      if (last) mesh.rotation.copy(last.rotation)
+      if (turned || last) mesh.rotation.copy(turned || last.rotation)
     } else mesh.scale.setScalar(contact.kind === 'foundry' ? 2.7 : 1)
     mesh.visible = true
     live.push({ mesh, at: contact, t: 0, span: contact.kind === 'drone' ? 3.4 : 4.6 })
@@ -428,11 +430,14 @@ export function createOutside(scene) {
   }
   return {
     phaser(contact, destroyed) {
-      if (destroyed) scatter(contact)
+      const last = ships.find((m) => m.userData.id === contact.id)
+      const slow = destroyed && (contact.kind === 'veil' || (contact.kind === 'foundry' && patrolling)) && demise.begin(contact, last)
+      if (destroyed && !slow) scatter(contact)
       gun.fire()
       stop = 0
       aimed = contact
-      if (destroyed) burst(blasts, contact, { foundry: 25, veil: 15, slag: 8, mine: 9 }[contact.kind] || 11, contact.kind === 'foundry' ? 2.8 : 1.9)
+      if (slow) burst(blasts, contact, 6, 1)
+      else if (destroyed) burst(blasts, contact, { foundry: 25, veil: 15, slag: 8, mine: 9 }[contact.kind] || 11, contact.kind === 'foundry' ? 2.8 : 1.9)
     },
     // A shell stops the beams before they reach the ship.
     deflect(contact) {
@@ -488,7 +493,7 @@ export function createOutside(scene) {
       return pictured
     },
     // Returns true while something outside is moving and needs a new frame.
-    update(game, dt, t, sky, hidden, reduced, system, arrived = () => {}) {
+    update(game, dt, t, sky, hidden, reduced, system, cue = () => {}) {
       const { state } = game
       patrolling = state.patrolling
       eye.yaw = state.yaw
@@ -509,7 +514,7 @@ export function createOutside(scene) {
       const furnace = state.contacts.find((c) => c.kind === 'foundry')
       if (furnace) pulse.value = furnace.open ? (reduced ? 1 : 0.85 + 0.25 * Math.sin(t * 9)) : -0.1
       if (state.stage === 'escape') pulse.value = reduced ? 1 : 0.8 + 0.6 * Math.sin(t * (22 - state.left * 0.4))
-      arrivals.begin(state.contacts, dt, hidden, reduced, arrived)
+      arrivals.begin(state.contacts, dt, hidden, reduced, (c) => cue('arrive', c))
       for (let i = 0; i < hulls.length; i++) {
         const c = state.contacts[i],
           echo = c?.kind === 'echo',
@@ -518,7 +523,7 @@ export function createOutside(scene) {
         hulls[i].visible = ships[i].visible = false
         mesh.visible = !!c && !hidden && c.kind !== 'front' && (!echo || (c.real && revealed(c))) && arrivals.braking(c.id) >= 0
         if (!mesh.visible) continue
-        const hurt = sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
+        const hurt = c.kind === 'core' ? 0.55 + 0.45 * (1 - state.left / 42) : sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
         if (skin) {
           const u = mesh.material.uniforms
           fleet.dress(mesh, skin)
@@ -704,6 +709,7 @@ export function createOutside(scene) {
         hidden,
         reduced,
       )
+      demise.update(state, dt, t, sky, hidden, reduced, cue)
       for (let i = live.length - 1; i >= 0; i--) {
         const l = live[i],
           u = l.mesh.material.uniforms
@@ -714,9 +720,11 @@ export function createOutside(scene) {
           continue
         }
         u.age.value = l.t
-        locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
+        const place = locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
+        // Fires sit somewhere on the hull instead of in its middle.
+        if (l.at.off) place.add(point.set(...l.at.off))
       }
-      return smoldering || !hidden && (state.contacts.length > 0 || live.length > 0 || glowing || !!trip || ice.active || weather.amount > 0 || gun.busy || salvo.busy || cutter.visible)
+      return smoldering || !hidden && (state.contacts.length > 0 || live.length > 0 || glowing || !!trip || ice.active || weather.amount > 0 || gun.busy || demise.busy || salvo.busy || cutter.visible)
     },
   }
 }
