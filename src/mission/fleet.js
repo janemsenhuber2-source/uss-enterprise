@@ -2,7 +2,7 @@ import * as T from 'three'
 import { span } from '../layout.js'
 import { air } from './weather.js'
 
-// The opponents are modeled and painted by scripts/ships. Each one is a file
+// The ships outside are modeled and painted by scripts/ships. Each one is a file
 // of vertices and three textures: its color, its normals, and the shade,
 // roughness and glow of the finish.
 export const files = {
@@ -13,19 +13,49 @@ export const files = {
   veil: ['./ships/veil.bin', './ships/veil-color.webp', './ships/veil-data.webp', './ships/veil-normal.webp'],
   foundry: ['./ships/foundry.bin', './ships/foundry-color.webp', './ships/foundry-data.webp', './ships/foundry-normal.webp'],
   mine: ['./ships/mine.bin', './ships/mine-color.webp', './ships/mine-data.webp', './ships/mine-normal.webp'],
+  buoy: ['./ships/buoy.bin', './ships/buoy-color.webp', './ships/buoy-data.webp', './ships/buoy-normal.webp'],
+  freighter: ['./ships/freighter.bin', './ships/freighter-color.webp', './ships/freighter-data.webp', './ships/freighter-normal.webp'],
+  post: ['./ships/post.bin', './ships/post-color.webp', './ships/post-data.webp', './ships/post-normal.webp'],
+  pod: ['./ships/pod.bin', './ships/pod-color.webp', './ships/pod-data.webp', './ships/pod-normal.webp'],
+  cache: ['./ships/cache.bin', './ships/cache-color.webp', './ships/cache-data.webp', './ships/cache-normal.webp'],
+  liner: ['./ships/liner.bin', './ships/liner-color.webp', './ships/liner-data.webp', './ships/liner-normal.webp'],
+  trader: ['./ships/trader.bin', './ships/trader-color.webp', './ships/trader-data.webp', './ships/trader-normal.webp'],
+  supply: ['./ships/supply.bin', './ships/supply-color.webp', './ships/supply-data.webp', './ships/supply-normal.webp'],
+  impostor: ['./ships/impostor.bin', './ships/impostor-color.webp', './ships/impostor-data.webp', './ships/impostor-normal.webp'],
+  hospital: ['./ships/hospital.bin', './ships/hospital-color.webp', './ships/hospital-data.webp', './ships/hospital-normal.webp'],
+  convoy: ['./ships/convoy.bin', './ships/convoy-color.webp', './ships/convoy-data.webp', './ships/convoy-normal.webp'],
+  slag: ['./ships/slag.bin', './ships/slag-color.webp', './ships/slag-data.webp', './ships/slag-normal.webp'],
+  wreck: ['./ships/wreck.bin', './ships/wreck-color.webp', './ships/wreck-data.webp', './ships/wreck-normal.webp'],
 }
 
+const white = [1, 1, 1]
 // Which model from the fleet a contact wears, and the color of its lights.
+// Painted hulls shine less like bare metal. The lights of some follow the
+// story, and `molten` is the radius of a glowing core.
 export const skins = {
   drone: { model: 'drone', light: [1, 0.4, 0.09], size: 1.3 },
   dart: { model: 'dart', light: [1, 0.62, 0.16], size: 1.15 },
   guardian: { model: 'guardian', light: [0.2, 0.62, 1], size: 1.1 },
   gunner: { model: 'gunner', light: [1, 0.2, 0.07], size: 1.1 },
   veil: { model: 'veil', light: [0.55, 0.3, 1], size: 1.2 },
-  foundry: { model: 'foundry', light: [1, 0.46, 0.14], size: 1.7 },
-  core: { model: 'foundry', light: [1, 0.46, 0.14], size: 1.7 },
-  mine: { model: 'mine', light: [1, 0.22, 0.08], size: 0.62 },
+  foundry: { model: 'foundry', light: [1, 0.46, 0.14], size: 1.7, molten: 1.93 },
+  core: { model: 'foundry', light: [1, 0.46, 0.14], size: 1.7, molten: 1.93 },
+  mine: { model: 'mine', light: [1, 0.22, 0.08], size: 0.62, follows: true },
   ally: { model: 'drone', light: [0.25, 1, 0.8], size: 1.1 },
+  slag: { model: 'slag', light: [1, 0.46, 0.14], size: 1, molten: 1.05 },
+  buoy: { model: 'buoy', light: white, size: 0.85, metal: 0.35, follows: true },
+  freighter: { model: 'freighter', light: white, size: 0.72, metal: 0.35, follows: true },
+  liner: { model: 'liner', light: white, size: 0.6, metal: 0.35, follows: true },
+  post: { model: 'post', light: white, size: 0.8, metal: 0.35 },
+  pod: { model: 'pod', light: white, size: 0.75, metal: 0.35 },
+  cache: { model: 'cache', light: white, size: 0.7, metal: 0.35 },
+  wreck: { model: 'wreck', light: white, size: 0.9, metal: 0.6 },
+  caller: { model: 'freighter', light: white, size: 0.74, metal: 0.35 },
+  trader: { model: 'trader', light: white, size: 0.74, metal: 0.4 },
+  supply: { model: 'supply', light: white, size: 0.74, metal: 0.35 },
+  impostor: { model: 'impostor', light: white, size: 0.74, metal: 0.45 },
+  hospital: { model: 'hospital', light: white, size: 0.74, metal: 0.3 },
+  convoy: { model: 'convoy', light: white, size: 0.74, metal: 0.4 },
 }
 
 function unpack(buffer) {
@@ -84,7 +114,7 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform sampler2D paint, finish, relief;
   uniform vec3 sun, light; uniform vec4 haze;
-  uniform float pulse, harm, fade, age, sheen, molten, clock;
+  uniform float pulse, harm, fade, age, sheen, molten, clock, metal;
   varying vec2 spot; varying vec3 n, along, toEye, shape; varying float hand;
   float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); }
   float soft(vec2 p){
@@ -121,8 +151,9 @@ const fragmentShader = /* glsl */ `
     float scar=harm>0.?smoothstep(.07,-.07,burn-harm*.56):0.;
     float ember=harm>0.?exp(-pow((burn-harm*.56)*48.,2.)):0.;
     base*=1.-.85*scar; rough=mix(rough,.9,scar);
-    vec3 f0=mix(vec3(.05),min(vec3(1.),base*2.4+.05),.8*(1.-glow));
-    vec3 body=base*(1.-.5*(1.-glow));
+    vec3 f0=mix(vec3(.05),min(vec3(1.),base*2.4+.05),metal*(1.-glow));
+    // Bright paint would wash out in the light that bare metal needs.
+    vec3 body=base*mix(1.,.62,metal/.8*(1.-glow))*mix(.52,1.,max(glow,metal/.8));
     vec3 c=vec3(0.);
     float nl=max(0.,dot(N,keyWay)), nb=max(0.,dot(N,backWay));
     vec3 H=normalize(keyWay+V), K=normalize(backWay+V);
@@ -173,8 +204,10 @@ export function createFleet() {
       finish: { value: map(data) },
       relief: { value: map(normal) },
     })
-    loader.load(shape, (buffer) => {
-      const { geometry, reach } = unpack(buffer)
+    // The vertices are packed with gzip, which halves them.
+    loader.load(shape, async (packed) => {
+      const plain = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))
+      const { geometry, reach } = unpack(await new Response(plain).arrayBuffer())
       model.geometry = geometry
       model.reach.value = reach
     })
@@ -183,15 +216,20 @@ export function createFleet() {
     models,
     // Every mesh has a material of its own, because damage and light differ.
     mesh() {
-      const uniforms = { ...air, paint: { value: blank }, finish: { value: blank }, relief: { value: blank }, reach: { value: 1 }, open: { value: 0 }, leaf: { value: new T.Vector4() }, age: { value: 0 }, pulse: { value: 1 }, harm: { value: 0 }, fade: { value: 0 }, sheen: { value: 1 }, molten: { value: 0 }, clock: { value: 0 }, light: { value: new T.Color(1, 1, 1) } }
+      const uniforms = { ...air, paint: { value: blank }, finish: { value: blank }, relief: { value: blank }, reach: { value: 1 }, open: { value: 0 }, leaf: { value: new T.Vector4() }, age: { value: 0 }, pulse: { value: 1 }, harm: { value: 0 }, fade: { value: 0 }, sheen: { value: 1 }, metal: { value: 0.8 }, molten: { value: 0 }, clock: { value: 0 }, light: { value: new T.Color(1, 1, 1) } }
       const m = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader, toneMapped: false }))
       m.frustumCulled = false
       m.visible = false
       return m
     },
-    dress(mesh, name) {
+    dress(mesh, { model: name, light, size, metal = 0.8, molten = 0 }) {
       const model = models[name],
         u = mesh.material.uniforms
+      u.light.value.setRGB(...light)
+      u.metal.value = metal
+      u.molten.value = molten
+      u.open.value = 0
+      mesh.scale.setScalar(size)
       mesh.geometry = model.geometry
       for (const key of ['paint', 'finish', 'relief', 'reach']) u[key].value = model[key].value
     },

@@ -1,4 +1,4 @@
-"""Shapes for the opponents. Every ship is a set of pieces, and a piece is a
+"""Shapes for the ships outside. Every ship is a set of pieces, and a piece is a
 small closed mesh with one finish. Ships look along +z with y up, as in the
 game. The surfaces come from formulas, so hull plates can follow any curve
 with real gaps between them."""
@@ -6,7 +6,7 @@ with real gaps between them."""
 import numpy as np
 
 TAU = 2 * np.pi
-ARMOR, DARK, TRIM, GLOW, ENGINE, BONE, WINDOW, HEAT = range(8)
+ARMOR, DARK, TRIM, GLOW, ENGINE, BONE, WINDOW, HEAT, PAINT, SOLAR, GLASS, RED, GREEN = range(13)
 
 
 def smooth(points, t):
@@ -135,6 +135,12 @@ class Ship:
         N = normal(U, V)
         rim = (A == 0) | (A == 1) | (B == 0) | (B == 1)
         P = f(U, V)
+        # Between its corners a face cuts below the curve. Lift the plate until
+        # the hull under it no longer shows through.
+        um, vm = [(X[:-1, :-1] + X[1:, 1:] + X[1:, :-1] + X[:-1, 1:]) / 4 for X in (U, V)]
+        over, out = f(um, vm), normal(um, vm)
+        sag = max(((over - (P[i] + P[j]) / 2) * out).sum(-1).max() for i, j in ((np.s_[:-1, :-1], np.s_[1:, 1:]), (np.s_[1:, :-1], np.s_[:-1, 1:])))
+        height = max(height, sag + 0.014)
         top = P + N * np.where(rim, height - bevel * 0.8, height)[..., None]
         low = P - N * sink
         n, m = A.shape
@@ -237,7 +243,7 @@ class Ship:
             v = v @ np.asarray(turn).T
         return self.add(v + np.asarray(at, float), f, finish, flat=True, **kw)
 
-    def turned(self, profile, finish, sides=32, at=(0, 0, 0), turn=None, scale=(1, 1), start=0.0, **kw):
+    def turned(self, profile, finish, sides=32, at=(0, 0, 0), turn=None, scale=(1, 1), start=0.0, caps=True, **kw):
         """A profile of [radius, z] pairs turned around z. Sharp corners stay
         sharp because the shading splits there by angle."""
         p = np.asarray(profile, float)
@@ -249,9 +255,9 @@ class Ship:
                 k = (j + 1) % sides
                 f.append([i * sides + j, i * sides + k, (i + 1) * sides + k, (i + 1) * sides + j])
         # The profile runs from -z to +z when seen from outside.
-        if p[0, 0] > 1e-4:
+        if caps and p[0, 0] > 1e-4:
             f.append([j for j in range(sides)][::-1])
-        if p[-1, 0] > 1e-4:
+        if caps and p[-1, 0] > 1e-4:
             f.append([(len(p) - 1) * sides + j for j in range(sides)])
         if turn is not None:
             v = v @ np.asarray(turn).T

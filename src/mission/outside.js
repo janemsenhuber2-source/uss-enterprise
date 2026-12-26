@@ -163,21 +163,15 @@ export function createOutside(scene) {
   const shapes = createShapes()
   const fleet = createFleet()
   const weather = createWeather(root, onGlass, clip, solid, sail)
-  const size = { buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, slag: 1, liner: 0.6, caller: 0.74 }
-  const hulls = Array.from({ length: 8 }, () => sail(new T.Mesh(shapes.wreck, solid)))
+  const size = { echo: 0.8, marker: 1.2 }
+  const hulls = Array.from({ length: 8 }, () => sail(new T.Mesh(shapes.echo, solid)))
   const ships = Array.from({ length: 8 }, () => sail(fleet.mesh()))
   // The two leaves of the Foundry's hatch turn on hinges beside the furnace.
   const hinge = [1.98, 0, 1.27, 1.75]
   let hatch = 0,
     patrolling = false
   const wrecks = Array.from({ length: 6 }, () => sail(fleet.mesh()))
-  // The material is shared, so each hull sets its own damage as it is drawn.
   const sturdy = new Set(['drone', 'veil', 'foundry'])
-  for (const mesh of hulls)
-    mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, material) => {
-      harm.value = mesh.userData.harm || 0
-      material.uniformsNeedUpdate = true
-    }
 
   // Beams are ribbons between two points, turned toward the eye.
   const ribbon = new T.PlaneGeometry(1, 2, 32, 1).translate(0.5, 0, 0)
@@ -221,10 +215,9 @@ export function createOutside(scene) {
   const phaser = beam('#4fd8ff', 0.5)
   const supply = beam('#7dffd0', 0.34)
   // Ships that fly off and finds that come aboard have left the rules already.
-  const mover = sail(new T.Mesh(shapes.freighter, solid))
+  const mover = sail(fleet.mesh())
   let trip = null
-  const loot = sail(new T.Mesh(shapes.cache, solid))
-  loot.onBeforeRender = hulls[0].onBeforeRender
+  const loot = sail(fleet.mesh())
   const cutter = beam('#7dffd0', 0.3)
   let cutterAge = 9,
     cut = null
@@ -354,16 +347,14 @@ export function createOutside(scene) {
     const old = live.findIndex((l) => l.mesh === mesh)
     if (old >= 0) live.splice(old, 1)
     if (skin) {
-      fleet.dress(mesh, skin.model)
+      fleet.dress(mesh, skin)
       const u = mesh.material.uniforms
-      u.light.value.setRGB(...skin.light)
       u.harm.value = 0.75
       u.leaf.value.set(...hinge)
       u.open.value = skin.model === 'foundry' ? hatch : 0
       const last = ships.find((m) => m.userData.id === contact.id)
       if (last) mesh.rotation.copy(last.rotation)
-    }
-    mesh.scale.setScalar(skin ? skin.size : { foundry: 2.7, slag: 0.5 }[contact.kind] || 1)
+    } else mesh.scale.setScalar(contact.kind === 'foundry' ? 2.7 : 1)
     mesh.visible = true
     live.push({ mesh, at: contact, t: 0, span: contact.kind === 'drone' ? 3.4 : 4.6 })
   }
@@ -371,19 +362,19 @@ export function createOutside(scene) {
   function travel(state, dt, t, sky, reduced) {
     const { c } = trip
     trip.t += dt
-    mover.geometry = shapes[c.look || c.kind]
-    mover.userData.harm = 0
+    const skin = skins[c.look || c.kind],
+      s = skin.size
+    fleet.dress(mover, skin)
     if (trip.aboard) {
       const k = Math.min(1, trip.t / 2.4)
       locate(c, state.yaw, sky, mover.position).lerp(home, k * k * (3 - 2 * k))
-      mover.scale.setScalar(size[c.kind] * (1 - 0.7 * k * k))
+      mover.scale.setScalar(s * (1 - 0.7 * k * k))
       mover.rotation.set(0.4 * k + 0.3, 0.5 + k, 0.9 * (1 - k))
       if (k === 1) trip = null
       return
     }
     // Both ways to see a heading: from the bow of this ship, and as a turn of
     // the model, whose own bow points toward the window at zero.
-    pulse.value = 1
     const k = Math.min(1, Math.max(0, trip.t) / 4.5)
     const start = c.kind === 'liner' ? 1.02 : 0.85
     const heading = trip.yaw + Math.PI - (start + (2.72 - start) * k * k * (3 - 2 * k))
@@ -395,7 +386,6 @@ export function createOutside(scene) {
     const lean = Math.sin(Math.PI * k) * 0.22
     mover.rotation.set(0.1 * (1 - k), Math.PI - wrap(heading - state.yaw), 0.1 * (1 - k) - lean)
     const jump = Math.max(0, (trip.t - 8.5) / 0.5)
-    const s = size[c.kind]
     if (reduced) mover.scale.setScalar(s * Math.max(0.001, 1 - jump))
     else mover.scale.set(s * Math.max(0.05, 1 - jump), s * Math.max(0.05, 1 - jump), s * (1 + 9 * jump * jump))
     if (jump < 1) return
@@ -476,27 +466,22 @@ export function createOutside(scene) {
         const hurt = sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
         if (skin) {
           const u = mesh.material.uniforms
-          fleet.dress(mesh, skin.model)
+          fleet.dress(mesh, skin)
           mesh.userData.id = c.id
-          u.light.value.setRGB(...skin.light)
           u.harm.value = hurt
           u.fade.value = c.fade || 0
-          u.pulse.value = 1
-          u.open.value = u.molten.value = 0
-          if (skin.model === 'mine') u.pulse.value = pulse.value
+          u.pulse.value = skin.follows ? pulse.value : 1
+          u.clock.value = reduced ? 0 : t
           if (skin.model === 'foundry') {
             hatch += (Number(!!c.open || c.kind === 'core') - hatch) * Math.min(1, dt * (reduced ? 20 : 4.5))
             u.leaf.value.set(...hinge)
             u.open.value = hatch
-            u.molten.value = 1.93
-            u.clock.value = reduced ? 0 : t
             u.pulse.value = c.kind === 'core' || c.open ? pulse.value : 0.8
           }
         } else {
-          mesh.geometry = shapes[c.look || c.role || c.kind]
-          mesh.userData.harm = hurt
+          mesh.geometry = shapes[c.kind]
+          mesh.scale.setScalar(size[c.kind])
         }
-        mesh.scale.setScalar(skin?.size ?? size[c.kind])
         locate(c, state.yaw, sky, mesh.position)
         const spin = reduced ? 0 : t
         if (c.kind === 'drone' || c.kind === 'ally') mesh.rotation.set(0.12 * Math.sin(spin + c.id), 0.5 * Math.sin(spin * 0.4 + c.id), 0.2 * Math.sin(spin * 0.7 + c.id * 2))
@@ -519,6 +504,7 @@ export function createOutside(scene) {
         // The container hangs below the drone that took it.
         locate(thief, state.yaw, sky, loot.position)
         loot.position.y -= 2.2
+        fleet.dress(loot, skins.cache)
         loot.scale.setScalar(1.05)
         loot.rotation.set(0.1, reduced ? 0.4 : 0.4 + 0.3 * Math.sin(t * 0.9), 0.08)
       }

@@ -6,6 +6,7 @@
 """
 
 import argparse
+import gzip
 import math
 import os
 import struct
@@ -16,7 +17,10 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit
+from friends import friends
 from ships import ships
+
+ships = {**ships, **friends}
 
 parser = argparse.ArgumentParser()
 parser.add_argument("names", nargs="*", default=list(ships))
@@ -36,10 +40,15 @@ FINISH = {
     kit.ENGINE: ((0.9, 0.9, 0.9), (0.9, 0.9, 0.9), 0.5, 1),
     kit.WINDOW: ((1.0, 0.72, 0.4), (1.0, 0.72, 0.4), 0.5, 1),
     kit.HEAT: ((1.0, 0.3, 0.05), (1.0, 0.3, 0.05), 0.5, 1),
+    kit.PAINT: ((0.3, 0.1, 0.03), (0.42, 0.15, 0.05), 0.42, 0),
+    kit.SOLAR: ((0.012, 0.04, 0.12), (0.03, 0.09, 0.24), 0.2, 0),
+    kit.GLASS: ((0.05, 0.12, 0.16), (0.07, 0.17, 0.22), 0.16, 0),
+    kit.RED: ((1.0, 0.1, 0.05), (1.0, 0.1, 0.05), 0.5, 1),
+    kit.GREEN: ((0.18, 1.0, 0.6), (0.18, 1.0, 0.6), 0.5, 1),
 }
 
 
-def material(finish, colors):
+def material(finish, colors, dirt=1.0):
     low, high, rough, glow = {**FINISH, **colors}[finish]
     m = bpy.data.materials.new(str(finish))
     m.use_nodes = True
@@ -117,6 +126,7 @@ def material(finish, colors):
         # Soot gathers in the corners and trails along the hull.
         trail = node("ShaderNodeTexNoise", {"Vector": node("ShaderNodeMapping", {"Vector": where, "Scale": (5, 5, 0.7)}).outputs[0], "Scale": 1.6, "Detail": 4}).outputs[0]
         grime = math_("MAXIMUM", math_("MULTIPLY", ramp(math_("SUBTRACT", 1.0, hollow), 0.15, 0.85), 0.8), math_("MULTIPLY", ramp(trail, 0.54, 0.78), 0.45))
+        grime = math_("MULTIPLY", grime, dirt)
         base = mix(grime, base, (0.012, 0.011, 0.012, 1))
         metal = tuple(min(0.85, 0.2 + 2.0 * v) for v in high)
         base = mix(math_("MULTIPLY", edge, 0.85), base, (*metal, 1))
@@ -170,7 +180,7 @@ def assemble(name):
     colors = getattr(s, "colors", {})
     mats = []
     for f in used:
-        m, info = material(f, colors)
+        m, info = material(f, colors, getattr(s, "grime", 1.0))
         me.materials.append(m)
         mats.append(info)
     me.polygons.foreach_set("material_index", [used.index(i) for i in slots])
@@ -307,7 +317,7 @@ def write(name, o, images, center, door, out):
     place[order] = np.arange(len(order))
     rows, index = rows[order], place[index]
     k = len(rows)
-    with open(os.path.join(out, name + ".bin"), "wb") as f:
+    with gzip.GzipFile(os.path.join(out, name + ".bin"), "wb", mtime=0) as f:
         f.write(struct.pack("<IIf", k, len(index), reach))
         f.write(rows[:, 0:4].astype("<i2").tobytes())
         f.write(rows[:, 4:8].astype("i1").tobytes())

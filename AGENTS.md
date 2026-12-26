@@ -39,7 +39,7 @@ npm run dev
 | Movement, seating, doors and menus | `src/navigation.js`, `src/entrance.js`, `src/ui.js` |
 | Course, warp effects and ship motion | `src/course.js`, `src/warp.js`, `src/inertia.js`, `src/drive.glsl`, `src/strain.js` |
 | Missions, combat rules, consoles and contacts | `src/mission/encounter.js`, `src/mission/stations.js`, `src/mission/outside.js` |
-| Opponents: models, textures and their shader | `scripts/ships/ships.py`, `src/mission/fleet.js`, `public/ships/` |
+| Ships outside: models, textures and their shader | `scripts/ships/ships.py` (opponents), `scripts/ships/friends.py` (all others), `src/mission/fleet.js`, `public/ships/` |
 | Gamepad | `src/gamepad.js` |
 | Red alert lighting and the jolt of a hit | `src/alarm.js`, `src/mission/jolt.js` |
 | Crew and radio lines during missions | `src/mission/radio.js` |
@@ -57,7 +57,7 @@ Route distance in `src/course.js` changes cruise time. Keep the windshield, the 
 
 The Drydock finish uses `public/space/drydock.webp`. For paint changes, edit `scripts/bow.cjs` and check view **8**. The window’s saucer height and curvature are defined separately in `src/space.js`.
 
-The opponents are modeled in Python and baked in Blender. Install `bpy` in a virtual environment, change a ship in `scripts/ships/ships.py`, check it with `python scripts/ships/build.py drone --look out.png` and run the same command without `--look` to write its files to `public/ships/`. A new ship also needs a line in `src/mission/fleet.js` and one in the `skins` of `src/mission/outside.js`.
+The ships outside are modeled in Python and baked in Blender. Install `bpy` in a virtual environment, change a ship in `scripts/ships/ships.py` or `scripts/ships/friends.py`, check it with `python scripts/ships/build.py drone --look out.png` and run the same command without `--look` to write its files to `public/ships/`. A new ship also needs a line in `files` and one in `skins`, both in `src/mission/fleet.js`.
 
 ## Tests
 

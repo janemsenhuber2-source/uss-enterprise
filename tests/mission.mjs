@@ -9,7 +9,7 @@ import { advise, guideTexts } from '../src/mission/guide.js'
 import { farewells, summary } from '../src/mission/finale.js'
 import { existsSync, readFileSync } from 'fs'
 import { files, skins } from '../src/mission/fleet.js'
-import { createShapes } from '../src/mission/shapes.js'
+import { gunzipSync } from 'zlib'
 import { createJolt } from '../src/mission/jolt.js'
 import { createRadio, lines } from '../src/mission/radio.js'
 
@@ -681,20 +681,20 @@ for (const { text } of Object.values(quirks)) assert(source.includes("'" + text 
   }
   // Every caller has a ship of its own to show in the window.
   {
-    const shapes = createShapes(), looks = new Set()
+    const looks = new Set()
     for (let seed = 1; seed < 60; seed++) {
       const game = createEncounter(seeded(seed * 7919))
       game.resume({ mission: 4, patrolling: true, wave: 1 })
       game.surprise('hail')
       for (const c of game.state.contacts) looks.add(c.look || c.kind)
     }
-    assert(looks.size === 7 && [...looks].every((look) => shapes[look] || skins[look]), [...looks].join())
+    assert(looks.size === 7 && [...looks].every((look) => skins[look]), [...looks].join())
   }
   // The files of every opponent are complete and hold what their header says.
   for (const [name, paths] of Object.entries(files)) {
     const [model, ...images] = paths.map((path) => new URL(`../public/${path}`, import.meta.url))
     assert(images.every((image) => existsSync(image)), name)
-    const data = readFileSync(model)
+    const data = gunzipSync(readFileSync(model))
     const count = data.readUInt32LE(0), length = data.readUInt32LE(4)
     assert(data.length === 12 + count * 24 + length * (count > 65535 ? 4 : 2), name)
   }
