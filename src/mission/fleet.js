@@ -26,6 +26,7 @@ export const files = {
   convoy: ['./ships/convoy.bin', './ships/convoy-color.webp', './ships/convoy-data.webp', './ships/convoy-normal.webp'],
   slag: ['./ships/slag.bin', './ships/slag-color.webp', './ships/slag-data.webp', './ships/slag-normal.webp'],
   rocks: ['./ships/rocks.bin', './ships/rocks-color.webp', './ships/rocks-data.webp', './ships/rocks-normal.webp'],
+  ice: ['./ships/ice.bin', './ships/ice-color.webp', './ships/ice-data.webp', './ships/ice-normal.webp'],
   wreck: ['./ships/wreck.bin', './ships/wreck-color.webp', './ships/wreck-data.webp', './ships/wreck-normal.webp'],
 }
 
@@ -50,6 +51,7 @@ export const skins = {
   post: { model: 'post', light: white, size: 0.8, metal: 0.35 },
   pod: { model: 'pod', light: white, size: 0.75, metal: 0.35 },
   cache: { model: 'cache', light: white, size: 0.7, metal: 0.35 },
+  ice: { model: 'ice', light: white, size: 2.8, metal: 0.12 },
   wreck: { model: 'wreck', light: white, size: 0.9, metal: 0.6 },
   caller: { model: 'freighter', light: white, size: 0.74, metal: 0.35 },
   trader: { model: 'trader', light: white, size: 0.74, metal: 0.4 },

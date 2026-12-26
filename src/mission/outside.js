@@ -3,6 +3,7 @@ import { span } from '../layout.js'
 import { feeding, wrap } from './encounter.js'
 import { createFleet, createView, skins } from './fleet.js'
 import { createJet, fire } from './jets.js'
+import { createIce } from './ice.js'
 import { createShapes, createShards } from './shapes.js'
 import { air, createWeather } from './weather.js'
 
@@ -164,8 +165,8 @@ export function createOutside(scene) {
   const shapes = createShapes()
   const fleet = createFleet()
   const weather = createWeather(root, onGlass, clip, fleet, sail)
-  const size = { echo: 0.8, marker: 1.2 }
-  const hulls = Array.from({ length: 8 }, () => sail(new T.Mesh(shapes.echo, solid)))
+  const size = { marker: 1.2 }
+  const hulls = Array.from({ length: 8 }, () => sail(new T.Mesh(shapes.marker, solid)))
   const ships = Array.from({ length: 8 }, () => sail(fleet.mesh()))
   // Every ship carries the plumes of its own engines.
   const jets = new Map()
@@ -338,6 +339,7 @@ export function createOutside(scene) {
     const r = Math.max(2.4, Math.hypot(c.x, c.y) * scale)
     return out.set(Math.sin(a) * r, 1.7 + c.h * scale * 0.55 - sky.y * r, -Math.cos(a) * r)
   }
+  const ice = createIce({ keep, sail, fleet, locate, onGlass, clip })
   const point = new T.Vector3()
   function burst(pool, at, size, span) {
     const mesh = pool.find((m) => !m.visible) || pool[0]
@@ -470,10 +472,11 @@ export function createOutside(scene) {
       if (state.stage === 'escape') pulse.value = reduced ? 1 : 0.8 + 0.6 * Math.sin(t * (22 - state.left * 0.4))
       for (let i = 0; i < hulls.length; i++) {
         const c = state.contacts[i],
-          skin = c && skins[c.look || c.role || c.kind],
+          echo = c?.kind === 'echo',
+          skin = c && skins[echo ? 'freighter' : c.look || c.role || c.kind],
           mesh = skin ? ships[i] : hulls[i]
         hulls[i].visible = ships[i].visible = false
-        mesh.visible = !!c && !hidden && c.kind !== 'front'
+        mesh.visible = !!c && !hidden && c.kind !== 'front' && (!echo || ice.reveals(c))
         if (!mesh.visible) continue
         const hurt = sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
         if (skin) {
@@ -484,7 +487,7 @@ export function createOutside(scene) {
           const { last } = mesh.userData,
             pace = last?.id === c.id && dt ? Math.hypot(c.x - last.x, c.y - last.y) / dt : 0
           mesh.userData.last = { id: c.id, x: c.x, y: c.y }
-          const cold = c.kind === 'liner' || (c.kind === 'freighter' && state.stage !== 'return' && state.stage !== 'complete')
+          const cold = echo || c.kind === 'liner' || (c.kind === 'freighter' && state.stage !== 'return' && state.stage !== 'complete')
           burn(mesh, skin, cold ? 0 : c.kind === 'drone' || c.kind === 'ally' ? 0.3 + Math.min(0.6, pace * 0.5) : 0.16, dt, reduced ? 0 : t)
           mesh.userData.id = c.id
           u.harm.value = hurt
@@ -514,9 +517,10 @@ export function createOutside(scene) {
         else if (c.kind === 'mine') mesh.rotation.set(0.3 + spin * 0.3, c.id + spin * 0.45, 0.2)
         else if (c.kind === 'liner') mesh.rotation.set(0.1, 1.02 + 0.04 * Math.sin(spin * 0.2), -0.07)
         else if (c.kind === 'marker') mesh.rotation.set(0, 0, 0)
-        else if (c.kind === 'freighter' || c.kind === 'caller') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
+        else if (echo || c.kind === 'freighter' || c.kind === 'caller') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
         else mesh.rotation.set(spin * 0.13, spin * 0.09, 0.4)
       }
+      ice.update(state, dt, t, state.yaw, sky, hidden, reduced)
       const thief = state.contacts.find((c) => c.loot)
       loot.visible = !!thief && !hidden
       if (loot.visible) {
@@ -657,7 +661,7 @@ export function createOutside(scene) {
         u.age.value = l.t
         locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
       }
-      return !hidden && (state.contacts.length > 0 || live.length > 0 || !!trip || weather.amount > 0 || phaser.visible || lance.visible || cutter.visible)
+      return !hidden && (state.contacts.length > 0 || live.length > 0 || !!trip || ice.active || weather.amount > 0 || phaser.visible || lance.visible || cutter.visible)
     },
   }
 }

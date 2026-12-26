@@ -59,9 +59,7 @@ export function createShards(colors, seed, count = 64) {
   return mergeGeometries(list)
 }
 
-// What is only a mark on the glass: an unscanned echo is a glint until science
-// knows what it is.
+// What is only a mark on the glass.
 export const createShapes = () => ({
-  echo: part(new T.OctahedronGeometry(0.5), '#9fdcff', () => {}, lit),
   marker: part(ring(2.2, 0.1), '#7dffd0', () => {}, lit),
 })
