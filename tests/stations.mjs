@@ -427,6 +427,39 @@ await page.evaluate(() => {
   window.step(2)
 })
 assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
+// Space looks different in every patrol fight, and as before outside of one.
+{
+  const seen = await page.evaluate(() => {
+    const { stations, warp, scene, camera } = window.tour, { game } = stations, still = new camera.position.constructor()
+    const pane = scene.getObjectByName('Contacts').children.find((o) => o.material.uniforms.since)
+    const wait = (n) => { for (let i = 0; i < n; i++) stations.tick(0.05, 30, still, true) }
+    const out = []
+    for (const system of [1, 2, 3, 4, 5, 6]) {
+      game.reset()
+      warp.frame.system = 0
+      wait(1)
+      game.resume({ mission: 4, patrolling: true })
+      warp.frame.system = system
+      wait(60)
+      const during = pane.visible && pane.material.uniforms.kind.value
+      game.state.stage = 'patrol'
+      game.state.contacts = []
+      wait(60)
+      out.push([during, pane.visible])
+    }
+    game.reset()
+    game.resume({ mission: 1 })
+    warp.frame.system = 1
+    game.state.stage = 'combat'
+    wait(20)
+    out.push(pane.visible)
+    game.reset()
+    warp.frame.system = 0
+    wait(1)
+    return out
+  })
+  assert.deepEqual(seen, [[1, false], [2, false], [3, false], [4, false], [5, false], [6, false], false])
+}
 // On phones no panel covers another, and every control fits a thumb.
 {
   const phone = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true, locale: 'de-DE' })

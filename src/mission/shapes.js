@@ -480,6 +480,34 @@ export function createShards(colors, seed, count = 64) {
   return mergeGeometries(list)
 }
 
+// Rocks in a wide, thin ring. The ship floats in its middle.
+export function createField(count = 70) {
+  const random = seeded(507),
+    list = []
+  for (let i = 0; i < count; i++) {
+    const size = 0.16 + 1.1 * random() ** 3
+    const rock = new T.IcosahedronGeometry(size, 1)
+    const p = rock.attributes.position
+    // Corners that share a place must move together, or the rock would gape.
+    for (let j = 0; j < p.count; j++) {
+      const v = new T.Vector3().fromBufferAttribute(p, j)
+      const bump = Math.sin(v.x / size * 5.1 + i) * Math.sin(v.y / size * 4.3 + i * 2) * Math.sin(v.z / size * 4.7 + i * 3)
+      v.multiplyScalar(1 + 0.45 * bump)
+      p.setXYZ(j, v.x * 1.25, v.y * 0.8, v.z)
+    }
+    rock.computeVertexNormals()
+    const bearing = ((i + random()) / count) * Math.PI * 2,
+      far = 26 + 62 * random()
+    const spot = [Math.sin(bearing) * far, far * (0.14 * Math.sin(bearing + 1.2) + 0.16 * (random() - 0.35)), -Math.cos(bearing) * far]
+    const g = part(rock, ['#8a7a66', '#6f6558', '#a08d74'][i % 3], (o) => o.rotateX(random() * 6).rotateZ(random() * 6).translate(...spot), { plate: 9 })
+    const center = new Float32Array(g.attributes.position.count * 3)
+    for (let j = 0; j < center.length; j += 3) center.set(spot, j)
+    g.setAttribute('center', new T.BufferAttribute(center, 3))
+    list.push(g)
+  }
+  return mergeGeometries(list)
+}
+
 export function createShapes() {
   const shapes = Object.fromEntries(Object.entries({ drone, buoy, freighter, veil, post, pod, cache, foundry, slag, mine, liner, dart, guardian, gunner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
   shapes.core = shapes.foundry

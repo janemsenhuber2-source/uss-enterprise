@@ -2,6 +2,7 @@ import * as T from 'three'
 import { span } from '../layout.js'
 import { feeding, wrap } from './encounter.js'
 import { createShapes, createShards } from './shapes.js'
+import { air, createWeather } from './weather.js'
 
 // Contacts live in their own space beyond the bow, ten units per kilometer.
 // The painted sky is a pane of glass, so every vertex is pulled along its
@@ -53,7 +54,7 @@ export function createOutside(scene) {
   const scrap = createShards(['#7a3d24', '#a39880', '#2b2b30', '#8c5a38'], 71),
     tatters = createShards(['#352c50', '#463a69', '#6a5f8c'], 23)
   const solid = new T.ShaderMaterial({
-    uniforms: { pulse, harm },
+    uniforms: { pulse, harm, ...air },
     vertexShader: `
       attribute vec4 tint; attribute vec2 hull;
       varying vec4 paint; varying vec2 build; varying vec3 n, toEye, shape, face;
@@ -65,7 +66,7 @@ export function createOutside(scene) {
         gl_Position=flatGlass(p,modelMatrix[3].xyz);
       }`,
     fragmentShader: `
-      uniform float pulse, harm;
+      uniform float pulse, harm; uniform vec3 sun; uniform vec4 haze;
       varying vec4 paint; varying vec2 build; varying vec3 n, toEye, shape, face; varying vec2 pane;
       float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); }
       float soft(vec2 p){
@@ -121,7 +122,7 @@ export function createOutside(scene) {
           float sheen=pow(max(0.,dot(N,H)),14.+70.*gloss)*gloss*(1.+2.*gloss);
           float edge=pow(1.-ndv,4.);
           vec3 sky=mix(vec3(.012,.02,.04),vec3(.05,.085,.15),N.y*.5+.5);
-          c=base*(sky*1.7+vec3(1.62,1.5,1.34)*key)+vec3(1.,.93,.82)*sheen*step(.001,key)*.8;
+          c=base*(sky*1.7+vec3(1.62,1.5,1.34)*sun*key)+vec3(1.,.93,.82)*sun*sheen*step(.001,key)*.8;
           c+=(base*.7+.05)*vec3(.24,.44,.82)*max(0.,dot(N,back))*.9;
           c+=vec3(.12,.22,.36)*edge*.55;
           c+=vec3(1.4,.36,.07)*ember*smoothstep(.42,.8,soft(q*5.+pulse*.6));
@@ -131,6 +132,7 @@ export function createOutside(scene) {
             c=mix(c,vec3(1.,.8,.48)*(.75+.7*hash(floor(u*vec2(4.,2.)))),pane2*near);
           }
         }
+        c=mix(c,haze.rgb,haze.a*(1.-exp(-length(toEye)*.016)));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
@@ -142,7 +144,7 @@ export function createOutside(scene) {
   // so it still hides the stars behind whatever is left of it.
   const fade = { value: 0 }
   const cloak = solid.clone()
-  cloak.uniforms = { pulse, fade, harm }
+  cloak.uniforms = { pulse, fade, harm, ...air }
   cloak.fragmentShader = solid.fragmentShader
     .replace('void main(){', `
       uniform float fade;
@@ -172,7 +174,7 @@ export function createOutside(scene) {
     .replace('gl_FragColor=', 'c+=vec3(1.5,.42,.09)*pow(1.-age,4.)*soft(shape.xy*4.+shape.z*3.);\n        gl_FragColor=')
   const debris = Array.from({ length: 4 }, () => {
     const m = rubble.clone()
-    m.uniforms = { pulse, harm: { value: 0 }, age: { value: 0 } }
+    m.uniforms = { pulse, ...air, harm: { value: 0 }, age: { value: 0 } }
     m.userData.animatedPanel = true
     return keep(new T.Mesh(scrap, m), 6)
   })
@@ -184,6 +186,7 @@ export function createOutside(scene) {
     return mesh
   }
   const shapes = createShapes()
+  const weather = createWeather(root, onGlass, clip, solid)
   const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1, mine: 0.62, liner: 0.6, caller: 0.55 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
   // The material is shared, so each hull sets its own damage as it is drawn.
@@ -424,12 +427,19 @@ export function createOutside(scene) {
       // Raised a little, so that the hull does not stand in front of it.
       burst(blasts, { ...contact, h: 6 }, 130, 50)
     },
+    // The star of Caelum pulses, and its light runs out past the ship.
+    pulse() {
+      weather.pulse()
+      this.ripple()
+    },
     ripple() {
       burst(ripples, { x: (Math.random() - 0.5) * 1.6, y: 2.6, h: 0.3 + Math.random() * 0.3, bow: true }, 9, 0.8)
     },
     // Returns true while something outside is moving and needs a new frame.
-    update(game, dt, t, sky, hidden, reduced) {
+    update(game, dt, t, sky, hidden, reduced, system) {
       const { state } = game
+      const fighting = state.patrolling && state.stage === 'combat'
+      weather.update(fighting && !hidden ? system : null, hidden ? 9 : dt, t, state.yaw, sky, reduced)
       calm.value = Number(!!reduced)
       pulse.value =
         state.stage === 'return' || state.stage === 'complete' ? 0.65 + 0.35 * Math.sin(t * 3) : 0.04
@@ -589,7 +599,7 @@ export function createOutside(scene) {
         u.age.value = l.t
         locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
       }
-      return !hidden && (state.contacts.length > 0 || live.length > 0 || !!trip || phaser.visible || lance.visible)
+      return !hidden && (state.contacts.length > 0 || live.length > 0 || !!trip || weather.amount > 0 || phaser.visible || lance.visible)
     },
   }
 }
