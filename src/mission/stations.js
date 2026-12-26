@@ -4,6 +4,7 @@ import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { battleSound, missionSound } from '../sound.js'
 import { arc, blastRange, createEncounter, groups, levels, objective, phaserRange, quirks, refits } from './encounter.js'
+import { calls, favors } from './calls.js'
 import { advise } from './guide.js'
 import { createOutside } from './outside.js'
 import { createFinale } from './finale.js'
@@ -16,6 +17,7 @@ const seats = [
   [/^Helm$/, 'helm'],
   [/^Tactical$/, 'tactical'],
   [/^Engineering/, 'engineering'],
+  [/^Communications/, 'comms'],
   [/^(Science|Sensor array|Signal analysis)/, 'science'],
 ]
 const places = {
@@ -24,6 +26,7 @@ const places = {
   tactical: 'Tactical, front right',
   helm: 'Helm, front left',
   engineering: 'Engineering',
+  comms: 'Communications',
 }
 // The seat that the mission card takes you to.
 const chairs = {
@@ -32,6 +35,7 @@ const chairs = {
   tactical: 'Tactical',
   helm: 'Helm',
   engineering: 'Engineering 01',
+  comms: 'Communications 01',
 }
 const el = (tag, attrs = {}, ...children) => {
   const node = document.createElement(tag)
@@ -175,6 +179,13 @@ export function createStations(scene, room, ui, warp, reduced) {
     grid.append(row)
     return { id, row, cells, less, more }
   })
+  // Two answers to a call, each with what it brings.
+  const replies = ['A', 'D'].map((k, i) => {
+    const label = el('b'),
+      effect = el('small'),
+      b = el('button', { type: 'button', class: 'reply', onclick: () => { game.answer(i); focusView() } }, el('span', {}, label, effect), key(k))
+    return { b, label, effect }
+  })
   function build() {
     tools.replaceChildren()
     panel.dataset.station = station || ''
@@ -184,8 +195,9 @@ export function createStations(scene, room, ui, warp, reduced) {
         speed, press('Faster', 'W', () => game.throttle(0.25)), swap())
     if (station === 'tactical') tools.append(fire, shields, swap())
     if (station === 'engineering') tools.append(grid, feed, send, shields)
+    if (station === 'comms') tools.append(...replies.map((r) => r.b))
     if (station === 'science') tools.append(tuner, signal, down, up, beam, scan, press('Shields', 'X', () => game.shields()))
-    name.textContent = say({ helm: 'Helm', tactical: 'Tactical', science: 'Science', engineering: 'Engineering' }[station] || '')
+    name.textContent = say({ helm: 'Helm', tactical: 'Tactical', science: 'Science', engineering: 'Engineering', comms: 'Communications' }[station] || '')
     // Controls that were put away missed any change of key names.
     relabel()
     drawn = null
@@ -265,6 +277,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       input()
       return true
     }
+    if (station === 'comms') return k === 'KeyA' || k === 'KeyD' ? once(() => game.answer(k === 'KeyA' ? 0 : 1)) : false
     if (station === 'helm') {
       if (k === 'KeyW' || k === 'ArrowUp') return once(() => game.throttle(0.25))
       if (k === 'KeyS' || k === 'ArrowDown') return once(() => game.throttle(-0.25))
@@ -325,6 +338,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       foundry: 'Furnace mapped. Phasers hit it twice as hard.',
       slag: 'Molten metal in a thin crust. One hit bursts it.',
       core: 'The core is running away. It cannot be stopped.',
+      caller: c.fake ? 'Cutting arms under fresh paint. This is no supply ship.' : 'Cargo as declared. No weapons.',
       drone: 'Weak point found. Two phaser hits will do.',
       dart: 'Fast, with a thin hull. One phaser hit will do.',
       guardian: 'Its shield halves every hit on the others.',
@@ -399,7 +413,10 @@ export function createStations(scene, room, ui, warp, reduced) {
     const beaming = station === 'science' && state.stage === 'beam'
     const tuning = beaming || (station === 'science' && tunes())
     const sending = station === 'engineering' && state.stage === 'transfer'
-    write(readout, beaming
+    const call = station === 'comms' && state.stage === 'hail' ? calls[state.call] : null
+    write(readout, station === 'comms'
+      ? call ? say(call.from) + ': ' + (german ? '„' + say(call.line) + '“' : '“' + call.line + '”') : say(favors[state.favor] || 'All channels are quiet.')
+      : beaming
       ? state.shieldsUp ? say('The transporter cannot reach through the shields. Lower them.')
         : state.jam ? say('Pattern lost. Realigning.') : say('On board:') + ' ' + Math.round(state.signal * 11) + ' ' + say('of') + ' 11'
       : tuning
@@ -409,7 +426,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       : sending ? say(state.jam ? 'The line tripped. It is cooling down.' : state.heat > 0.7 ? 'Almost too hot. Let go.' : 'Reactor:') + (state.jam || state.heat > 0.7 ? '' : ' ' + Math.round(state.signal * 100) + '%')
       : station === 'engineering' && hold ? say(state.power.engines < 4 ? 'The crane holds us. Engines to 4.' : 'Tearing loose:') + (state.power.engines < 4 ? '' : ' ' + Math.round(hold.strain * 100) + '%')
       : station === 'engineering' ? say('Six units of reactor power. Two is normal.') : describe(c))
-    list.hidden = station === 'helm' || station === 'engineering' || tuning
+    list.hidden = station === 'helm' || station === 'engineering' || station === 'comms' || tuning
     const shown = station === 'tactical' ? state.contacts.filter((o) => ['drone', 'veil', 'foundry', 'slag'].includes(o.kind)) : state.contacts
     const names = shown.map((o) => o.id + o.name + (o.id === state.selected) + (o.scan >= 1)).join()
     if (names !== drawn) {
@@ -447,6 +464,14 @@ export function createStations(scene, room, ui, warp, reduced) {
         r.more.disabled = n === 4
       }
     } else shields.hidden = false
+    if (station === 'comms')
+      for (const [i, { b, label, effect }] of replies.entries()) {
+        b.hidden = !call
+        if (!call) continue
+        write(label, say(call.answers[i].label))
+        write(effect, say(call.answers[i].effect))
+        b.disabled = !game.affordable(i)
+      }
     if (station === 'helm') write(speed, Math.round(state.throttle * 100) + '%')
     if (station === 'science') {
       tuner.hidden = signal.hidden = !tuning
@@ -610,7 +635,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         d = Math.min(r - 6, (game.range(c) * r) / 14)
       const x = Math.sin(a) * d,
         y = -Math.cos(a) * d
-      pen.fillStyle = c.role === 'guardian' ? '#7fdcff' : { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', foundry: '#ff7043', slag: '#ffd24a', core: '#ff7043', front: '#54f0b0' }[c.kind]
+      pen.fillStyle = c.role === 'guardian' ? '#7fdcff' : { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', foundry: '#ff7043', slag: '#ffd24a', caller: '#f0d27a', core: '#ff7043', front: '#54f0b0' }[c.kind]
       // Out of sight, the scope only shows the area it was last seen in.
       pen.globalAlpha = c.hidden ? 0.35 : 1
       pen.beginPath()
@@ -658,6 +683,18 @@ export function createStations(scene, room, ui, warp, reduced) {
     pulse: () => 'Pulse · Opponents stunned',
     hatch: () => 'Hatch open · Fire into it',
     deflected: () => 'Shot weakened · Take out the guardian',
+    dealt: () => 'Deal · Choose your refit',
+    topped: () => 'Shields charged',
+    docked: () => 'Docked · Hull repaired',
+    vouched: () => 'Code word correct · Hull repaired',
+    bluffed: () => 'No answer · They ran',
+    betrayed: () => 'It is a trap · Shields down',
+    mended: () => 'Repair drone at work · Hull repaired',
+    mapped: () => 'Readings received',
+    coded: () => 'Recall code saved',
+    recalled: () => 'Recall code sent · One drone turns away',
+    grateful: () => 'All opponents beaten · A refit is waiting',
+    salvaged: () => 'All opponents beaten · A refit is waiting',
     slag: () => 'Slag bomb · Shoot it down',
     splash: (e) => (e.dodged ? 'Slag bomb dodged' : 'Slag on the hull'),
     grabbed: () => 'Caught by the crane · Engines to 4',
@@ -775,6 +812,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, splash: 0.7, grabbed: 0.5, torn: 0.35, tripped: 0.25, tide: 0.4 }
   function react(e) {
     if (e.type === 'refit') save()
+    if (e.type === 'stage' && e.stage === 'hail') missionSound('hail')
     if (e.type === 'stage') {
       save()
       chronicle()
@@ -857,7 +895,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       const { hull, contacts } = state
       battleSound(red ? { danger: Math.min(1, (100 - hull) / 70), hidden: contacts.some((c) => c.hidden), low: hull <= 35 } : null)
       glow = red ? Math.min(1, glow + dt) : Math.max(0, glow - dt * 0.7)
-      screens.update(game, red || (started && !warp.running && (state.stage === 'escape' || state.stage === 'transfer' || state.stage === 'beam')), dt)
+      screens.update(game, red || (started && !warp.running && ['escape', 'transfer', 'beam', 'hail'].includes(state.stage)), dt)
       light(glow * (reduced ? 0.85 : 0.84 + 0.16 * Math.sin(t * 2.6)))
       const moving = outside.update(game, dt, t, sky, warp.running, reduced)
       refresh()

@@ -1,6 +1,8 @@
 // Rules for the stations, the contacts outside and the first mission.
 // This module knows nothing about the DOM or Three.js, so tests can play it
 // from start to finish. Distances are in kilometers, angles in radians.
+import { calls, favors } from './calls.js'
+
 export const HOME = 0,
   SITE = 1
 export const arc = 0.42,
@@ -36,6 +38,7 @@ const goals = {
   pod: { station: 'helm', title: 'Rescue the escape pod', text: 'Close to 1.5 km before its air runs out. The engineer on board can refit the ship.' },
   cache: { station: 'science', title: 'Check the container', text: 'It drifted out of the wreckage. Scan it for spare parts, but keep the shields in mind.' },
   storm: { station: 'engineering', title: 'Brace for the plasma front', text: 'Raise the shields and give them power 3 or more. The front will charge them.' },
+  hail: { station: 'comms', title: 'Incoming call', text: 'Somebody is calling the ship. Hear them out at Communications and decide.' },
   patrol: { station: 'captain', title: 'Patrol', text: 'Set a course to any system beyond Sol and clear it of drones.' },
   lost: { station: null, title: 'Ship disabled', text: 'The hull gave way. Take another run at it.' },
   1: {
@@ -121,7 +124,7 @@ const plain = { name: 'Drone', hp: 60, blow: 14, pace: 1, speed: 0.95, swing: 0.
 const rosters = { 1: ['dart'], 3: ['guardian'], 4: ['gunner', 'dart'] }
 const roster = (wave) => (wave > 5 ? Object.keys(roles) : rosters[wave] || [])
 // What may turn up once a system is clear.
-export const surprises = ['pod', 'cache', 'storm']
+export const surprises = ['pod', 'cache', 'storm', 'hail']
 const blank = () => ({ times: {}, cargo: null, defeats: 0 })
 export function createEncounter(random = Math.random) {
   let events = [],
@@ -147,7 +150,15 @@ export function createEncounter(random = Math.random) {
     // Seconds left in a surprise on patrol, and the last one met.
     left: 0,
     met: null,
+    // A fight that is not the system's own. It may promise a
+    // reward, named by the event that hands it over.
     ambush: false,
+    reward: null,
+    // The call that waits for an answer, the last one heard, and the help
+    // that an answer brought for the next fight.
+    call: null,
+    heard: null,
+    favor: null,
     // Standing orders. The crew carries them out while a seat is empty.
     orders: { attack: false, scan: false, approach: false },
     wave: 0,
@@ -213,7 +224,19 @@ export function createEncounter(random = Math.random) {
     state.contacts.push(contact)
     return contact
   }
+  // Readings from friends mark every weak point before the fight begins.
+  function brief() {
+    if (state.favor !== 'map') return
+    for (const d of drones()) d.scan = 1
+    state.favor = null
+  }
   function attack(count, special = []) {
+    if (state.favor === 'code' && count > 1) {
+      count--
+      special = special.slice(-count)
+      state.favor = null
+      emit('recalled')
+    }
     for (let i = 0; i < count; i++) {
       const spread = count > 1 ? (i / (count - 1) - 0.5) * 1.3 : 0.2
       // The plain ones come first, so the specialists are never all in front.
@@ -227,6 +250,7 @@ export function createEncounter(random = Math.random) {
       })
     }
     state.selected = drones()[0].id
+    brief()
     stage('combat')
     emit('alert')
   }
@@ -272,6 +296,7 @@ export function createEncounter(random = Math.random) {
       hp: 200, slot: 0, hidden: false, phase: 11, lance: 0, wait: 4, fade: 0,
     })
     state.selected = veil.id
+    brief()
     stage('combat')
     emit('alert')
   }
@@ -279,6 +304,7 @@ export function createEncounter(random = Math.random) {
   function brew() {
     const foundry = add('foundry', 'Foundry', state.yaw + 0.25, 8, 0.55, { hp: 165, open: false, phase: 6, act: 0, grab: false, strain: 0 })
     state.selected = foundry.id
+    brief()
     stage('combat')
     emit('alert')
   }
@@ -365,6 +391,8 @@ export function createEncounter(random = Math.random) {
     state.scanning = false
     state.signal = state.left = state.flow = state.heat = state.jam = state.beaming = 0
     state.ambush = false
+    state.reward = null
+    state.call = null
     beat = 0
     state.speed = state.throttle = state.turn = state.yawRate = state.yaw = 0
     if (state.patrolling) {
@@ -399,7 +427,9 @@ export function createEncounter(random = Math.random) {
   function surprise(kind) {
     state.met = kind
     state.left = 0
-    if (kind === 'storm') {
+    if (kind === 'hail') {
+      ring()
+    } else if (kind === 'storm') {
       // The ship can turn, but there is no way around the front.
       state.left = 26
       state.selected = add('front', 'Plasma front', state.yaw + 0.12, 13, 0.55, { scan: 1 }).id
@@ -409,6 +439,71 @@ export function createEncounter(random = Math.random) {
       state.selected = add('pod', 'Escape pod', state.yaw + side * (0.7 + 0.5 * random()), 10, 0.5, { scan: 1 }).id
     } else state.selected = add('cache', 'Sealed container', state.yaw + 0.3 - 0.6 * random(), 5, 0.6).id
     stage(kind)
+  }
+  function ring() {
+    const full = Object.values(state.refit).every((n) => n >= 3)
+    // Nobody offers a refit that the ship has no room for.
+    const open = Object.keys(calls).filter((id) => id !== state.heard && !(id === 'trap' && state.heard === 'supply') && !(id === 'supply' && state.heard === 'trap')
+      && !(full && ['trader', 'distress'].includes(id)))
+    state.call = state.heard = open[Math.floor(random() * open.length)]
+    if (state.call === 'distress' || state.call === 'probe') return
+    const wreck = state.call === 'signal'
+    state.selected = add(wreck ? 'wreck' : 'caller', calls[state.call].from, state.yaw + 0.25, wreck ? 5 : 4, 0.55, { fake: state.call === 'trap' }).id
+  }
+  const affordable = (i) => state.hull > (calls[state.call]?.answers[i]?.costs ?? 0) + 5
+  function answer(i) {
+    const choice = calls[state.call]?.answers[i]
+    if (state.stage !== 'hail' || !choice || !affordable(i)) return false
+    const trap = state.call === 'trap'
+    state.call = null
+    state.contacts = []
+    state.selected = null
+    const mend = (n) => (state.hull = Math.min(100, state.hull + n))
+    const close = (outcome) => {
+      emit(outcome)
+      stage('patrol')
+      return true
+    }
+    const fight = (count, special, reward = null) => {
+      state.ambush = true
+      state.reward = reward
+      attack(count, special)
+      return true
+    }
+    switch (choice.then) {
+      case 'deal':
+        state.hull -= choice.costs
+        earn()
+        return close('dealt')
+      case 'charge':
+        state.shield = 100
+        return close('topped')
+      case 'rescue':
+        return fight(3, ['guardian'], 'grateful')
+      case 'hide':
+        return close('hidden')
+      case 'lure':
+        return fight(2, ['gunner'], 'salvaged')
+      case 'dock':
+        if (!trap) {
+          mend(35)
+          return close('docked')
+        }
+        state.shieldsUp = false
+        state.shield = 40
+        emit('betrayed')
+        return fight(2, ['dart'])
+      case 'doubt':
+        if (trap) return close('bluffed')
+        mend(15)
+        return close('vouched')
+      case 'mend':
+        mend(25)
+        return close('mended')
+      default:
+        state.favor = choice.then
+        return close(choice.then === 'map' ? 'mapped' : 'coded')
+    }
   }
   function settle(kind, outcome) {
     state.contacts = state.contacts.filter((c) => c.kind !== kind)
@@ -939,6 +1034,11 @@ export function createEncounter(random = Math.random) {
     if (state.patrolling) {
       const again = state.ambush
       state.ambush = false
+      if (state.reward) {
+        earn()
+        emit(state.reward)
+        state.reward = null
+      }
       if (!again) {
         state.wave++
         state.streak++
@@ -965,6 +1065,8 @@ export function createEncounter(random = Math.random) {
     target,
     solution,
     guarded,
+    answer,
+    affordable,
     fire,
     energize,
     update,
@@ -1040,8 +1142,8 @@ export function createEncounter(random = Math.random) {
     },
     // Everything a later visit needs to go on from the last step.
     progress() {
-      const { wave, streak, cleared, refit, owed, tale, power, cargo, hull, time, defeats } = state
-      const ship = { wave, streak, cleared, refit, owed, tale }
+      const { favor, wave, streak, cleared, refit, owed, tale, power, cargo, hull, time, defeats } = state
+      const ship = { favor, wave, streak, cleared, refit, owed, tale }
       // A finished mission is over, even if the next one was never opened.
       if (state.stage === 'complete') return { ...ship, mission: Math.min(4, state.mission + 1), patrolling: state.mission === 4 }
       if (state.patrolling) return { ...ship, mission: state.mission, patrolling: true }
@@ -1049,12 +1151,12 @@ export function createEncounter(random = Math.random) {
     },
     // Pick the story up where progress() left it. Returns the system the ship
     // waits in. Saves from before there were steps begin their mission at Sol.
-    resume({ mission, patrolling, wave = 0, streak = 0, cleared = 0, refit, owed = 0, tale, checkpoint, there, power, cargo, hull, time, defeats }) {
+    resume({ favor, mission, patrolling, wave = 0, streak = 0, cleared = 0, refit, owed = 0, tale, checkpoint, there, power, cargo, hull, time, defeats }) {
       const whole = (n, most) => clamp(Math.floor(Number(n)) || 0, 0, most)
       const told = Object.entries(tale?.times || {}).filter(([id, s]) => missions[id] && s > 0)
       state.tale = { times: Object.fromEntries(told), cargo: Number.isInteger(tale?.cargo) ? whole(tale.cargo, 3) : null, defeats: whole(tale?.defeats, 999) }
       // Refits and progress on patrol stay with the ship.
-      Object.assign(state, { wave, streak, cleared, owed, refit: { ...state.refit, ...refit } })
+      Object.assign(state, { favor: favors[favor] ? favor : null, wave, streak, cleared, owed, refit: { ...state.refit, ...refit } })
       // A patrol saved before a later mission existed plays that one first.
       if (patrolling && mission < 4) mission++
       else if (patrolling) {
@@ -1082,7 +1184,7 @@ export function createEncounter(random = Math.random) {
     },
     reset() {
       Object.assign(state, {
-        mission: 1, assault: 0, owed: 0, met: null, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
+        mission: 1, assault: 0, owed: 0, met: null, heard: null, favor: null, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
         checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0, hull: 100, shield: 100,
         shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3, tale: blank(),
       })

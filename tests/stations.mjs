@@ -127,6 +127,35 @@ for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
   assert(s.refit.plating === 1 && s.refit.phasers === 1 && !s.owed)
   assert(!(await shown('#refits')))
 }
+// A call offers two answers, in every layout, by key or by button.
+for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
+  await page.setViewportSize({ width, height })
+  await page.evaluate(() => {
+    const { game } = window.tour.stations
+    game.reset()
+    window.tour.warp.frame.system = 0
+    window.step(0.1)
+    game.resume({ mission: 4, patrolling: true, wave: 1 })
+    window.sit('Captain’s chair')
+    while (game.state.call !== 'probe') game.surprise('hail')
+    window.step(0.1)
+  })
+  await page.locator('#goStation').click()
+  await step(0.2)
+  assert((await page.locator('#readout').innerText()).startsWith('Halden Post: “Our new telescope'))
+  assert.equal(await page.locator('.reply').count(), 2)
+  const apart = await page.evaluate(() => {
+    const box = (id) => document.getElementById(id).getBoundingClientRect()
+    return box('mission').bottom <= box('console').top || box('mission').left >= box('console').right
+  })
+  assert(apart, 'The call covers the mission card at ' + width + '×' + height)
+  if (width === 1000) await page.keyboard.press('a')
+  else await page.locator('.reply').first().click()
+  await step(0.1)
+  s = await state()
+  assert(s.favor === 'map' && s.stage === 'patrol' && !(await shown('.reply >> nth=0')))
+  assert.equal(await page.locator('#readout').innerText(), 'The next opponents are already scanned.')
+}
 await page.setViewportSize({ width: 1000, height: 640 })
 // Power flows to the freighter while Space is held, and stops with it.
 await page.evaluate(() => {

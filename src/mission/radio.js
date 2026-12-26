@@ -34,6 +34,8 @@ const story = {
 const patrol = {
   pod: ['Escape pod', 'Is somebody there? I have air for one more minute.'],
   cache: ['Science', 'Nobody seals a container that well for nothing.'],
+  hail: ['Communications', 'Captain, somebody is calling us.'],
+  visitor: ['Communications', 'A ship is calling us. Science can scan it, if you want to be sure.'],
   storm: ['Science', 'We cannot go around it. So we go through it.'],
 }
 // How the crew greets a drone with a trade.
@@ -43,7 +45,6 @@ const trades = {
   dart: ['Tactical', 'A fast one. It is quick, but its hull is thin.'],
 }
 const moments = {
-  rescued: ['Escape pod', 'Thank you! Now show me your engine room. I have ideas.'],
   battered: ['Engineering', 'Everything is still attached. More or less.'],
   broken: ['Tactical', 'That spoiled its shot.'],
   stolen: ['Marigold', 'Hey! That is our cargo!'],
@@ -57,10 +58,25 @@ const moments = {
   torn: ['Helm', 'We are free. That will leave a mark.'],
   vanish: ['Science', 'I lost it. Give me a moment with the scanner.'],
 }
+// How a call or a rescue ends. These lines are the outcome, so they do not
+// wait for a gap.
+const outcomes = {
+  rescued: ['Escape pod', 'Thank you! Now show me your engine room. I have ideas.'],
+  dealt: ['Trader Osprey', 'A pleasure. Mind the coupling, it is older than I am.'],
+  topped: ['Trader Osprey', 'And to you. Here, take some charge for the road.'],
+  hidden: ['Ore hauler Tern', 'Engines off, lights off. We will try it. Thank you.'],
+  grateful: ['Communications', 'They made it. They are sending us their best engineer.'],
+  docked: ['Supply ship', 'Seventeen plates, please sign here. Safe flight, Enterprise.'],
+  vouched: ['Supply ship', 'The word is lighthouse. We only had time for half the load.'],
+  bluffed: ['Communications', 'They hung up. That was no supply ship.'],
+  mapped: ['Halden Post', 'Sending it now. You will see them before they see you.'],
+  mended: ['Halden Post', 'It is small, but it welds like a big one.'],
+  salvaged: ['Engineering', 'Those two had good parts. I can use them.'],
+}
 const ambush = ['Tactical', 'It was bait!'],
   weak = ['Engineering', 'The hull cannot take much more. Keep us moving.'],
   gone = ['Tactical', 'One down.']
-export const lines = [...Object.values(story).flatMap(Object.values), ...Object.values(patrol), ...Object.values(trades), ...Object.values(moments), ambush, weak, gone]
+export const lines = [...Object.values(story).flatMap(Object.values), ...Object.values(patrol), ...Object.values(trades), ...Object.values(moments), ...Object.values(outcomes), ambush, weak, gone]
 
 const shown = 5.5,
   rest = 25
@@ -88,10 +104,15 @@ export function createRadio() {
     hear(e, state) {
       if (e.type === 'stage') {
         // A new scene makes everything said about the old one stale.
-        current = next = null
+        // Only the outcome of a call was said for the quiet that follows.
+        current = null
+        if (e.stage !== 'patrol' || !Object.values(outcomes).includes(next?.line)) next = null
         if (e.stage === 'combat') warned = false
-        const line = state.patrolling ? (e.stage === 'combat' ? (state.ambush ? ambush : greet(state)) : patrol[e.stage]) : story[state.mission]?.[e.stage]
+        const line = state.patrolling ? (e.stage === 'combat' ? (state.ambush && !state.reward ? ambush : greet(state)) : patrol[e.stage === 'hail' && state.contacts.some((c) => c.kind === 'caller') ? 'visitor' : e.stage]) : story[state.mission]?.[e.stage]
         if (line) next = { line, at: clock + 1.4 }
+      } else if (outcomes[e.type]) {
+        current = null
+        next = { line: outcomes[e.type], at: clock + 0.6 }
       } else if (moments[e.type]) chat(moments[e.type])
       else if (e.type === 'phaser' && e.destroyed && e.contact.kind !== 'slag' && state.stage === 'combat' && state.contacts.some((c) => c.kind === 'drone')) chat(gone)
       if ((e.type === 'hull' || e.type === 'shield' || e.type === 'struck') && state.hull <= 40 && state.hull > 0 && !warned) {

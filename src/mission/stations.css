@@ -161,6 +161,27 @@
   color: #8fa7b8;
   cursor: default;
 }
+#tools .reply {
+  align-self: stretch;
+  flex: 1 1 200px;
+  justify-content: space-between;
+  text-align: left;
+  min-height: 54px;
+  padding: 6px 11px;
+}
+#tools .reply b {
+  font-weight: 600;
+}
+#tools .reply small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #bed3e2;
+}
+#tools .reply:disabled small {
+  color: inherit;
+}
 #contacts button {
   min-height: 34px;
   font-weight: 500;

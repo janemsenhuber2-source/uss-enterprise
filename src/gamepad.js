@@ -11,6 +11,7 @@ const maps = {
   helm: { ...common, 12: 'KeyW', 13: 'KeyS', 15: 'KeyC' },
   tactical: { ...common, 0: 'Space', 7: 'Space', 15: 'KeyC' },
   science: { ...common, 0: 'Space', 7: 'Space', 14: 'KeyA', 15: 'KeyD' },
+  comms: { ...common, 14: 'KeyA', 15: 'KeyD' },
   engineering: { ...common, 0: 'Space', 7: 'Space', 12: 'BracketLeft', 13: 'BracketRight', 14: 'KeyA', 15: 'KeyD' },
 }
 const curve = (v) => (Math.abs(v) < 0.17 ? 0 : (Math.sign(v) * (Math.abs(v) - 0.17)) / 0.83)

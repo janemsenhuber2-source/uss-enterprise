@@ -184,7 +184,7 @@ export function createOutside(scene) {
     return mesh
   }
   const shapes = createShapes()
-  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1 }
+  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1, caller: 0.55 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
   // The material is shared, so each hull sets its own damage as it is drawn.
   const sturdy = new Set(['drone', 'veil', 'foundry'])
@@ -413,7 +413,7 @@ export function createOutside(scene) {
         else if (c.kind === 'core') mesh.rotation.set(0.1 + (42 - state.left) * 0.006, 0.24, 0.05 + (42 - state.left) * 0.01)
         else if (c.kind === 'slag') mesh.rotation.set(spin * 1.1, spin * 0.7, 0.4)
         else if (c.kind === 'marker') mesh.rotation.set(0, 0, 0)
-        else if (c.kind === 'freighter') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
+        else if (c.kind === 'freighter' || c.kind === 'caller') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
         else mesh.rotation.set(spin * 0.13, spin * 0.09, 0.4)
       }
       const thief = state.contacts.find((c) => c.loot)

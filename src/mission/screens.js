@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { t as say, german } from '../language.js'
 import { live } from '../panels.js'
+import { calls } from './calls.js'
 import { arc, blastRange, groups, phaserRange } from './encounter.js'
 
 // During a fight the consoles drop their routine pages and show the real
@@ -13,7 +14,7 @@ const ink = '#03101c',
   dim = '#3b6d86',
   orange = '#ff9a4d',
   red = '#ff6248'
-const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', slag: '#ffd24a', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a' }
+const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', slag: '#ffd24a', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a', caller: '#f0d27a' }
 const armed = ['drone', 'veil', 'foundry', 'slag']
 const tone = (o) => (o.role === 'guardian' ? '#7fdcff' : tones[o.kind])
 const tau = Math.PI * 2
@@ -75,7 +76,7 @@ export function createScreens() {
     else c.arc(x, y, r * 0.8, 0, tau)
     c.fill()
   }
-  const calm = ({ stage }) => stage === 'transfer' || stage === 'beam'
+  const calm = ({ stage }) => stage === 'transfer' || stage === 'beam' || stage === 'hail'
   // The center and radius match the sweep that already runs on these screens.
   function chart({ state, range, angle }) {
     const { c } = wide,
@@ -83,7 +84,7 @@ export function createScreens() {
       Y = 237,
       R = 168,
       far = state.stage === 'escape' ? blastRange : 14
-    ground(c, 0, 0, 1024, 512, say({ escape: 'Outrun the blast', transfer: 'Marigold', beam: 'Halden Post' }[state.stage] || 'Red alert').toUpperCase(), calm(state))
+    ground(c, 0, 0, 1024, 512, say({ escape: 'Outrun the blast', transfer: 'Marigold', beam: 'Halden Post', hail: 'Incoming call' }[state.stage] || 'Red alert').toUpperCase(), calm(state))
     c.save()
     c.translate(X, Y)
     for (const f of [0.25, 0.5, 0.75, 1]) ring(c, 0, 0, R * f, f === 1 ? ice : dim, f === 1 ? 3 : 1.5)
@@ -210,6 +211,24 @@ export function createScreens() {
     text(c, say(state.beaming ? 'Energizing' : state.shieldsUp ? 'Shields up' : state.jam ? 'Realigning' : 'Ready').toUpperCase(), 656, 400, 36, state.jam || state.shieldsUp ? red : '#7dffd0', 'right', 400)
     c.restore()
   }
+  // Who is calling, and their voice as a moving line.
+  let voice = 0
+  function caller({ state }) {
+    const { c } = square
+    voice += 0.125
+    c.save()
+    c.translate(0, 480)
+    ground(c, 0, 0, 696, 480, say('Incoming call').toUpperCase(), true)
+    text(c, say(calls[state.call].from), 348, 118, 62, white, 'center', 616)
+    box(c, 40, 178, 616, 178, '#0d2435')
+    for (let i = 0; i < 56; i++) {
+      const swell = Math.abs(Math.sin(i * 0.55 + voice * 5.3) * Math.sin(i * 0.17 - voice * 2.1)) * Math.sin((Math.PI * (i + 0.5)) / 56)
+      const h = 6 + 150 * swell
+      box(c, 45 + i * 11, 267 - h / 2, 7, h, swell > 0.6 ? '#7dffd0' : cyan)
+    }
+    text(c, say('Waiting for an answer').toUpperCase(), 348, 420, 36, '#7dffd0', 'center', 616)
+    c.restore()
+  }
   function aim(game) {
     const { c } = square,
       { state } = game,
@@ -258,6 +277,7 @@ export function createScreens() {
       ship(game)
       if (game.state.stage === 'transfer') line(game)
       else if (game.state.stage === 'beam') transporter(game)
+      else if (game.state.stage === 'hail') caller(game)
       else aim(game)
       wide.map.needsUpdate = square.map.needsUpdate = true
     },

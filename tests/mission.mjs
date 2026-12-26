@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { objective, createEncounter, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
+import { calls, favors } from '../src/mission/calls.js'
 import { advise, guideTexts } from '../src/mission/guide.js'
 import { farewells, summary } from '../src/mission/finale.js'
 import { createJolt } from '../src/mission/jolt.js'
@@ -419,6 +420,7 @@ for (let leg = 0; leg < 10; leg++) {
       patrol.station = 'helm'
       return fly(long)
     }
+    if (long.state.stage === 'hail') return void (long.answer(leg % 2) || long.answer(1))
     if (long.state.stage === 'cache') {
       patrol.station = 'science'
       long.state.scanning = true
@@ -452,6 +454,12 @@ radio.hear({ type: 'hull' }, scene)
 assert(radio.tick(1) && radio.line[0] === 'Engineering')
 radio.hear({ type: 'hull' }, scene)
 assert(!radio.tick(6) && !radio.line, 'The hull warning comes once a fight')
+// How a call ends is always said, even though the scene changes with it.
+radio.hear({ type: 'stage', stage: 'hail' }, { ...scene, patrolling: true })
+radio.tick(2)
+radio.hear({ type: 'mended' }, scene)
+radio.hear({ type: 'stage', stage: 'patrol' }, { ...scene, patrolling: true })
+assert(radio.tick(1) && radio.line[0] === 'Halden Post')
 // Local rules only apply on patrol.
 function duel(mission, patrolling, at) {
   const game = createEncounter(seeded(21))
@@ -487,6 +495,61 @@ for (const { text } of Object.values(quirks)) assert(source.includes("'" + text 
   assert.equal(hit(drone), 15)
   dart.scan = 1
   assert(hit(dart) === 30 && !state.contacts.includes(dart), 'One good hit stops a dart')
+}
+// Every call can be answered in two ways, and each keeps its promise.
+{
+  const seen = {}
+  for (let seed = 1; seed < 400; seed++)
+    for (const i of [0, 1]) {
+      const game = createEncounter(seeded(seed * 7919)),
+        { state } = game,
+        ship = { system: HOME, running: false, station: 'comms' }
+      game.resume({ mission: 4, patrolling: true, wave: 1 })
+      game.surprise('hail')
+      const id = state.call
+      if (seen[id + i]) continue
+      state.hull = 50
+      const drained = () => game.drain().map((e) => e.type)
+      assert(state.stage === 'hail' && objective(state).station === 'comms')
+      game.update(step, ship)
+      assert(game.answer(i) && !game.answer(i), 'One answer is enough')
+      const events = drained()
+      if (state.stage === 'combat') {
+        const foes = state.contacts.length
+        for (const c of state.contacts) Object.assign(c, { hp: 1, scan: 1 })
+        ship.station = 'tactical'
+        run(game, ship, () => state.stage !== 'combat', 90, () => game.fire())
+        events.push(...drained(), foes)
+      }
+      assert(state.stage === 'patrol' && state.wave === 1, 'A call never counts as a cleared system')
+      seen[id + i] = { hull: state.hull, owed: state.owed, favor: state.favor, events }
+      const later = createEncounter()
+      later.resume(JSON.parse(JSON.stringify(game.progress())))
+      assert.equal(later.state.favor, state.favor, 'A promise survives a reload')
+    }
+  assert.equal(Object.keys(seen).length, 2 * Object.keys(calls).length)
+  const got = (id, ...events) => events.every((e) => seen[id].events.includes(e))
+  assert(seen.trader0.hull === 30 && seen.trader0.owed === 1 && !seen.trader1.owed)
+  assert(got('distress0', 'grateful', 3) && seen.distress0.owed === 1 && !seen.distress1.owed)
+  assert(got('signal0', 'coded') && got('signal1', 'salvaged', 2) && seen.signal1.owed === 1)
+  assert(seen.supply0.hull === 85 && seen.supply1.hull === 65)
+  assert(got('trap0', 'betrayed') && !seen.trap0.owed && got('trap1', 'bluffed') && seen.trap1.hull === 50)
+  assert(seen.probe0.favor === 'map' && seen.probe1.hull === 75)
+  // The favors work once, in the next fight.
+  for (const [favor, check] of [['map', (c) => c.length === 3 && c.every((d) => d.scan === 1)], ['code', (c) => c.length === 2]]) {
+    const game = createEncounter(seeded(3))
+    game.resume({ mission: 4, patrolling: true, wave: 3, favor })
+    game.update(step, { system: 1, running: false, station: 'captain' })
+    assert(check(game.state.contacts) && !game.state.favor, favor)
+  }
+  const poor = createEncounter(() => 0)
+  poor.resume({ mission: 4, patrolling: true, wave: 1, favor: 'nonsense' })
+  poor.surprise('hail')
+  poor.state.hull = 20
+  assert(poor.state.favor === null && poor.state.call === 'trader' && !poor.answer(0) && poor.answer(1), 'Nobody trades away the last plates')
+  for (const { from, line, answers } of Object.values(calls))
+    for (const words of [from, line, ...answers.flatMap((a) => [a.label, a.effect])]) assert(words === 'Halden Post' || source.includes("'" + words + "'"), 'No German for: ' + words)
+  for (const words of Object.values(favors)) assert(source.includes("'" + words + "'"))
 }
 // A disabled ship that warps elsewhere arrives repaired, not at its last breath.
 {

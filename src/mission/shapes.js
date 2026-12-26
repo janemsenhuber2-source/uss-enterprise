@@ -424,6 +424,7 @@ export function createShards(colors, seed, count = 64) {
 export function createShapes() {
   const shapes = Object.fromEntries(Object.entries({ drone, buoy, freighter, veil, post, pod, cache, foundry, slag, dart, guardian, gunner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
   shapes.core = shapes.foundry
+  shapes.caller = shapes.freighter
   // An unscanned echo is only a glint until science knows what it is.
   shapes.echo = part(new T.OctahedronGeometry(0.5), '#9fdcff', () => {}, lit)
   shapes.marker = part(ring(2.2, 0.1), '#7dffd0', () => {}, lit)
