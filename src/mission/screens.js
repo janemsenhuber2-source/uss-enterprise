@@ -13,8 +13,8 @@ const ink = '#03101c',
   dim = '#3b6d86',
   orange = '#ff9a4d',
   red = '#ff6248'
-const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a' }
-const strength = { drone: 60, veil: 200, foundry: 165 }
+const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', slag: '#ffd24a', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a' }
+const strength = { drone: 60, veil: 200, foundry: 165, slag: 15 }
 const tau = Math.PI * 2
 
 function sheet(width, height) {
@@ -107,6 +107,14 @@ export function createScreens() {
     }
     for (const o of state.contacts) {
       const [x, y] = spot(o)
+      if (o.grab) {
+        c.strokeStyle = red
+        c.lineWidth = 6 - 4 * o.strain
+        c.beginPath()
+        c.moveTo(0, 0)
+        c.lineTo(x, y)
+        c.stroke()
+      }
       if (o.hidden) {
         ring(c, x, y, 26, '#cf9bff66', 3)
         continue

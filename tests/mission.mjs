@@ -209,7 +209,10 @@ for (let seed = 1; seed <= 40; seed++) {
       game.retry()
     }
     const foes = state.contacts
-    game.choose((foes.find((c) => c.open) || foes.find((c) => c.kind === 'drone') || foes[0])?.id)
+    // Odd runs ignore the crane and must still be able to win.
+    if (seed % 2 === 0 && foes.some((c) => c.grab)) game.setPower('engines', 1)
+    else if (foes[0]?.act === 2 && !foes[0].grab && state.power.weapons < 2) game.setPower('weapons', 1)
+    game.choose((foes.find((c) => c.kind === 'slag') || foes.find((c) => c.open) || foes.find((c) => c.kind === 'drone') || foes[0])?.id)
     game.fire()
   }))
   retries4 += beaten

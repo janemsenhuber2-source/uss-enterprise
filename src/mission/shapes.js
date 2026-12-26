@@ -292,6 +292,22 @@ function foundry() {
   clad(list, 5, 34, 2.55, -1.3, 0.3, [iron, bone, rust], 0.5)
   return list
 }
+// A lump of slag: glowing metal that breaks through a crust of cooled plates.
+function slag() {
+  const list = [part(new T.IcosahedronGeometry(0.84, 2), '#ff7a24', () => {}, { glow: 1.4 })]
+  const spots = new T.IcosahedronGeometry(0.78, 1).attributes.position
+  const seen = new Set()
+  for (let i = 0; i < spots.count; i++) {
+    const v = new T.Vector3().fromBufferAttribute(spots, i)
+    const key = v.toArray().map((n) => n.toFixed(2)).join()
+    if (seen.has(key)) continue
+    seen.add(key)
+    const r = 0.2 + 0.13 * Math.abs(Math.sin(seen.size * 2.7))
+    const turn = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), v.clone().normalize())
+    list.push(part(new T.DodecahedronGeometry(r, 0), seen.size % 3 ? '#2b2624' : '#4a3328', (g) => g.scale(1, 1, 0.5).applyQuaternion(turn).translate(v.x, v.y, v.z), { plate: 0.2 }))
+  }
+  return list
+}
 function wreck() {
   const plate = '#4b545d',
     list = [
@@ -339,7 +355,7 @@ export function createShards(colors, seed, count = 64) {
 }
 
 export function createShapes() {
-  const shapes = Object.fromEntries(Object.entries({ drone, buoy, freighter, veil, post, pod, cache, foundry, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
+  const shapes = Object.fromEntries(Object.entries({ drone, buoy, freighter, veil, post, pod, cache, foundry, slag, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
   shapes.core = shapes.foundry
   // An unscanned echo is only a glint until science knows what it is.
   shapes.echo = part(new T.OctahedronGeometry(0.5), '#9fdcff', () => {}, lit)

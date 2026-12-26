@@ -197,6 +197,32 @@ const alarm = () => page.evaluate(async () => (await import('/src/alarm.js')).al
 await step(8)
 assert((await alarm()) > 0.6, 'A fight turns the lights red')
 assert(!(await page.locator('#tools').innerText()).includes('Hatch closed'))
+// Hurt, it throws slag. Close to its end the crane takes hold of the ship.
+const wound = (hp) => page.evaluate((hp) => {
+  const { game } = window.tour.stations
+  const foundry = game.state.contacts.find((c) => c.kind === 'foundry')
+  Object.assign(foundry, { open: true, phase: 5, hp })
+  game.choose(foundry.id)
+  game.state.charge = 1
+  game.fire()
+  window.step(0.1)
+}, hp)
+await wound(111)
+assert(await shown('#contacts .slag'), 'The slag bomb can be picked as a target')
+await wound(56)
+assert.equal(await page.locator('#mission strong').innerText(), 'Tear loose')
+await sit('Engineering 01')
+assert.equal(await page.locator('#readout').innerText(), 'The crane holds us. Engines to 4.')
+await page.evaluate(() => {
+  const { game } = window.tour.stations
+  while (game.state.power.engines < 4) game.setPower('engines', 1)
+})
+await step(2)
+assert.match(await page.locator('#readout').innerText(), /^Tearing loose: \d+%$/)
+await step(2.5)
+assert((await state()).stage !== 'combat' || !(await state()).contacts.some((c) => c.grab), 'Full engine power breaks the hold')
+assert.deepEqual((await state()).power, { engines: 2, shields: 2, weapons: 2 }, 'Then the reactor goes back to its old setting')
+await sit('Tactical')
 await page.evaluate(() => {
   const { game } = window.tour.stations
   const foundry = game.state.contacts.find((c) => c.kind === 'foundry')

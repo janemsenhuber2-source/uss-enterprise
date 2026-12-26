@@ -61,13 +61,14 @@ const goals = {
   },
   4: {
     depart: { station: 'captain', title: 'Find the source', text: 'Halden Post tracked the drones to one system. Set a course to Vesper.' },
-    combat: { station: 'tactical', title: 'Stop the Foundry', text: 'It builds the drones. Its armor only opens to launch one. Fire into the open hatch.' },
+    combat: { station: 'tactical', title: 'Stop the Foundry', text: 'It builds the drones. Its armor only opens to launch something. Scan it, then fire into the open hatch.' },
     return: { station: 'captain', title: 'Bring the crew home', text: 'The Foundry is gone. Set a course to Sol.' },
     complete: { station: null, title: 'Mission complete', text: 'No new drones will follow. Some are still out there. Ready for a patrol?' },
   },
 }
 const sweep = { station: 'tactical', title: 'Clear the system', text: 'Drones ahead. Raise shields, pick a target and fire.' }
 const trail = { station: 'science', title: 'Find its trail', text: 'The Veil is hiding. Select it and hold the scan to pull it back into view.' }
+const caught = { station: 'engineering', title: 'Tear loose', text: 'Its crane holds the ship and drains the phasers. Set the engines to power 4 until it lets go.' }
 const theft = { station: 'tactical', title: 'Stop the thief', text: 'It is getting away with a container. Shoot it down before it is out of reach.' }
 const short = { station: null, title: 'Mission complete', text: 'The Marigold docked safely, one container short. A research station needs help next.' }
 const dock = { station: 'captain', title: 'Patrol', text: 'The hull is weak. Set a course to Sol for repairs or risk another system.' }
@@ -75,6 +76,7 @@ export const objective = ({ stage, mission, patrolling, power, contacts, hull, c
   if (stage === 'patrol' && hull <= 50) return dock
   if (stage === 'combat' && contacts.some((c) => c.hidden)) return trail
   if (stage === 'combat' && contacts.some((c) => c.loot)) return theft
+  if (stage === 'combat' && contacts.some((c) => c.grab)) return caught
   if (stage === 'complete' && mission === 2 && cargo < 3) return short
   if (patrolling && stage === 'combat') return contacts.some((c) => c.kind === 'foundry') ? goals[4].combat : sweep
   if (stage === 'tow' && power.engines < 3) return { ...goals.tow, station: 'engineering' }
@@ -185,7 +187,7 @@ export function createEncounter(random = Math.random) {
   const angle = (c) => wrap(Math.atan2(c.x, c.y) - state.yaw)
   const boost = (id) => 0.5 + state.power[id] * 0.25
   const goal = () => state.contacts.find((c) => ['buoy', 'freighter', 'post', 'pod', 'foundry'].includes(c.kind))
-  const hostile = (c) => c.kind === 'drone' || c.kind === 'veil' || c.kind === 'foundry'
+  const hostile = (c) => c.kind === 'drone' || c.kind === 'veil' || c.kind === 'foundry' || c.kind === 'slag'
   const drones = () => state.contacts.filter(hostile)
 
   function stage(next) {
@@ -257,18 +259,67 @@ export function createEncounter(random = Math.random) {
   }
   // The Foundry never fires. It launches drones, and only then can it be hurt.
   function brew() {
-    const foundry = add('foundry', 'Foundry', state.yaw + 0.25, 8, 0.55, { hp: 165, open: false, phase: 6 })
+    const foundry = add('foundry', 'Foundry', state.yaw + 0.25, 8, 0.55, { hp: 165, open: false, phase: 6, act: 0, grab: false, strain: 0 })
     state.selected = foundry.id
     stage('combat')
     emit('alert')
   }
+  // In the story it changes its ways as the damage grows: first it throws
+  // slag as well, then its crane takes hold of the ship.
+  function provoke(f) {
+    if (state.patrolling) return
+    if (f.act === 0 && f.hp <= 110) {
+      f.act = 1
+      cast(f)
+    } else if (f.act === 1 && f.hp <= 55) {
+      f.act = 2
+      f.grab = true
+      f.before = { ...state.power }
+      emit('grabbed', { contact: { ...f } })
+    }
+  }
+  function cast(f) {
+    if (state.contacts.some((c) => c.kind === 'slag')) return
+    const slag = add('slag', 'Slag bomb', 0, 1, f.h, { hp: 15, drift: random() < 0.5 ? -0.035 : 0.035 })
+    slag.x = f.x
+    slag.y = f.y
+    emit('slag', { contact: { ...slag } })
+  }
+  // It swings out to one side, so that it does not hide in front of the hull.
+  function plunge(d, dt) {
+    const left = range(d) - 0.8 * dt
+    Object.assign(d, polar(Math.atan2(d.x, d.y) + d.drift * dt, Math.max(0.1, left)))
+    d.h += (0.22 - d.h) * Math.min(1, dt / 3)
+    if (left > 0.8) return
+    state.contacts = state.contacts.filter((o) => o !== d)
+    if (state.selected === d.id) state.selected = drones()[0]?.id ?? null
+    const dodged = random() < 0.6 * Math.min(1.2, state.speed / maxSpeed)
+    emit('splash', { contact: { ...d }, dodged })
+    if (dodged) return
+    // It burns through the shields and always reaches the hull.
+    state.hull -= 14 * levels[state.level] * mercy()
+    hurt(26)
+  }
+  const held = () => state.contacts.some((c) => c.grab)
+  function pull(f, dt) {
+    // Even without help the crane tires in the end.
+    f.strain += dt / (state.power.engines >= 4 ? 3.5 : 24)
+    if (f.strain < 1) return
+    f.grab = false
+    // The reactor goes back to how it was set before.
+    state.power = f.before
+    emit('torn', { contact: { ...f } })
+  }
   function produce(f, dt) {
+    if (f.grab) pull(f, dt)
     f.phase -= dt
     if (f.phase > 0) return
     f.open = !f.open
     f.phase = f.open ? 8 : 7
     if (!f.open) return
     emit('hatch')
+    // Every second launch is slag, and then no drone follows.
+    if (f.act && (f.throws = !f.throws)) return cast(f)
     // Fresh from the furnace, a drone is only half as sturdy.
     const crowd = drones().filter((d) => d.kind === 'drone')
     if (crowd.length > 1) return
@@ -542,6 +593,11 @@ export function createEncounter(random = Math.random) {
         produce(d, dt)
         continue
       }
+      if (d.kind === 'slag') {
+        plunge(d, dt)
+        if (state.stage === 'lost') return
+        continue
+      }
       if (d.thief) {
         rob(d, dt)
         if (state.stage !== 'combat') return
@@ -691,6 +747,7 @@ export function createEncounter(random = Math.random) {
     state.yawRate += (turn * maxTurn * boost('engines') * quirk('turn') - state.yawRate) * (1 - Math.exp(-3 * dt))
     state.yaw = wrap(state.yaw + state.yawRate * dt)
     let wanted = state.throttle * maxSpeed * boost('engines')
+    if (held()) wanted = 0
     const buoy = goal()
     if (buoy) {
       const ahead = Math.cos(angle(buoy))
@@ -773,7 +830,7 @@ export function createEncounter(random = Math.random) {
       pulse(h)
       if (state.stage === 'lost') return
       if (state.charge < 1) {
-        state.charge = Math.min(1, state.charge + (h / recharge) * boost('weapons') * (state.shieldsUp ? 0.8 : 1) * quirk('charge'))
+        state.charge = Math.min(1, state.charge + (h / recharge) * boost('weapons') * (state.shieldsUp ? 0.8 : 1) * quirk('charge') * (held() ? 0.6 : 1))
         if (state.charge === 1) emit('charged')
       }
       if (lastHit > quirk('calm', 5)) state.shield = Math.min(100, state.shield + 4 * boost('shields') * quirk('mend') * h)
@@ -787,8 +844,8 @@ export function createEncounter(random = Math.random) {
     if (station === 'tactical' || !state.orders.attack || state.stage !== 'combat') return
     // They leave the Foundry alone until its hatch opens.
     const pick = target(),
-      thief = drones().find((d) => d.loot)
-    if (thief) state.selected = thief.id
+      urgent = drones().find((d) => d.loot || d.kind === 'slag')
+    if (urgent) state.selected = urgent.id
     else if (!pick || !hostile(pick) || pick.open === false || drones().some((d) => d.open && d !== pick))
       state.selected = (drones().find((d) => d.open) || drones().find((d) => d.kind !== 'foundry') || drones()[0])?.id ?? null
     // They take a moment longer over each shot than a player would.
@@ -819,9 +876,14 @@ export function createEncounter(random = Math.random) {
       emit('broken')
     }
     emit('phaser', { contact: { ...c }, destroyed })
-    if (!destroyed) return true
+    if (!destroyed) {
+      if (c.kind === 'foundry') provoke(c)
+      return true
+    }
     state.contacts = state.contacts.filter((o) => o !== c)
-    state.cleared++
+    if (c.kind !== 'slag') state.cleared++
+    // The splinters drive the drones off for a while.
+    else for (const d of drones()) if (d.kind === 'drone') d.cool = Math.max(d.cool, 0) + 3
     if (c.loot) {
       state.cargo++
       emit('recovered')

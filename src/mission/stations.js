@@ -321,6 +321,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       post: state.stage === 'return' ? 'Orbit is stable.' : 'Orbit is sinking. Something drained its engines.',
       marker: 'The gravity is weak enough here.',
       foundry: 'Furnace mapped. Phasers hit it twice as hard.',
+      slag: 'Molten metal in a thin crust. One hit bursts it.',
       core: 'The core is running away. It cannot be stopped.',
       drone: 'Weak point found. Two phaser hits will do.',
     }[c.kind])
@@ -388,6 +389,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     screen.classList.toggle('stationed', !panel.hidden)
     if (panel.hidden) return
     const c = game.target()
+    const hold = state.contacts.find((o) => o.grab)
     const towing = station === 'helm' && state.stage === 'tow'
     const beaming = station === 'science' && state.stage === 'beam'
     const tuning = beaming || (station === 'science' && tunes())
@@ -400,9 +402,10 @@ export function createStations(scene, room, ui, warp, reduced) {
       : towing ? towLine(c)
       : station === 'helm' && state.stage === 'escape' ? flight(c)
       : sending ? say(state.jam ? 'The line tripped. It is cooling down.' : state.heat > 0.7 ? 'Almost too hot. Let go.' : 'Reactor:') + (state.jam || state.heat > 0.7 ? '' : ' ' + Math.round(state.signal * 100) + '%')
+      : station === 'engineering' && hold ? say(state.power.engines < 4 ? 'The crane holds us. Engines to 4.' : 'Tearing loose:') + (state.power.engines < 4 ? '' : ' ' + Math.round(hold.strain * 100) + '%')
       : station === 'engineering' ? say('Six units of reactor power. Two is normal.') : describe(c))
     list.hidden = station === 'helm' || station === 'engineering' || tuning
-    const shown = station === 'tactical' ? state.contacts.filter((o) => ['drone', 'veil', 'foundry'].includes(o.kind)) : state.contacts
+    const shown = station === 'tactical' ? state.contacts.filter((o) => ['drone', 'veil', 'foundry', 'slag'].includes(o.kind)) : state.contacts
     const names = shown.map((o) => o.id + o.name + (o.id === state.selected) + (o.scan >= 1)).join()
     if (names !== drawn) {
       drawn = names
@@ -602,7 +605,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         d = Math.min(r - 6, (game.range(c) * r) / 14)
       const x = Math.sin(a) * d,
         y = -Math.cos(a) * d
-      pen.fillStyle = { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', foundry: '#ff7043', core: '#ff7043', front: '#54f0b0' }[c.kind]
+      pen.fillStyle = { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', foundry: '#ff7043', slag: '#ffd24a', core: '#ff7043', front: '#54f0b0' }[c.kind]
       // Out of sight, the scope only shows the area it was last seen in.
       pen.globalAlpha = c.hidden ? 0.35 : 1
       pen.beginPath()
@@ -649,6 +652,10 @@ export function createStations(scene, room, ui, warp, reduced) {
     restarted: () => 'The Marigold has power',
     pulse: () => 'Pulse · Opponents stunned',
     hatch: () => 'Hatch open · Fire into it',
+    slag: () => 'Slag bomb · Shoot it down',
+    splash: (e) => (e.dodged ? 'Slag bomb dodged' : 'Slag on the hull'),
+    grabbed: () => 'Caught by the crane · Engines to 4',
+    torn: () => 'Loose again',
     collapse: () => (state.patrolling ? 'The Foundry is beaten' : 'Core failing · Get clear'),
     escaped: () => 'Clear of the blast · The Foundry is gone',
     raised: () => 'Shields up',
@@ -759,7 +766,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     document.getElementById('mainMenu').click()
   }
   // How hard each event shakes the bridge.
-  const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, tripped: 0.25, tide: 0.4 }
+  const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, splash: 0.7, grabbed: 0.5, torn: 0.35, tripped: 0.25, tide: 0.4 }
   function react(e) {
     if (e.type === 'refit') save()
     if (e.type === 'stage') {
@@ -776,7 +783,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (e.type === 'collapse') outside.collapse(e.contacts)
     if (e.type === 'escaped') outside.farewell(e.contact)
     if (e.type === 'escaped') for (let i = 0; i < 4; i++) outside.ripple()
-    if (blows[e.type] && !(e.type === 'struck' && e.dodged)) jolt.hit(blows[e.type])
+    if (blows[e.type] && !e.dodged) jolt.hit(blows[e.type])
     if (e.type === 'pulse') outside.ripple()
     if (e.type === 'weathered') outside.ripple()
     if (e.type === 'shield') outside.ripple()

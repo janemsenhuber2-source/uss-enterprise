@@ -46,6 +46,9 @@ const moments = {
   tripped: ['Engineering', 'The line tripped. Shorter bursts, please.'],
   slipped: ['Science', 'The pattern slipped. Everybody is safe, we try again.'],
   tide: ['Helm', 'That thing is pulling at us. I need a steady hand.'],
+  slag: ['Tactical', 'Now it is throwing its slag at us!'],
+  grabbed: ['Engineering', 'Its crane has us. Give me everything on the engines!'],
+  torn: ['Helm', 'We are free. That will leave a mark.'],
   vanish: ['Science', 'I lost it. Give me a moment with the scanner.'],
 }
 const ambush = ['Tactical', 'It was bait!'],
@@ -79,7 +82,7 @@ export function createRadio() {
         const line = state.patrolling ? (e.stage === 'combat' && state.ambush ? ambush : patrol[e.stage]) : story[state.mission]?.[e.stage]
         if (line) next = { line, at: clock + 1.4 }
       } else if (moments[e.type]) chat(moments[e.type])
-      else if (e.type === 'phaser' && e.destroyed && state.stage === 'combat' && state.contacts.some((c) => c.kind === 'drone')) chat(gone)
+      else if (e.type === 'phaser' && e.destroyed && e.contact.kind !== 'slag' && state.stage === 'combat' && state.contacts.some((c) => c.kind === 'drone')) chat(gone)
       if ((e.type === 'hull' || e.type === 'shield' || e.type === 'struck') && state.hull <= 40 && state.hull > 0 && !warned) {
         warned = true
         current = null

@@ -184,7 +184,7 @@ export function createOutside(scene) {
     return mesh
   }
   const shapes = createShapes()
-  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7 }
+  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
   // The material is shared, so each hull sets its own damage as it is drawn.
   const sturdy = { drone: 60, veil: 200, foundry: 165 }
@@ -349,7 +349,7 @@ export function createOutside(scene) {
     const old = live.findIndex((l) => l.mesh === mesh)
     if (old >= 0) live.splice(old, 1)
     mesh.geometry = contact.kind === 'veil' ? tatters : scrap
-    mesh.scale.setScalar({ foundry: 2.7, veil: 1.5 }[contact.kind] || 1)
+    mesh.scale.setScalar({ foundry: 2.7, veil: 1.5, slag: 0.5 }[contact.kind] || 1)
     mesh.visible = true
     live.push({ mesh, at: contact, t: 0, span: contact.kind === 'drone' ? 3.4 : 4.6 })
   }
@@ -358,7 +358,7 @@ export function createOutside(scene) {
       if (destroyed) scatter(contact)
       beamAge = 0
       beamAim = contact
-      burst(blasts, contact, destroyed ? { foundry: 25, veil: 15 }[contact.kind] || 11 : 3.2, destroyed ? (contact.kind === 'foundry' ? 2.8 : 1.9) : 0.55)
+      burst(blasts, contact, destroyed ? { foundry: 25, veil: 15, slag: 8 }[contact.kind] || 11 : 3.2, destroyed ? (contact.kind === 'foundry' ? 2.8 : 1.9) : 0.55)
     },
     lance(contact, dodged) {
       lanceAge = 0
@@ -410,6 +410,7 @@ export function createOutside(scene) {
         else if (c.kind === 'pod') mesh.rotation.set(spin * 0.31, spin * 0.2, 0.9)
         else if (c.kind === 'foundry') mesh.rotation.set(0.1, 0.24 + 0.08 * Math.sin(spin * 0.15), 0.05)
         else if (c.kind === 'core') mesh.rotation.set(0.1 + (42 - state.left) * 0.006, 0.24, 0.05 + (42 - state.left) * 0.01)
+        else if (c.kind === 'slag') mesh.rotation.set(spin * 1.1, spin * 0.7, 0.4)
         else if (c.kind === 'marker') mesh.rotation.set(0, 0, 0)
         else if (c.kind === 'freighter') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
         else mesh.rotation.set(spin * 0.13, spin * 0.09, 0.4)
@@ -425,8 +426,17 @@ export function createOutside(scene) {
       }
       const freighter = state.contacts.find((c) => c.kind === 'freighter')
       const post = state.contacts.find((c) => c.kind === 'post')
-      supply.visible = !hidden && ((state.stage === 'transfer' && state.flow > 0.03 && !!freighter) || (state.beaming > 0 && !!post))
-      if (supply.visible && state.beaming) {
+      supply.visible = !hidden && ((state.stage === 'transfer' && state.flow > 0.03 && !!freighter) || (state.beaming > 0 && !!post) || !!furnace?.grab)
+      if (supply.visible && furnace?.grab) {
+        // The crane pulls with its magnet, and flickers as it loses its hold.
+        const u = supply.material.uniforms
+        u.from.value.set(0, -3.4, -26)
+        locate(furnace, state.yaw, sky, u.to.value)
+        u.to.value.x += 10
+        u.to.value.y += 0.8
+        u.power.value = (1 - 0.6 * furnace.strain) * (reduced ? 0.8 : 0.8 + 0.2 * Math.sin(t * 7))
+        u.color.value.setRGB(1, 0.42, 0.16)
+      } else if (supply.visible && state.beaming) {
         // The transporter swells and fades once for every group.
         const u = supply.material.uniforms
         u.from.value.set(0, -3.4, -26)
@@ -445,8 +455,8 @@ export function createOutside(scene) {
       if (bracket.visible) {
         locate(target, state.yaw, sky, bracket.material.uniforms.at.value)
         const far = bracket.material.uniforms.at.value.length()
-        bracket.material.uniforms.size.value = Math.min(target.kind === 'drone' ? 4.4 : target.kind === 'veil' ? 6.2 : target.kind === 'foundry' || target.kind === 'core' ? 11 : 5.4, far * 0.2)
-        bracket.material.uniforms.age.value = Number(['drone', 'veil', 'foundry'].includes(target.kind) && game.solution() === 'Ready')
+        bracket.material.uniforms.size.value = Math.min(target.kind === 'drone' ? 4.4 : target.kind === 'slag' ? 1.9 : target.kind === 'veil' ? 6.2 : target.kind === 'foundry' || target.kind === 'core' ? 11 : 5.4, far * 0.2)
+        bracket.material.uniforms.age.value = Number(['drone', 'veil', 'foundry', 'slag'].includes(target.kind) && game.solution() === 'Ready')
       }
       const plasma = state.contacts.find((c) => c.kind === 'front')
       front.visible = !!plasma && !hidden
