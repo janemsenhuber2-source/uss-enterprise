@@ -811,6 +811,8 @@ export function createEncounter(random = Math.random) {
   }
   function lose() {
     state.advice = counsel(fight, state, state.advice)
+    const crane = state.contacts.find((c) => c.grab)
+    if (crane) state.power = crane.before
     state.hull = state.left = state.streak = 0
     state.defeats++
     state.missed = !state.drill && state.secured.includes(system)
@@ -1247,8 +1249,10 @@ export function createEncounter(random = Math.random) {
     if (station === 'tactical' || !state.orders.attack || (state.stage !== 'combat' && state.stage !== 'mines')) return
     if (state.stage === 'mines') state.selected = nearest()
     // They leave the Foundry alone until its hatch opens.
-    const pick = target(),
-      urgent = drones().find((d) => d.loot || d.kind === 'slag') || drones().find((d) => d.role === 'guardian')
+    const pick = target()
+    let urgent = drones().find((d) => d.loot || d.kind === 'slag') || drones().find((d) => d.role === 'guardian')
+    // At the scanner the player picks the target, and the crew goes along.
+    if (station === 'science' && pick && hostile(pick)) urgent = pick
     if (urgent) state.selected = urgent.id
     else if (!pick || !hostile(pick) || pick.open === false || drones().some((d) => d.open && d !== pick))
       state.selected = (drones().find((d) => d.open) || drones().find((d) => d.kind !== 'foundry') || drones()[0])?.id ?? null
@@ -1341,9 +1345,10 @@ export function createEncounter(random = Math.random) {
       if (state.mission === 2) steal()
       return
     }
+    // Shots still on their way miss. A won fight stays won.
+    state.shots = []
     emit('clear')
     if (state.drill) {
-      state.shots = []
       stage('drilled')
     } else if (state.patrolling) {
       const again = state.ambush

@@ -1010,3 +1010,50 @@ for (const level of ['normal', 'hard']) {
   assert(found.length === 3 && found[0] === 'guardian', String(found))
   assert(!marks('hard').length && !marks('normal', true).length)
 }
+// Shots still on their way when the last opponent falls hit nobody.
+{
+  const game = createEncounter(seeded(82))
+  const { state } = game
+  game.resume({ mission: 4, patrolling: true })
+  game.update(step, { system: 1, running: false, station: 'tactical' })
+  state.contacts = state.contacts.slice(0, 1)
+  Object.assign(state.contacts[0], { x: 0, y: 4, hp: 10, cool: 9 })
+  Object.assign(state, { yaw: 0, hull: 5, shieldsUp: false, charge: 1, selected: state.contacts[0].id })
+  state.shots.push(...Array.from({ length: 8 }, () => ({ from: { x: 0, y: 4, h: 0.5 }, t: 0.5, span: 1, blow: 32 })))
+  assert(game.fire())
+  for (let t = 0; t < 2; t += step) game.update(step, { system: 1, running: false, station: 'captain' })
+  assert(state.stage !== 'lost' && state.hull === 5, 'A won fight stays won')
+}
+// The crew at the phasers leaves the scanner alone.
+{
+  const game = createEncounter(seeded(83))
+  const { state } = game
+  game.resume({ mission: 4, checkpoint: 'combat', there: true })
+  const ship = { system: 3, running: false, station: 'captain' }
+  state.shieldsUp = true
+  run(game, ship, () => state.contacts.some((c) => c.kind === 'drone'), 30)
+  const foundry = state.contacts.find((c) => c.kind === 'foundry')
+  foundry.open = false
+  foundry.phase = 7
+  game.order('attack')
+  ship.station = 'science'
+  game.choose(foundry.id)
+  run(game, ship, () => foundry.scan >= 1, 6, () => (state.scanning = true))
+  assert(foundry.scan >= 1, 'The Foundry can be scanned while the crew fights')
+}
+// Losing in the grip of the crane gives the reactor back as it was.
+{
+  const game = createEncounter(seeded(84))
+  const { state } = game
+  game.resume({ mission: 4, checkpoint: 'combat', there: true })
+  const ship = { system: 3, running: false, station: 'engineering' }
+  game.update(step, ship)
+  Object.assign(state.contacts[0], { grab: true, before: { ...state.power }, act: 2 })
+  game.setPower('engines', 1)
+  game.setPower('engines', 1)
+  Object.assign(state, { hull: 1, shieldsUp: false })
+  state.shots.push(...Array.from({ length: 12 }, () => ({ from: { x: 0, y: 4, h: 0.5 }, t: 0.99, span: 1, blow: 32 })))
+  game.update(step, ship)
+  assert(state.stage === 'lost')
+  assert.deepEqual(state.power, { engines: 2, shields: 2, weapons: 2 })
+}
