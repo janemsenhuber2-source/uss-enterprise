@@ -931,10 +931,14 @@ export function createStations(scene, room, ui, warp, reduced) {
     adjust(/^\d+$/.test(kept) ? kept : 100)
     mixer.append(el('label', {}, el('span', { text: say(label) }), value, slider))
   }
-  document.getElementById('pauseNightWatch').before(scale, lesson, mixer, createTextSize(el, say, (now) => {
+  const size = createTextSize(el, say, (now) => {
     zoom = now
     placed = 0
-  }))
+  })
+  document.getElementById('newStory').before(
+    el('details', { id: 'settings', class: 'fold' }, el('summary', { text: say('Settings') }),
+      el('div', {}, scale, lesson, mixer, size, document.getElementById('pauseNightWatch'), document.getElementById('language'))),
+  )
   try {
     teach(localStorage.getItem('first-light.guide') !== 'off', false)
   } catch {
@@ -996,7 +1000,19 @@ export function createStations(scene, room, ui, warp, reduced) {
   window.addEventListener('pagehide', () => {
     if (started) save()
   })
-  document.getElementById('newStory').onclick = () => {
+  // Starting over erases the story, so it takes a second press.
+  const over = document.getElementById('newStory')
+  const ask = (sure) => {
+    over.classList.toggle('sure', sure)
+    over.lastChild.textContent = ' ' + say(sure ? 'Erase the story and start over?' : 'Start missions over')
+  }
+  over.onblur = () => ask(false)
+  over.onclick = () => {
+    if (!over.classList.contains('sure')) {
+      over.focus()
+      return ask(true)
+    }
+    ask(false)
     try {
       localStorage.removeItem(slot)
     } catch {

@@ -392,8 +392,11 @@ try {
         assert(await page.isVisible('#pauseMenu'))
         const held = await state()
         assert.equal(await page.getAttribute('#pauseNightWatch', 'aria-pressed'), 'false')
-        if (touch) await click('#pauseNightWatch')
-        else await key('n')
+        if (touch) {
+          await click('#settings summary')
+          await click('#pauseNightWatch')
+          await click('#settings summary')
+        } else await key('n')
         assert.equal(await page.getAttribute('#nightWatch', 'aria-pressed'), 'true')
         assert.equal(await page.getAttribute('#pauseNightWatch', 'aria-pressed'), 'true')
         await key('x')

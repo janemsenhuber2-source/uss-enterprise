@@ -69,6 +69,7 @@ export function setupOpening(inspection) {
   let restoreLock = false
   function pauseGame() {
     if (active || menu.open) return
+    for (const page of menu.querySelectorAll('details')) page.open = false
     warp?.beforePause()
     bridge.inert = true
     restoreLock = nav?.pause()
@@ -91,7 +92,14 @@ export function setupOpening(inspection) {
   get('resumeGame').onclick = resumeGame
   menu.oncancel = (event) => {
     event.preventDefault()
-    resumeGame()
+    back()
+  }
+  // An open page of the menu closes first.
+  function back() {
+    const page = menu.querySelector('details[open]')
+    if (!page) return resumeGame()
+    page.open = false
+    page.querySelector('summary').focus()
   }
   function mainMenu() {
     if (active || !menu.open) return
@@ -198,7 +206,7 @@ export function setupOpening(inspection) {
         event.stopImmediatePropagation()
         event.preventDefault()
         if (!event.repeat) {
-          if (menu.open) resumeGame()
+          if (menu.open) back()
           else pauseGame()
         }
         return

@@ -4,7 +4,7 @@ const de = {
   // Launch screen and menus
   'Play opening': 'Vorspann ansehen', 'Enter bridge': 'Brücke betreten', 'Skip': 'Überspringen',
   'Opening unavailable. You can still enter the bridge.': 'Der Vorspann ist nicht verfügbar. Du kannst die Brücke trotzdem betreten.',
-  'Loading bridge': 'Brücke wird geladen', 'Menu': 'Menü', 'Paused': 'Pause', 'Resume': 'Fortsetzen', 'Main menu': 'Hauptmenü',
+  'Loading bridge': 'Brücke wird geladen', 'Menu': 'Menü', 'Paused': 'Pause', 'Resume': 'Fortsetzen', 'Main menu': 'Hauptmenü', 'Settings': 'Einstellungen', 'Erase the story and start over?': 'Geschichte löschen und neu beginnen?',
   'Deutsch': 'English',
   'Night watch': 'Nachtwache', 'Fewer console sounds': 'Weniger Konsolentöne', 'Active bridge': 'Volle Besetzung',
   'The main menu starts a new visit. Your mission is kept.': 'Im Hauptmenü beginnt ein neuer Besuch. Deine Mission bleibt erhalten.',

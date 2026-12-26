@@ -103,7 +103,8 @@ export function createGamepad(nav, stations, reduced) {
       } else if (title || menu.open) {
         hold(new Set())
         nav.drive(0, 0)
-        if (menu.open && (tapped(9) || tapped(1))) get('resumeGame').click()
+        if (menu.open && tapped(1)) menu.dispatchEvent(new Event('cancel', { cancelable: true }))
+        else if (menu.open && tapped(9)) get('resumeGame').click()
         else if (!title) browse(menu, tapped)
         else if (get('transport').hidden) browse(get('titleCard'), tapped)
         else if (tapped(0) || tapped(9)) get('skipFilm').click()

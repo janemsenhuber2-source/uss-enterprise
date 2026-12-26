@@ -770,10 +770,34 @@
   height: 7px;
   border: solid #a5d8ff;
   border-width: 0 2px 2px 0;
-  transform: translateY(-2px) rotate(45deg);
+  transform: translateX(-3px) rotate(-45deg);
+}
+/* An open entry takes over the menu, and its title leads back. */
+#pauseMenu:has(> .fold[open]) > :not(.fold[open]) {
+  display: none;
+}
+.fold[open] {
+  margin: 0;
+  background: none;
+  border-color: transparent;
+}
+.fold[open] summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  justify-content: flex-start;
+  gap: 14px;
+  margin-bottom: 10px;
+  font-size: 18px;
+  background: #13263a;
 }
 .fold[open] summary::after {
-  transform: translateY(2px) rotate(225deg);
+  order: -1;
+  transform: translateX(3px) rotate(135deg);
+}
+#pauseMenu #newStory.sure {
+  color: #ffd9c4;
+  border: 1px solid #ff9d7d;
 }
 .fold summary:hover {
   background: #1c3850;
@@ -1504,5 +1528,38 @@
 @media (max-width: 359px) {
   #contacts i {
     display: none;
+  }
+}
+/* A flat window has room to the side instead. */
+@media (max-height: 500px) and (min-width: 600px) {
+  #pauseMenu {
+    width: min(600px, calc(100vw / var(--zoom, 1) - 32px));
+  }
+  #pauseMenu[open] {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    column-gap: 10px;
+  }
+  .pauseRegistry {
+    display: none;
+  }
+  #pauseMenu > * {
+    grid-column: 1 / -1;
+  }
+  #pauseMenu > .fold:not([open]) {
+    grid-column: span 2;
+  }
+  #pauseMenu > :is(#newStory, #mainMenu) {
+    grid-column: span 3;
+  }
+  .fold[open] summary {
+    min-height: 40px;
+    margin-bottom: 0;
+  }
+  #settings > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    column-gap: 22px;
   }
 }
