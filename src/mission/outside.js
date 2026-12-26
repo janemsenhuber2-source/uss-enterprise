@@ -441,7 +441,7 @@ export function createOutside(scene) {
     // Returns true while something outside is moving and needs a new frame.
     update(game, dt, t, sky, hidden, reduced, system) {
       const { state } = game
-      const fighting = state.patrolling && state.stage === 'combat'
+      const fighting = state.patrolling && !state.drill && state.stage === 'combat'
       weather.update(fighting && !hidden ? system : null, hidden ? 9 : dt, t, state.yaw, sky, reduced)
       calm.value = Number(!!reduced)
       pulse.value =

@@ -81,7 +81,10 @@ const caught = { station: 'engineering', title: 'Tear loose', text: 'Its crane h
 const theft = { station: 'tactical', title: 'Stop the thief', text: 'It is getting away with a container. Shoot it down before it is out of reach.' }
 const short = { station: null, title: 'Mission complete', text: 'The Marigold docked safely, one container short. A research station needs help next.' }
 const dock = { station: 'captain', title: 'Patrol', text: 'The hull is weak. Set a course to Sol for repairs or risk another system.' }
-export const objective = ({ stage, mission, patrolling, power, contacts, hull, cargo, secured, missed }) => {
+const drill = { station: 'tactical', title: 'Practice fight', text: 'Raise shields, pick a target and fire. Nothing counts here.' }
+const drilled = { station: null, title: 'Practice won', text: 'Go again, or return to where you left off.' }
+export const objective = ({ stage, drill: kind, mission, patrolling, power, contacts, hull, cargo, secured, missed }) => {
+  if (stage === 'drilled') return drilled
   if (stage === 'lost' && patrolling && missed) return goals.missed
   if (stage === 'patrol' && secured.length === sectorSize) return goals.report
   if (stage === 'patrol' && hull <= 50) return dock
@@ -90,7 +93,7 @@ export const objective = ({ stage, mission, patrolling, power, contacts, hull, c
   if (stage === 'combat' && contacts.some((c) => c.grab)) return caught
   if (stage === 'combat' && contacts.some((c) => c.kind === 'foundry' && c.scan < 1 && !c.open && c.hp === c.full)) return survey
   if (stage === 'complete' && mission === 2 && cargo < 3) return short
-  if (patrolling && stage === 'combat') return contacts.some((c) => c.kind === 'foundry') ? goals[4].combat : sweep
+  if (patrolling && stage === 'combat') return contacts.some((c) => c.kind === 'foundry') ? goals[4].combat : kind ? drill : sweep
   if (stage === 'tow' && power.engines < 3) return { ...goals.tow, station: 'engineering' }
   return goals[stage] || goals[mission][stage]
 }
@@ -136,6 +139,16 @@ export const sectorSize = Object.keys(quirks).length
 export const surprises = ['pod', 'cache', 'storm', 'hail']
 // These wait until the first round is brought home.
 export const lateSurprises = ['mines', 'liner']
+// Practice against one kind of opponent. Each opens once the ship has met it.
+export const drills = {
+  drones: { title: 'Two drones', open: () => true },
+  dart: { title: 'Darts', open: (s) => s.patrolling },
+  guardian: { title: 'Guardian and drone', open: (s) => s.patrolling },
+  gunner: { title: 'Gunner', open: (s) => s.patrolling },
+  veil: { title: 'Veil', open: (s) => s.patrolling || s.mission > 3 },
+  foundry: { title: 'Foundry', open: (s) => s.patrolling },
+  mines: { title: 'Minefield', open: (s) => s.rounds > 0 },
+}
 // Stages in which Engineering sends power to another ship.
 export const feeding = (stage) => stage === 'transfer' || stage === 'liner'
 export const chainRange = 1.05
@@ -149,7 +162,9 @@ export function createEncounter(random = Math.random) {
     beat = 0,
     leaks = 0,
     fight = tally(),
-    system = HOME
+    system = HOME,
+    // The real story, set aside while the crew practices.
+    paused = null
   const state = {
     stage: 'depart',
     level: 'normal',
@@ -190,6 +205,8 @@ export function createEncounter(random = Math.random) {
     // Lost attempts at the current mission.
     defeats: 0,
     cleared: 0,
+    // The practice fight that is on, by its name in drills.
+    drill: null,
     time: 0,
     yaw: 0,
     yawRate: 0,
@@ -226,7 +243,7 @@ export function createEncounter(random = Math.random) {
     selected: null,
   }
   const emit = (type, data = {}) => events.push({ type, ...data })
-  const quirk = (name, normal = 1) => (state.patrolling && quirks[system]?.[name]) || normal
+  const quirk = (name, normal = 1) => (state.patrolling && !state.drill && quirks[system]?.[name]) || normal
   const find = (id) => state.contacts.find((c) => c.id === id)
   const target = () => find(state.selected)
   const range = (c) => Math.hypot(c.x, c.y)
@@ -335,7 +352,7 @@ export function createEncounter(random = Math.random) {
   // In the story it changes its ways as the damage grows: first it throws
   // slag as well, then its crane takes hold of the ship.
   function provoke(f) {
-    if (state.patrolling) return
+    if (state.patrolling && !state.drill) return
     if (f.act === 0 && f.hp <= 110) {
       f.act = 1
       cast(f)
@@ -580,7 +597,7 @@ export function createEncounter(random = Math.random) {
     state.left = state.throttle = 0
     state.orders.approach = false
     emit(outcome, contact ? { contact: { ...contact } } : {})
-    stage('patrol')
+    stage(state.drill ? 'drilled' : 'patrol')
   }
   function wait(dt) {
     if (!state.left) return
@@ -743,7 +760,7 @@ export function createEncounter(random = Math.random) {
     state.advice = counsel(fight, state, state.advice)
     state.hull = state.left = state.streak = 0
     state.defeats++
-    state.missed = state.secured.includes(system)
+    state.missed = !state.drill && state.secured.includes(system)
     state.contacts = []
     state.shots = []
     state.selected = null
@@ -1012,8 +1029,40 @@ export function createEncounter(random = Math.random) {
       stage(state.checkpoint)
     }
   }
+  // The story waits as it is, down to the last contact. Practice borrows the
+  // ship with its refits, but nothing that happens there counts.
+  function practice(kind) {
+    if (!Object.hasOwn(drills, kind) || !drills[kind].open(paused || state)) return false
+    paused ||= structuredClone(state)
+    Object.assign(state, {
+      drill: kind, patrolling: true, missed: false, ambush: false, advice: null, favor: null, reward: null, call: null,
+      contacts: [], shots: [], selected: null, scanning: false, sending: false, orders: { attack: false, scan: false, approach: false },
+      power: { engines: 2, shields: 2, weapons: 2 }, hull: 100, shield: 100, shieldsUp: true, charge: 1,
+      left: 0, signal: 0, heat: 0, flow: 0, jam: 0, beaming: 0, yaw: 0, yawRate: 0, speed: 0, throttle: 0, turn: 0,
+    })
+    // Leave the old scene first, so that a second try starts a new fight.
+    state.stage = 'drilled'
+    if (kind === 'veil') stalk()
+    else if (kind === 'foundry') brew()
+    else if (kind === 'mines') {
+      lay()
+      stage('mines')
+    } else attack(kind === 'gunner' ? 1 : 2, { drones: [], dart: ['dart', 'dart'] }[kind] || [kind])
+    return true
+  }
+  function dismiss() {
+    if (!paused) return false
+    // The difficulty may have been changed in the meantime.
+    Object.assign(state, paused, { level: state.level })
+    paused = null
+    fight = tally()
+    events = []
+    emit('dismissed')
+    return true
+  }
   function update(dt, ship) {
     if (ship.running) {
+      if (dismiss()) state.yaw = 0
       state.scanning = false
       state.shots = []
       state.turn = state.throttle = state.speed = state.yawRate = 0
@@ -1143,7 +1192,10 @@ export function createEncounter(random = Math.random) {
       return
     }
     emit('clear')
-    if (state.patrolling) {
+    if (state.drill) {
+      state.shots = []
+      stage('drilled')
+    } else if (state.patrolling) {
       const again = state.ambush
       state.ambush = false
       if (state.reward) {
@@ -1209,7 +1261,10 @@ export function createEncounter(random = Math.random) {
     throttle(step) {
       state.throttle = clamp(Math.round((state.throttle + step) * 4) / 4, 0, 1)
     },
+    practice,
+    dismiss,
     retry() {
+      if (state.drill) return practice(state.drill)
       if (state.stage !== 'lost') return
       state.hull = state.shield = 100
       state.charge = 1
@@ -1255,12 +1310,13 @@ export function createEncounter(random = Math.random) {
     },
     // Everything a later visit needs to go on from the last step.
     progress() {
-      const { secured, rounds, favor, wave, streak, cleared, refit, owed, tale, power, cargo, hull, time, defeats } = state
+      const story = paused || state
+      const { secured, rounds, favor, wave, streak, cleared, refit, owed, tale, power, cargo, hull, time, defeats } = story
       const ship = { secured: [...secured], rounds, favor, wave, streak, cleared, refit, owed, tale }
       // A finished mission is over, even if the next one was never opened.
-      if (state.stage === 'complete') return { ...ship, mission: Math.min(4, state.mission + 1), patrolling: state.mission === 4 }
-      if (state.patrolling) return { ...ship, mission: state.mission, patrolling: true }
-      return { ...ship, mission: state.mission, patrolling: false, checkpoint: state.checkpoint, there: state.stage !== 'depart', power: { ...power }, cargo, hull, time, defeats }
+      if (story.stage === 'complete') return { ...ship, mission: Math.min(4, story.mission + 1), patrolling: story.mission === 4 }
+      if (story.patrolling) return { ...ship, mission: story.mission, patrolling: true }
+      return { ...ship, mission: story.mission, patrolling: false, checkpoint: story.checkpoint, there: story.stage !== 'depart', power: { ...power }, cargo, hull, time, defeats }
     },
     // Pick the story up where progress() left it. Returns the system the ship
     // waits in. Saves from before there were steps begin their mission at Sol.
@@ -1297,8 +1353,12 @@ export function createEncounter(random = Math.random) {
       state.shieldsUp = checkpoint === 'combat'
       return there ? plan.site : HOME
     },
+    // Practice fights the ship can already choose from.
+    drills: () => Object.keys(drills).filter((kind) => drills[kind].open(paused || state)),
     reset() {
+      paused = null
       Object.assign(state, {
+        drill: null,
         mission: 1, assault: 0, owed: 0, met: null, heard: null, favor: null, secured: [], rounds: 0, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
         checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0, hull: 100, shield: 100, advice: null,
         shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3, tale: blank(),

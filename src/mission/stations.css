@@ -708,7 +708,7 @@
   }
 }
 
-#logbook {
+.fold {
   margin-top: 10px;
   text-align: left;
   font-size: 14px;
@@ -716,7 +716,7 @@
   border: 1px solid #add9ff2e;
   border-radius: 12px;
 }
-#logbook summary {
+.fold summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -727,10 +727,10 @@
   border-radius: 12px;
   cursor: pointer;
 }
-#logbook summary::-webkit-details-marker {
+.fold summary::-webkit-details-marker {
   display: none;
 }
-#logbook summary::after {
+.fold summary::after {
   content: '';
   width: 7px;
   height: 7px;
@@ -738,11 +738,40 @@
   border-width: 0 2px 2px 0;
   transform: translateY(-2px) rotate(45deg);
 }
-#logbook[open] summary::after {
+.fold[open] summary::after {
   transform: translateY(2px) rotate(225deg);
 }
-#logbook summary:hover {
+.fold summary:hover {
   background: #1c3850;
+}
+/* While the fight is on, a small screen leaves this to the pause menu. */
+@media (max-width: 700px), (max-height: 640px) {
+  #mission:has(#missionAction[hidden]) #endPractice {
+    display: none;
+  }
+}
+#practice .choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 2px 14px 0;
+}
+#pauseMenu #practice button {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 10px;
+  justify-content: center;
+  font-size: 14px;
+  background: #1c3548;
+  border: 1px solid #91cde440;
+}
+#pauseMenu #practice button:hover {
+  background: #215273;
+}
+#practice p {
+  margin: 10px 14px 14px;
+  color: #c3d3e4;
 }
 #logbook dl {
   display: grid;

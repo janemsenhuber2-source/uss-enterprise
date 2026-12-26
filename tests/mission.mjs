@@ -3,7 +3,7 @@ import { fit } from '../src/mission/textsize.js'
 import { adviceTexts, counsel, tally } from '../src/mission/advice.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { objective, createEncounter, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
+import { objective, createEncounter, drills, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
 import { calls, favors } from '../src/mission/calls.js'
 import { advise, guideTexts } from '../src/mission/guide.js'
 import { farewells, summary } from '../src/mission/finale.js'
@@ -760,3 +760,53 @@ assert(!jolt.active && !jolt.x && !jolt.roll)
 console.log('Retreat, defeat, retry and reset hold')
 // Larger text stops at the smallest screen that has a layout.
 assert(fit(1.3, 1920, 950) === 1.3 && fit(1.3, 320, 568, true) === 1 && fit(1.3, 375, 667) === 1 && fit(1.3, 400, 900, true) === 1.25)
+// Practice leaves the story exactly as it was, and opponents join one by one.
+{
+  const game = createEncounter(seeded(21))
+  const { state } = game
+  const ship = { system: 0, running: false, station: 'tactical' }
+  assert.deepEqual(game.drills(), ['drones'])
+  assert(!game.practice('veil') && !state.drill)
+  game.update(step, ship)
+  Object.assign(state, { hull: 63, time: 90, favor: 'map' })
+  state.power = { engines: 4, shields: 1, weapons: 1 }
+  const before = structuredClone(state),
+    saved = game.progress()
+  assert(game.practice('drones') && state.stage === 'combat' && state.hull === 100 && state.contacts.length === 2)
+  assert.deepEqual(game.progress(), saved, 'Practice is never saved')
+  while (state.stage === 'combat') {
+    for (const c of state.contacts) Object.assign(c, { x: 0, y: 4, hp: 1 })
+    state.yaw = 0
+    state.charge = 1
+    game.choose(state.contacts[0].id)
+    assert(game.fire())
+  }
+  assert(state.stage === 'drilled' && objective(state).title === 'Practice won')
+  // A lost practice can be repeated, too.
+  game.retry()
+  for (let t = 0; t < 600 && state.stage === 'combat'; t += step) {
+    state.shieldsUp = false
+    game.update(step, ship)
+  }
+  assert(state.stage === 'lost' && state.advice)
+  assert.deepEqual(game.progress(), saved)
+  game.retry()
+  assert(state.stage === 'combat' && state.hull === 100)
+  assert(game.dismiss() && !game.dismiss())
+  assert.deepEqual(state, before, 'The story goes on where it was')
+  // Warp ends practice as well.
+  game.practice('drones')
+  game.update(step, { ...ship, running: true })
+  assert(!state.drill && !state.contacts.length && state.hull === 63)
+  game.resume({ mission: 4, patrolling: true, rounds: 1 })
+  assert.deepEqual(game.drills(), Object.keys(drills))
+  for (const kind of game.drills()) {
+    assert(game.practice(kind) && state.drill === kind && ['combat', 'mines'].includes(state.stage) && state.contacts.length, kind)
+    if (kind !== 'mines') continue
+    for (let t = 0; t < 60 && state.stage === 'mines'; t += step) game.update(step, ship)
+    assert(state.stage === 'drilled')
+  }
+  game.dismiss()
+  assert(state.owed === 0 && state.stage === 'patrol')
+  for (const { title } of Object.values(drills)) assert(source.includes("'" + title + "'"), 'No German for: ' + title)
+}

@@ -553,6 +553,29 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
     })
     assert.deepEqual(advice, [true, true, true], 'Advice after a defeat is readable at ' + width + 'x' + height)
   }
+  // A practice fight starts from the pause menu and gives the story back.
+  const drill = () => p.evaluate(() => {
+    const { stations, camera } = window.tour
+    for (let i = 0; i < 4; i++) stations.tick(0.05, 30, new camera.position.constructor(), true)
+    const { state } = stations.game
+    return [state.drill, state.stage, state.mission]
+  })
+  await p.evaluate(() => {
+    const { stations, warp } = window.tour
+    stations.game.reset()
+    warp.frame.system = 0
+    document.getElementById('experience').inert = false
+  })
+  assert.deepEqual(await drill(), [null, 'depart', 1])
+  await p.evaluate(() => document.getElementById('pauseGame').click())
+  await p.locator('#practice summary').click()
+  assert.equal(await p.locator('#practice .choice button:visible').count(), 1, 'Opponents nobody has met stay out of the list')
+  await p.locator('#practice .choice button:visible').click()
+  assert.deepEqual(await drill(), ['drones', 'combat', 1])
+  assert(!(await p.locator('#pauseMenu').isVisible()) && (await p.locator('#console').isVisible()))
+  await p.evaluate(() => document.getElementById('pauseGame').click())
+  await p.locator('#practice .choice button:visible').last().click()
+  assert.deepEqual(await drill(), [null, 'depart', 1])
   await phone.close()
 }
 // A reload in the middle of a mission brings the player back to the same step,

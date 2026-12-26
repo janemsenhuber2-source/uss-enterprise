@@ -3,7 +3,7 @@ import * as T from 'three'
 import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { battleSound, missionSound, sampleVolume, setVolume } from '../sound.js'
-import { feeding, arc, blastRange, createEncounter, groups, levels, objective, phaserRange, quirks, refits, sectorSize } from './encounter.js'
+import { feeding, arc, blastRange, createEncounter, groups, drills, levels, objective, phaserRange, quirks, refits, sectorSize } from './encounter.js'
 import { calls, favors } from './calls.js'
 import { advise } from './guide.js'
 import { adviceTexts } from './advice.js'
@@ -82,7 +82,8 @@ export function createStations(scene, room, ui, warp, reduced) {
     // Read aloud, the seconds would drown out everything else.
     countdown = el('span', { 'aria-hidden': 'true' }),
     place = el('button', { type: 'button', id: 'goStation', onclick: () => go() }, el('span'), key('Q')),
-    again = el('button', { type: 'button', id: 'missionAction', onclick: () => proceed() }, el('span'), key('Enter'))
+    again = el('button', { type: 'button', id: 'missionAction', onclick: () => proceed() }, el('span'), key('Enter')),
+    quit = el('button', { type: 'button', id: 'endPractice', onclick: () => endPractice() }, el('span', { text: say('End practice') }), key('U'))
   const bars = el('div', { id: 'condition' })
   const meters = {}
   for (const [id, label] of [['hull', 'Hull'], ['shield', 'Shields']]) {
@@ -115,7 +116,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   const speaker = el('b'),
     speech = el('span'),
     caption = el('p', { id: 'radio', role: 'status', 'aria-live': 'polite' }, speaker, speech)
-  const card = el('section', { id: 'mission', 'aria-label': 'Mission' }, heading, bars, orders, yard, place, again, caption)
+  const card = el('section', { id: 'mission', 'aria-label': 'Mission' }, heading, bars, orders, yard, place, again, quit, caption)
   screen.append(card)
   const alert = el('div', { id: 'alert', 'aria-hidden': 'true' })
   view.after(alert)
@@ -220,7 +221,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     focusView()
   }
   function proceed() {
-    if (state.stage === 'lost') game.retry()
+    if (state.drill || state.stage === 'lost') game.retry()
     else if (state.stage === 'complete') game.next()
     focusView()
   }
@@ -239,9 +240,29 @@ export function createStations(scene, room, ui, warp, reduced) {
   }
   const tunes = () => state.stage === 'restore' || state.stage === 'trace'
   const holds = ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight']
+  function practice(kind) {
+    if (warp.running || !game.practice(kind)) return
+    holding = false
+    shots = 0
+    damage.reset()
+    document.getElementById('resumeGame').click()
+    nav.sit(chairs.tactical)
+    refresh()
+    focusView()
+  }
+  function endPractice() {
+    if (!game.dismiss()) return
+    damage.reset()
+    refresh()
+    focusView()
+  }
   function shortcut(e) {
     if (!playing() || warp.running) return false
     const k = e.code
+    if (k === 'KeyU' && !quit.hidden) {
+      if (!e.repeat) endPractice()
+      return true
+    }
     if (k === 'Enter' && !again.hidden && !e.target.closest?.('button,summary,a')) {
       if (!e.repeat) proceed()
       return true
@@ -377,7 +398,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     write(countdown, state.left && state.stage !== 'mines' ? ' ' + say('Time left:') + ' ' + Math.ceil(state.left) + ' s' : '')
     // On patrol the card tells what waits at the plotted system.
     const ahead = state.stage === 'patrol' && !warp.running ? warp.destination : null
-    const local = state.patrolling && state.stage === 'combat' ? quirks[warp.frame.system] : null
+    const local = state.patrolling && !state.drill && state.stage === 'combat' ? quirks[warp.frame.system] : null
     write(text, state.secured.includes(ahead) && ahead !== warp.frame.system ? say('This system is secure. Nobody is waiting there.')
       : quirks[ahead] && ahead !== warp.frame.system ? say(quirks[ahead].text)
       : local && goal.title === 'Clear the system' ? say(local.text)
@@ -403,8 +424,9 @@ export function createStations(scene, room, ui, warp, reduced) {
       for (const [id, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', String(state.orders[id]))
       cover.setAttribute('aria-pressed', String(state.shieldsUp))
     }
-    again.hidden = warp.running || !(state.stage === 'lost' || state.stage === 'complete')
-    write(again.firstChild, say(state.stage === 'lost' ? (state.missed ? 'Repair the ship' : 'Try again') : state.mission < 4 ? 'Next mission' : 'Start patrol'))
+    again.hidden = warp.running || !['lost', 'complete', 'drilled'].includes(state.stage)
+    quit.hidden = warp.running || !state.drill
+    write(again.firstChild, say(state.stage === 'drilled' ? 'Practice again' : state.stage === 'lost' ? (state.missed ? 'Repair the ship' : 'Try again') : state.mission < 4 ? 'Next mission' : 'Start patrol'))
     bars.hidden = !state.contacts.length && state.hull === 100 && state.stage !== 'lost'
     for (const id of ['hull', 'shield']) {
       const n = Math.max(0, Math.ceil(state[id]))
@@ -701,7 +723,8 @@ export function createStations(scene, room, ui, warp, reduced) {
     rescued: () => 'Pod on board · The engineer brings a refit',
     chain: (e) => 'Chain reaction · ' + e.count + ' ' + say('mines'),
     mined: () => 'Mine hit the ship',
-    swept: () => 'Minefield cleared · A refit is waiting',
+    dismissed: () => 'Practice over',
+    swept: () => (state.drill ? 'Minefield cleared' : 'Minefield cleared · A refit is waiting'),
     grazed: () => 'Minefield passed',
     outrun: () => 'Minefield left behind',
     revived: () => 'The Juniper has power · A refit is waiting',
@@ -769,10 +792,31 @@ export function createStations(scene, room, ui, warp, reduced) {
   const tell = (fresh) => finale.open(state.tale, state.cleared, clock, fresh)
   const retell = el('button', { type: 'button', id: 'retell', onclick: () => tell(false) }, el('span', { text: say('Read the ending again') }))
   document.getElementById('pauseNightWatch').before(
-    el('details', { id: 'logbook' }, el('summary', { text: say('Logbook') }),
+    el('details', { id: 'logbook', class: 'fold' }, el('summary', { text: say('Logbook') }),
       retell,
       el('dl', {}, ...entries.flatMap(({ label, value }) => [el('dt', { text: say(label) }), value]), el('dt', { text: say('Systems cleared in a row') }), longest, el('dt', { text: say('Sectors secured') }), sectors)),
   )
+  const choice = el('div', { class: 'choice' })
+  const gym = el('details', { id: 'practice', class: 'fold' }, el('summary', { text: say('Practice fights') }), choice, el('p', { text: say('Your mission waits. Nothing counts here.') }))
+  const bouts = Object.entries(drills).map(([kind, { title }]) => {
+    const b = el('button', { type: 'button', text: say(title), onclick: () => practice(kind) })
+    choice.append(b)
+    return { kind, b }
+  })
+  const stop = el('button', { type: 'button', text: say('End practice'), onclick: () => { document.getElementById('resumeGame').click(); endPractice() } })
+  choice.append(stop)
+  // New opponents join the list as the ship meets them.
+  new MutationObserver(offer).observe(document.getElementById('pauseMenu'), { attributes: true, attributeFilter: ['open'] })
+  function offer() {
+    const open = game.drills()
+    stop.hidden = !state.drill
+    for (const { kind, b } of bouts) {
+      b.hidden = !open.includes(kind)
+      b.disabled = warp.running || !started
+    }
+  }
+  offer()
+  document.getElementById('logbook').after(gym)
   const scale = el('div', { id: 'level', class: 'steps', role: 'group', 'aria-label': say('Difficulty') }, el('span', { text: say('Difficulty') }))
   const steps = Object.keys(levels).map((id) => {
     const b = el('button', { type: 'button', text: say(id[0].toUpperCase() + id.slice(1)), onclick: () => grade(id) })
@@ -835,7 +879,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   }
   grade(wanted)
   function chronicle() {
-    retell.hidden = !(state.patrolling || (state.mission === 4 && state.stage === 'complete'))
+    retell.hidden = !!state.drill || !(state.patrolling || (state.mission === 4 && state.stage === 'complete'))
     for (const { mission, value } of entries) value.textContent = records.times[mission] ? clock(records.times[mission]) : '–'
     longest.textContent = records.streak || '–'
     sectors.textContent = records.rounds || '–'
