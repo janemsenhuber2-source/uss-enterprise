@@ -1222,13 +1222,18 @@ export function createEncounter(random = Math.random) {
       }
     }
   }
-  // Whoever fights the Foundry without a scan gets help from Science in the end.
+  // Whoever fights on without a scan gets help from Science after a while. On
+  // patrol one opponent follows another, the guardian first.
   function assist() {
-    if (state.patrolling || state.drill || state.level === 'hard' || fight.time < 45) return
-    const c = state.contacts.find((c) => c.kind === 'foundry' && c.scan < 1)
+    if (state.drill || state.level === 'hard') return
+    if (!state.patrolling && state.mission !== 4) return
+    if (fight.time < (fight.help || (state.patrolling ? 16 : 45))) return
+    const unknown = drones().filter((d) => d.scan < 1 && (state.patrolling || d.kind === 'foundry') && d.kind !== 'slag' && !d.hidden)
+    const c = unknown.find((d) => d.kind === 'foundry') || unknown.find((d) => d.role === 'guardian') || unknown.find((d) => d.id === state.selected) || unknown[0]
     if (!c) return
+    fight.help = fight.time + 10
     c.scan = 1
-    emit('assisted', { contact: c })
+    emit(c.kind === 'foundry' ? 'assisted' : 'marked', { contact: c })
   }
   function watch(dt) {
     fight.time += dt

@@ -318,6 +318,8 @@ const de = {
   'Veil': 'Schleier', 'Safe orbit': 'Sicherer Orbit', 'Unknown ship': 'Unbekanntes Schiff', 'The Veil is out of sight': 'Der Schleier ist verschwunden', 'The Veil is out of sight.': 'Der Schleier ist verschwunden.',
   'The Veil is out of sight. Scan its trail to expose it.': 'Der Schleier ist verschwunden. Scanne seine Spur, um ihn sichtbar zu machen.', 'Out of sight': 'Nicht sichtbar',
   'Trail found': 'Spur gefunden', 'It is visible again': 'Er ist wieder sichtbar', 'Lance charging': 'Lanze lädt', 'Hit it now': 'Triff ihn jetzt', 'Lance broken off': 'Lanze unterbrochen', 'Its shot is spoiled': 'Sein Schuss ist vereitelt',
+  'I took a closer look at one of them. Hits on it count double now.': 'Ich habe mir einen davon genauer angesehen. Treffer zählen bei ihm jetzt doppelt.',
+  'Another weak point for you. It is marked in your list.': 'Noch ein Schwachpunkt für dich. Er ist in deiner Liste markiert.',
   'I mapped its furnace from here. Every hit counts double now.': 'Ich habe ihren Ofen von hier aus vermessen. Jeder Treffer zählt jetzt doppelt.',
   'Its cannon has to aim all over again.': 'Seine Kanone muss ganz neu zielen.', 'Good timing. That shot is gone.': 'Gutes Timing. Der Schuss ist hin.', 'The Veil is beaten': 'Der Schleier ist besiegt',
   'Weak point found. Phasers hit it twice as hard.': 'Schwachstelle gefunden. Phaser treffen doppelt so hart.', 'Orbit is stable.': 'Der Orbit ist stabil.',

@@ -783,6 +783,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     spoiled: () => 'Its shot is spoiled',
     scanned: (e) => 'Scan complete · ' + e.contact.name,
     assisted: (e) => 'Scan complete · ' + e.contact.name,
+    marked: (e) => 'Scan complete · ' + e.contact.name,
     clean: () => 'Clear reading',
     evaded: () => 'Evaded',
     echo: () => 'False echo · Only ice',

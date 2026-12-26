@@ -989,3 +989,24 @@ for (const level of ['normal', 'hard']) {
   assert(level === 'hard' ? !at : at > 40 && at < 50, level + ' ' + at)
   assert(state.contacts.find((c) => c.kind === 'foundry').scan === (level === 'hard' ? 0 : 1))
 }
+// On patrol one opponent after the other is marked, the guardian first. The
+// practice fights and the hard level leave the scans to the player.
+{
+  const marks = (level, drill) => {
+    const game = createEncounter(seeded(81))
+    const { state } = game
+    state.level = level
+    game.resume({ mission: 4, patrolling: true, wave: 6 })
+    if (drill) game.practice('guardian')
+    const found = []
+    for (let t = 0; t < 40; t += step) {
+      state.hull = state.shield = 100
+      game.update(step, { system: drill ? 0 : 5, running: false, station: 'tactical' })
+      for (const e of game.drain()) if (e.type === 'marked') found.push(e.contact.role || e.contact.kind)
+    }
+    return found
+  }
+  const found = marks('normal')
+  assert(found.length === 3 && found[0] === 'guardian', String(found))
+  assert(!marks('hard').length && !marks('normal', true).length)
+}
