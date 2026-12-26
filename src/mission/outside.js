@@ -4,6 +4,7 @@ import { feeding, wrap } from './encounter.js'
 import { createFleet, createView, skins } from './fleet.js'
 import { createJet, fire } from './jets.js'
 import { createBarrier } from './barrier.js'
+import { createWards } from './wards.js'
 import { createSmoke } from './smoke.js'
 import { createIce, revealed } from './ice.js'
 import { createScope } from './scope.js'
@@ -335,6 +336,7 @@ export function createOutside(scene) {
     lanceFrom = null,
     lanceWide = 0
   let beamAge = 9,
+    beamStop = 0,
     beamAim = null
 
   function locate(c, yaw, sky, out) {
@@ -346,6 +348,7 @@ export function createOutside(scene) {
   const skinOf = (c) => skins[c.kind === 'echo' ? (c.real ? 'freighter' : 'ice') : c.look || c.role || c.kind]
   const scope = createScope({ root, fleet, skinOf })
   const ice = createIce({ keep, sail, fleet, locate, onGlass, clip })
+  const shelter = createWards({ sail, locate })
   const barrier = createBarrier({ keep, onGlass, clip })
   // Remembered so that a hit between two frames lands where its shot came from.
   const eye = { yaw: 0, sky: { x: 0, y: 0 } }
@@ -422,8 +425,15 @@ export function createOutside(scene) {
     phaser(contact, destroyed) {
       if (destroyed) scatter(contact)
       beamAge = 0
+      beamStop = 0
       beamAim = contact
       burst(blasts, contact, destroyed ? { foundry: 25, veil: 15, slag: 8, mine: 9 }[contact.kind] || 11 : 3.2, destroyed ? (contact.kind === 'foundry' ? 2.8 : 1.9) : 0.55)
+    },
+    // A shell stops the beam and glows in place of the explosion.
+    deflect(contact) {
+      beamStop = shelter.strike(contact)
+      const last = beamStop ? live.pop() : null
+      if (last) last.mesh.visible = false
     },
     // The friendly drone cuts into an opponent.
     help(from, contact) {
@@ -572,6 +582,7 @@ export function createOutside(scene) {
         locate(wards[i], state.yaw, sky, u.to.value)
         u.power.value = reduced ? 0.5 : 0.5 + 0.15 * Math.sin(t * 3 + i * 2)
       }
+      shelter.update(wards, state.contacts, (c) => skinOf(c).size * ({ gunner: 3.1, dart: 2.8 }[c.role] || 2.5), state.yaw, sky, dt, t, hidden, reduced)
       mover.visible = !!trip && !hidden
       if (hidden) trip = null
       if (trip) travel(state, dt, t, sky, reduced)
@@ -665,6 +676,7 @@ export function createOutside(scene) {
         const u = phaser.material.uniforms
         u.from.value.set(0, -3.4, -26)
         locate(beamAim, state.yaw, sky, u.to.value)
+        if (beamStop) u.to.value.addScaledVector(point.copy(u.from.value).sub(u.to.value).normalize(), beamStop)
         u.power.value = Math.min(1, (0.42 - beamAge) / 0.16)
       }
       for (let i = 0; i < bolts.length; i++) {

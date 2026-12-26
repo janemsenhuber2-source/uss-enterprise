@@ -43,6 +43,7 @@ npm run dev
 | Rocks at Asterion and Umbra, ice and fog at Neris | `scripts/ships/rocks.py` (needs only numpy and Pillow), `src/mission/rocks.js`, `src/mission/ice.js` |
 | Pages on the bridge screens, and the close picture of the target | `src/mission/screens.js`, `src/mission/scope.js`, `src/panels.js` |
 | The ship's own shields, seen from the bridge | `src/mission/barrier.js` |
+| The shells a Guardian puts around others | `src/mission/wards.js` |
 | Smoke and sparks of damaged opponents | `src/mission/smoke.js` |
 | Engine plumes: where each model has its nozzles, and their shader | `src/mission/jets.js` |
 | Gamepad | `src/gamepad.js` |

@@ -1110,6 +1110,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (blows[e.type] && !e.dodged) jolt.hit(blows[e.type])
     if (e.type === 'pulse') outside.pulse()
     if (e.type === 'weathered') outside.ripple()
+    if (e.type === 'deflected') outside.deflect(e.contact)
     if (e.type === 'shield') outside.guard(e.from, state.shield / 100, Math.min(1.3, 0.55 + e.blow / 30))
     if (wounds[e.type]) damage.hit(wounds[e.type], station)
     // The red flash keeps a distance too, however many shots arrive at once.
