@@ -198,6 +198,30 @@ const de = {
   'Seventeen plates, please sign here. Safe flight, Enterprise.': 'Siebzehn Platten, bitte hier unterschreiben. Guten Flug, Enterprise.', 'The word is lighthouse. We only had time for half the load.': 'Das Wort ist Leuchtturm. Für die ganze Ladung reicht die Zeit nicht mehr.',
   'They hung up. That was no supply ship.': 'Sie haben aufgelegt. Das war kein Versorger.', 'Sending it now. You will see them before they see you.': 'Kommt sofort. Ihr seht sie, bevor sie euch sehen.', 'It is small, but it welds like a big one.': 'Sie ist klein, aber sie schweißt wie eine große.',
   'Those two had good parts. I can use them.': 'Die zwei hatten gute Teile. Die kann ich brauchen.',
+  'Clear the minefield': 'Räume das Minenfeld',
+  'Shoot them before they reach the ship. The closer they are, the more neighbors each blast takes along.': 'Schieß sie ab, bevor sie das Schiff erreichen. Je näher sie sind, desto mehr Nachbarn reißt jede Explosion mit.',
+  'Power up the liner': 'Gib dem Passagierschiff Energie',
+  'The Juniper has no power for its air. Send some across in bursts, and let go before the line overheats.': 'Der Juniper fehlt Energie für die Atemluft. Schick sie stoßweise hinüber und lass los, bevor die Leitung überhitzt.',
+  'Juniper': 'Juniper',
+  'Mine': 'Mine',
+  'Minefield': 'Minenfeld',
+  'Chain reaction': 'Kettenreaktion',
+  'mines': 'Minen',
+  'Mine hit the ship': 'Mine hat das Schiff getroffen',
+  'Minefield cleared': 'Minenfeld geräumt',
+  'Minefield passed': 'Minenfeld überstanden',
+  'Minefield left behind': 'Minenfeld abgehängt',
+  'The Juniper has power': 'Die Juniper hat Energie',
+  'Another ship takes the passengers': 'Ein anderes Schiff übernimmt die Passagiere',
+  'A contact fuse and a small thruster. One hit is enough.': 'Ein Kontaktzünder und eine kleine Düse. Ein Treffer genügt.',
+  'Two hundred passengers, all alive. The reactor is cold.': 'Zweihundert Passagiere, alle am Leben. Der Reaktor ist kalt.',
+  'Old mines, and they are still awake. They stand close together.': 'Alte Minen, und sie sind noch wach. Sie stehen dicht beieinander.',
+  'Two hundred passengers and one candle. Could you lend us a spark?': 'Zweihundert Passagiere und eine Kerze. Habt ihr einen Funken für uns?',
+  'All clear. Science wants the detonators. I want a coffee.': 'Alles frei. Die Wissenschaft will die Zünder. Ich will einen Kaffee.',
+  'That rattled every plate I own.': 'Das hat jede meiner Platten durchgerüttelt.',
+  'They lost us. I am not going back to check.': 'Sie haben uns verloren. Ich sehe nicht noch mal nach.',
+  'Lights! Listen to them cheer. Our chief engineer is coming over with a gift.': 'Licht! Hört ihr sie jubeln? Unsere Technikchefin kommt mit einem Geschenk rüber.',
+  'A tender is taking everybody off. Thank you for trying.': 'Ein Versorger holt alle ab. Danke für den Versuch.',
   'Dart': 'Jäger', 'Guardian': 'Wächter', 'Gunner': 'Kanonier', 'Shot weakened': 'Schuss abgeschwächt', 'Take out the guardian': 'Schalte den Wächter aus',
   'Covered by the guardian, hits count half.': 'Vom Wächter geschützt: halbe Wirkung.', 'Not scanned, hits count half.': 'Nicht gescannt: halbe Wirkung.',
   'Fast, with a thin hull. One phaser hit will do.': 'Schnell, mit dünner Hülle. Ein Treffer genügt.', 'Its shield halves every hit on the others.': 'Sein Schild halbiert jeden Treffer auf die anderen.',
@@ -259,7 +283,7 @@ export function t(line) {
   if (whole) return whole
   if (line.includes(' · ')) return line.split(' · ').map(t).join(' · ')
   // Numbered seats and contacts, such as "Science 01" or "Drone B".
-  const numbered = line.match(/^(.+) (\d+|[A-E])$/)
+  const numbered = line.match(/^(.+) (\d+|[A-H])$/)
   return numbered && own(numbered[1]) ? own(numbered[1]) + ' ' + numbered[2] : line
 }
 

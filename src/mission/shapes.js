@@ -359,6 +359,65 @@ function foundry() {
   clad(list, 5, 34, 2.55, -1.3, 0.3, [iron, bone, rust], 0.5)
   return list
 }
+// A mine: a riveted ball with contact horns around a red eye.
+function mine() {
+  const iron = '#4b4640',
+    rust = '#7a4a2c',
+    list = [
+      part(ball(0.92), iron, () => {}, { plate: 0.34 }),
+      part(ring(0.94, 0.07, 40), rust, (g) => g.rotateX(ahead), { plate: 0.2 }),
+      part(ring(0.42, 0.07, 28), rust, at(0, 0, 0.86)),
+      part(ball(0.32), '#ff4a34', at(0, 0, 0.78), beacon),
+      part(ball(0.2), '#ff4a34', at(0, 0, -0.84), beacon),
+    ]
+  const spots = new T.IcosahedronGeometry(1, 0).attributes.position
+  const seen = new Set()
+  for (let i = 0; i < spots.count; i++) {
+    const v = new T.Vector3().fromBufferAttribute(spots, i)
+    const key = v.toArray().map((n) => n.toFixed(2)).join()
+    if (seen.has(key)) continue
+    seen.add(key)
+    const turn = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), v)
+    list.push(part(turned([[0.2, 0.8], [0.17, 0.98], [0.09, 1.04], [0.07, 1.42], [0.12, 1.46], [0.1, 1.56], [0.01, 1.6]], 14), seen.size % 3 ? iron : rust, (g) => g.applyQuaternion(turn), { plate: 0.16 }))
+  }
+  return list
+}
+// The Juniper: a slim passenger liner with three decks of cabins, a glass
+// lounge over the bow and two engines on short booms.
+function liner() {
+  const cream = '#c9c3b4',
+    green = '#2f5d50',
+    dark = '#3d434b',
+    list = []
+  const hull = turned([[0.02, 5.6], [0.34, 5.4], [0.72, 4.7], [0.95, 3.6], [1.02, 2], [1.02, -2.6], [0.86, -3.7], [0.55, -4.3], [0.3, -4.4]], 44)
+  list.push(
+    part(hull, '#33455c', (g) => g.rotateX(ahead).scale(1, 0.86, 1), { plate: 0.4 }),
+    part(box(1.5, 0.34, 5.4), cream, at(0, 0.92, -0.5), { plate: 0.32 }),
+    part(box(1.12, 0.3, 3.7), green, at(0, 1.22, -0.8), { plate: 0.3 }),
+    part(box(0.7, 0.5, 1), dark, at(0, 1.5, -1.6), { plate: 0.2 }),
+    part(ball(0.62), '#7fb6c9', (g) => g.scale(1, 0.6, 1.7).translate(0, 0.68, 3), { plate: 0.16 }),
+    part(tube(0.03, 0.03, 1.1, 6), dark, at(0, 2.2, -1.6)),
+    part(ball(0.09), '#ff5140', at(0, 2.78, -1.6), lit),
+    part(box(0.14, 1.3, 1.1), green, (g) => g.rotateX(-0.3).translate(0, 1.4, -3.6), { plate: 0.24 }),
+  )
+  for (const x of [-1, 1]) {
+    // One long cabin light per window, so that whole decks wake together.
+    for (let i = 0; i < 15; i++) {
+      const z = -2.9 + i * 0.4
+      list.push(part(box(0.12, 0.16, 0.24), '#ffdf9e', at(x * 1.02, 0.08, z), beacon))
+      if (i > 1 && i < 14) list.push(part(box(0.08, 0.15, 0.24), '#ffdf9e', at(x * 0.76, 0.94, z - 0.2), beacon))
+    }
+    list.push(
+      part(box(0.1, 0.1, 5.2), cream, at(x * 1.0, -0.2, -0.3), { plate: 0.2 }),
+      part(box(1.1, 0.16, 0.7), dark, at(x * 1.35, -0.35, -3), { plate: 0.2 }),
+      part(turned([[0.02, 1.2], [0.28, 1.05], [0.4, 0.6], [0.42, -0.7], [0.32, -1.1], [0.36, -1.24], [0.2, -1.1]], 26), cream, (g) => g.rotateX(ahead).translate(x * 1.95, -0.35, -3), { plate: 0.24 }),
+      part(ring(0.43, 0.05, 28), green, at(x * 1.95, -0.35, -2.5)),
+      part(new T.CircleGeometry(0.27, 24), '#9fd8ff', (g) => g.rotateY(Math.PI).translate(x * 1.95, -0.35, -4.16), beacon),
+    )
+  }
+  for (let i = 0; i < 5; i++) list.push(part(box(0.5 - i * 0.05, 0.06, 0.05), '#ffdf9e', at(0, 0.98 - i * 0.02, 2.3 + i * 0.42), beacon))
+  return list
+}
 // A lump of slag: glowing metal that breaks through a crust of cooled plates.
 function slag() {
   const list = [part(new T.IcosahedronGeometry(0.84, 2), '#ff7a24', () => {}, { glow: 1.4 })]
@@ -422,7 +481,7 @@ export function createShards(colors, seed, count = 64) {
 }
 
 export function createShapes() {
-  const shapes = Object.fromEntries(Object.entries({ drone, buoy, freighter, veil, post, pod, cache, foundry, slag, dart, guardian, gunner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
+  const shapes = Object.fromEntries(Object.entries({ drone, buoy, freighter, veil, post, pod, cache, foundry, slag, mine, liner, dart, guardian, gunner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
   shapes.core = shapes.foundry
   shapes.caller = shapes.freighter
   // An unscanned echo is only a glint until science knows what it is.

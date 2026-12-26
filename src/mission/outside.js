@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { span } from '../layout.js'
-import { wrap } from './encounter.js'
+import { feeding, wrap } from './encounter.js'
 import { createShapes, createShards } from './shapes.js'
 
 // Contacts live in their own space beyond the bow, ten units per kilometer.
@@ -184,7 +184,7 @@ export function createOutside(scene) {
     return mesh
   }
   const shapes = createShapes()
-  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1, caller: 0.55 }
+  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1, mine: 0.62, liner: 0.6, caller: 0.55 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
   // The material is shared, so each hull sets its own damage as it is drawn.
   const sturdy = new Set(['drone', 'veil', 'foundry'])
@@ -350,7 +350,7 @@ export function createOutside(scene) {
     const old = live.findIndex((l) => l.mesh === mesh)
     if (old >= 0) live.splice(old, 1)
     mesh.geometry = contact.kind === 'veil' ? tatters : scrap
-    mesh.scale.setScalar({ foundry: 2.7, veil: 1.5, slag: 0.5 }[contact.kind] || 1)
+    mesh.scale.setScalar({ foundry: 2.7, veil: 1.5, slag: 0.5, mine: 0.4 }[contact.kind] || 1)
     mesh.visible = true
     live.push({ mesh, at: contact, t: 0, span: contact.kind === 'drone' ? 3.4 : 4.6 })
   }
@@ -359,7 +359,7 @@ export function createOutside(scene) {
       if (destroyed) scatter(contact)
       beamAge = 0
       beamAim = contact
-      burst(blasts, contact, destroyed ? { foundry: 25, veil: 15, slag: 8 }[contact.kind] || 11 : 3.2, destroyed ? (contact.kind === 'foundry' ? 2.8 : 1.9) : 0.55)
+      burst(blasts, contact, destroyed ? { foundry: 25, veil: 15, slag: 8, mine: 9 }[contact.kind] || 11 : 3.2, destroyed ? (contact.kind === 'foundry' ? 2.8 : 1.9) : 0.55)
     },
     lance(contact, dodged) {
       lanceAge = 0
@@ -389,6 +389,9 @@ export function createOutside(scene) {
       // The freighter lives on its emergency lamps until its reactor catches.
       if (state.mission === 2 && !state.patrolling && state.stage !== 'return' && state.stage !== 'complete')
         pulse.value = state.stage === 'transfer' ? 0.12 + 0.8 * state.signal : 0.12 + 0.12 * Math.sin(t * 1.6)
+      // The liner's cabins light up as its reactor wakes. Mines blink slowly.
+      if (state.stage === 'liner') pulse.value = 0.02 + 1.3 * state.signal
+      if (state.stage === 'mines') pulse.value = reduced ? 0.8 : 0.65 + 0.35 * Math.sin(t * 3)
       const furnace = state.contacts.find((c) => c.kind === 'foundry')
       if (furnace) pulse.value = furnace.open ? (reduced ? 1 : 0.85 + 0.25 * Math.sin(t * 9)) : -0.1
       if (state.stage === 'escape') pulse.value = reduced ? 1 : 0.8 + 0.6 * Math.sin(t * (22 - state.left * 0.4))
@@ -412,6 +415,8 @@ export function createOutside(scene) {
         else if (c.kind === 'foundry') mesh.rotation.set(0.1, 0.24 + 0.08 * Math.sin(spin * 0.15), 0.05)
         else if (c.kind === 'core') mesh.rotation.set(0.1 + (42 - state.left) * 0.006, 0.24, 0.05 + (42 - state.left) * 0.01)
         else if (c.kind === 'slag') mesh.rotation.set(spin * 1.1, spin * 0.7, 0.4)
+        else if (c.kind === 'mine') mesh.rotation.set(0.3 + spin * 0.3, c.id + spin * 0.45, 0.2)
+        else if (c.kind === 'liner') mesh.rotation.set(0.1, 1.02 + 0.04 * Math.sin(spin * 0.2), -0.07)
         else if (c.kind === 'marker') mesh.rotation.set(0, 0, 0)
         else if (c.kind === 'freighter' || c.kind === 'caller') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
         else mesh.rotation.set(spin * 0.13, spin * 0.09, 0.4)
@@ -436,9 +441,9 @@ export function createOutside(scene) {
         locate(wards[i], state.yaw, sky, u.to.value)
         u.power.value = reduced ? 0.5 : 0.5 + 0.15 * Math.sin(t * 3 + i * 2)
       }
-      const freighter = state.contacts.find((c) => c.kind === 'freighter')
+      const freighter = state.contacts.find((c) => c.kind === 'freighter' || c.kind === 'liner')
       const post = state.contacts.find((c) => c.kind === 'post')
-      supply.visible = !hidden && ((state.stage === 'transfer' && state.flow > 0.03 && !!freighter) || (state.beaming > 0 && !!post) || !!furnace?.grab)
+      supply.visible = !hidden && ((feeding(state.stage) && state.flow > 0.03 && !!freighter) || (state.beaming > 0 && !!post) || !!furnace?.grab)
       if (supply.visible && furnace?.grab) {
         // The crane pulls with its magnet, and flickers as it loses its hold.
         const u = supply.material.uniforms
@@ -467,8 +472,8 @@ export function createOutside(scene) {
       if (bracket.visible) {
         locate(target, state.yaw, sky, bracket.material.uniforms.at.value)
         const far = bracket.material.uniforms.at.value.length()
-        bracket.material.uniforms.size.value = Math.min(target.kind === 'drone' ? 4.4 : target.kind === 'slag' ? 1.9 : target.kind === 'veil' ? 6.2 : target.kind === 'foundry' || target.kind === 'core' ? 11 : 5.4, far * 0.2)
-        bracket.material.uniforms.age.value = Number(['drone', 'veil', 'foundry', 'slag'].includes(target.kind) && game.solution() === 'Ready')
+        bracket.material.uniforms.size.value = Math.min(target.kind === 'drone' ? 4.4 : target.kind === 'slag' ? 1.9 : target.kind === 'mine' ? 2.2 : target.kind === 'veil' ? 6.2 : target.kind === 'foundry' || target.kind === 'core' ? 11 : 5.4, far * 0.2)
+        bracket.material.uniforms.age.value = Number(['drone', 'veil', 'foundry', 'slag', 'mine'].includes(target.kind) && game.solution() === 'Ready')
       }
       const plasma = state.contacts.find((c) => c.kind === 'front')
       front.visible = !!plasma && !hidden

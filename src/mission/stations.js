@@ -3,7 +3,7 @@ import * as T from 'three'
 import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { battleSound, missionSound } from '../sound.js'
-import { arc, blastRange, createEncounter, groups, levels, objective, phaserRange, quirks, refits, sectorSize } from './encounter.js'
+import { feeding, arc, blastRange, createEncounter, groups, levels, objective, phaserRange, quirks, refits, sectorSize } from './encounter.js'
 import { calls, favors } from './calls.js'
 import { advise } from './guide.js'
 import { createOutside } from './outside.js'
@@ -283,7 +283,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       if (k === 'KeyS' || k === 'ArrowDown') return once(() => game.throttle(-0.25))
     }
     if (station === 'engineering') {
-      if (k === 'Space' && state.stage === 'transfer') {
+      if (k === 'Space' && feeding(state.stage)) {
         held.add(k)
         input()
         return true
@@ -316,13 +316,15 @@ export function createStations(scene, room, ui, warp, reduced) {
   })
 
   const km = (n) => (german ? n.toFixed(1).replace('.', ',') : n.toFixed(1)) + ' km'
+  // Red alert rules in a fight and between mines.
+  const alarmed = () => state.stage === 'combat' || state.stage === 'mines'
   function describe(c) {
     if (!c) return say(state.stage === 'depart' || state.stage === 'patrol' ? 'No contacts in range.' : 'No contact selected.')
     if (c.hidden) return say(station === 'science' ? 'The Veil is out of sight. Scan its trail to expose it.' : 'The Veil is out of sight.') + (c.scan ? ' ' + Math.round(c.scan * 100) + '%' : '')
     const side = game.angle(c)
     const where = say(c.name) + ' ' + say('at') + ' ' + km(game.range(c)) + ', ' + Math.abs(Math.round((side * 180) / Math.PI)) + '° ' + say(side < 0 ? 'left' : 'right')
     if (station === 'tactical' && game.guarded(c)) return where + '. ' + say('Covered by the guardian, hits count half.')
-    if (station === 'tactical' && c.scan < 1 && c.kind !== 'slag') return where + '. ' + say('Not scanned, hits count half.')
+    if (station === 'tactical' && c.scan < 1 && c.kind !== 'slag' && c.kind !== 'mine') return where + '. ' + say('Not scanned, hits count half.')
     if (station !== 'science') return where
     if (c.scan < 1) return where + '. ' + (c.scan ? say('Scan') + ' ' + Math.round(c.scan * 100) + '%' : say('Not scanned'))
     return where + '. ' + say({
@@ -331,6 +333,8 @@ export function createStations(scene, room, ui, warp, reduced) {
       freighter: state.stage === 'return' ? 'Under way.' : 'Reactor cold, crew of six safe on board.',
       veil: 'Weak point found. Phasers hit it twice as hard.',
       cache: state.stage === 'cache' ? 'Sealed from outside. The scan will tell.' : 'Empty.',
+      mine: 'A contact fuse and a small thruster. One hit is enough.',
+      liner: 'Two hundred passengers, all alive. The reactor is cold.',
       pod: 'One person on board, awake.',
       front: 'Charged plasma, wider than any detour.',
       post: state.stage === 'return' ? 'Orbit is stable.' : 'Orbit is sinking. Something drained its engines.',
@@ -364,11 +368,11 @@ export function createStations(scene, room, ui, warp, reduced) {
   function refresh() {
     const goal = objective(state)
     const here = at()
-    const fighting = state.stage === 'combat' && !warp.running
+    const fighting = alarmed() && !warp.running
     card.hidden = !started
-    card.classList.toggle('timed', state.left > 0)
+    card.classList.toggle('timed', state.left > 0 && state.stage !== 'mines')
     write(title, say(goal.title))
-    write(countdown, state.left ? ' ' + say('Time left:') + ' ' + Math.ceil(state.left) + ' s' : '')
+    write(countdown, state.left && state.stage !== 'mines' ? ' ' + say('Time left:') + ' ' + Math.ceil(state.left) + ' s' : '')
     // On patrol the card tells what waits at the plotted system.
     const ahead = state.stage === 'patrol' && !warp.running ? warp.destination : null
     const local = state.patrolling && state.stage === 'combat' ? quirks[warp.frame.system] : null
@@ -414,7 +418,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     const towing = station === 'helm' && state.stage === 'tow'
     const beaming = station === 'science' && state.stage === 'beam'
     const tuning = beaming || (station === 'science' && tunes())
-    const sending = station === 'engineering' && state.stage === 'transfer'
+    const sending = station === 'engineering' && feeding(state.stage)
     const call = station === 'comms' && state.stage === 'hail' ? calls[state.call] : null
     write(readout, station === 'comms'
       ? call ? say(call.from) + ': ' + (german ? '„' + say(call.line) + '“' : '“' + call.line + '”') : say(favors[state.favor] || 'All channels are quiet.')
@@ -429,7 +433,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       : station === 'engineering' && hold ? say(state.power.engines < 4 ? 'The crane holds us. Engines to 4.' : 'Tearing loose:') + (state.power.engines < 4 ? '' : ' ' + Math.round(hold.strain * 100) + '%')
       : station === 'engineering' ? say('Six units of reactor power. Two is normal.') : describe(c))
     list.hidden = station === 'helm' || station === 'engineering' || station === 'comms' || tuning
-    const shown = station === 'tactical' ? state.contacts.filter((o) => ['drone', 'veil', 'foundry', 'slag'].includes(o.kind)) : state.contacts
+    const shown = station === 'tactical' ? state.contacts.filter((o) => ['drone', 'veil', 'foundry', 'slag', 'mine'].includes(o.kind)) : state.contacts
     const names = shown.map((o) => o.id + o.name + (o.id === state.selected) + (o.scan >= 1)).join()
     if (names !== drawn) {
       drawn = names
@@ -649,7 +653,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         d = Math.min(r - 6, (game.range(c) * r) / 14)
       const x = Math.sin(a) * d,
         y = -Math.cos(a) * d
-      pen.fillStyle = c.role === 'guardian' ? '#7fdcff' : { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', foundry: '#ff7043', slag: '#ffd24a', caller: '#f0d27a', core: '#ff7043', front: '#54f0b0' }[c.kind]
+      pen.fillStyle = c.role === 'guardian' ? '#7fdcff' : { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', foundry: '#ff7043', slag: '#ffd24a', mine: '#ff8a70', liner: '#f0d27a', caller: '#f0d27a', core: '#ff7043', front: '#54f0b0' }[c.kind]
       // Out of sight, the scope only shows the area it was last seen in.
       pen.globalAlpha = c.hidden ? 0.35 : 1
       pen.beginPath()
@@ -658,7 +662,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         pen.moveTo(x, y - 9)
         pen.lineTo(x + 8, y + 7)
         pen.lineTo(x - 8, y + 7)
-      } else if (c.kind === 'buoy' || c.kind === 'echo') pen.arc(x, y, 7, 0, 7)
+      } else if (c.kind === 'buoy' || c.kind === 'echo' || c.kind === 'mine') pen.arc(x, y, 7, 0, 7)
       else pen.rect(x - 5, y - 5, 10, 10)
       pen.fill()
       pen.globalAlpha = 1
@@ -670,7 +674,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     }
   }
   // How badly each event damages the bridge itself.
-  const wounds = { hull: 0.7, battered: 1 }
+  const wounds = { mined: 0.4, hull: 0.7, battered: 1 }
   const messages = {
     alert: () => 'Red alert · ' + (state.contacts.some((c) => c.kind === 'veil') ? 'Unknown ship' : state.contacts.some((c) => c.kind === 'foundry') ? 'The Foundry' : 'Drones closing in'),
     vanish: () => 'The Veil is out of sight',
@@ -682,6 +686,13 @@ export function createStations(scene, room, ui, warp, reduced) {
     clear: () => (state.mission === 3 && !state.patrolling ? 'The Veil is beaten' : 'All opponents beaten'),
     refit: (e) => 'Refit installed · ' + refits[e.id].title,
     rescued: () => 'Pod on board · The engineer brings a refit',
+    chain: (e) => 'Chain reaction · ' + e.count + ' ' + say('mines'),
+    mined: () => 'Mine hit the ship',
+    swept: () => 'Minefield cleared · A refit is waiting',
+    grazed: () => 'Minefield passed',
+    outrun: () => 'Minefield left behind',
+    revived: () => 'The Juniper has power · A refit is waiting',
+    evacuated: () => 'Another ship takes the passengers',
     toolate: () => 'Another ship picked up the pod',
     parts: () => 'Spare parts · Hull repaired',
     weathered: () => 'Plasma front passed · Shields charged',
@@ -826,10 +837,11 @@ export function createStations(scene, room, ui, warp, reduced) {
     document.getElementById('mainMenu').click()
   }
   // How hard each event shakes the bridge.
-  const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, splash: 0.7, grabbed: 0.5, torn: 0.35, tripped: 0.25, tide: 0.4 }
+  const blows = { mined: 0.6, shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, splash: 0.7, grabbed: 0.5, torn: 0.35, tripped: 0.25, tide: 0.4 }
   function react(e) {
     if (e.type === 'refit') save()
     if (e.type === 'stage' && e.stage === 'hail') missionSound('hail')
+    if (e.type === 'stage' && e.stage === 'mines') missionSound('alert')
     if (e.type === 'stage') {
       save()
       chronicle()
@@ -841,7 +853,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (e.type === 'phaser') shots++
     if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
     if (e.type === 'struck') outside.lance(e.contact, e.dodged)
-    if (e.type === 'collapse') outside.collapse(e.contacts)
+    if (e.type === 'collapse' || e.type === 'chain') outside.collapse(e.contacts)
     if (e.type === 'escaped') outside.farewell(e.contact)
     if (e.type === 'escaped') for (let i = 0; i < 4; i++) outside.ripple()
     if (blows[e.type] && !e.dodged) jolt.hit(blows[e.type])
@@ -911,13 +923,13 @@ export function createStations(scene, room, ui, warp, reduced) {
         tell(true)
       }
       if (warp.running) damage.reset()
-      else if (damage.tick(started ? dt : 0, state.hull, state.stage === 'combat' || state.stage === 'escape', station)) missionSound('spark')
+      else if (damage.tick(started ? dt : 0, state.hull, alarmed() || state.stage === 'escape', station)) missionSound('spark')
       // The lamps take a second to turn, then breathe slowly.
-      const red = started && !warp.running && state.stage === 'combat'
+      const red = started && !warp.running && alarmed()
       const { hull, contacts } = state
       battleSound(red ? { danger: Math.min(1, (100 - hull) / 70), hidden: contacts.some((c) => c.hidden), low: hull <= 35 } : null)
       glow = red ? Math.min(1, glow + dt) : Math.max(0, glow - dt * 0.7)
-      screens.update(game, red || (started && !warp.running && ['escape', 'transfer', 'beam', 'hail'].includes(state.stage)), dt)
+      screens.update(game, red || (started && !warp.running && ['escape', 'transfer', 'liner', 'beam', 'hail'].includes(state.stage)), dt)
       light(glow * (reduced ? 0.85 : 0.84 + 0.16 * Math.sin(t * 2.6)))
       const moving = outside.update(game, dt, t, sky, warp.running, reduced)
       refresh()

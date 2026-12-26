@@ -392,6 +392,34 @@ met = meet('storm', (game) => {
 assert(met.types.includes('weathered') && met.game.state.hull === 50 && met.game.state.owed === 1)
 met = meet('storm')
 assert(met.types.includes('battered') && met.game.state.hull === 20 && met.game.state.shield < 5)
+// Mines go off in chains. None may get through, or there is no refit.
+const sweep = (game, ship) => {
+  ship.station = 'tactical'
+  const near = [...game.state.contacts].sort((a, b) => game.range(a) - game.range(b))[0]
+  if (near) game.choose(near.id)
+  game.fire()
+}
+met = meet('mines', sweep)
+assert(met.types.includes('swept') && met.types.includes('chain') && met.game.state.hull === 50 && met.game.state.owed === 1)
+met = meet('mines', (game) => {
+  game.state.hull = Math.min(game.state.hull, 30)
+})
+assert(met.types.includes('grazed') && met.game.state.hull === 10 && !met.game.state.owed, 'Mines never finish the ship')
+met = meet('mines', (game) => {
+  game.state.turn = Math.max(-1, Math.min(1, -game.angle(game.state.contacts[0]) || 1))
+  if (Math.abs(game.angle(game.state.contacts[0])) > 2.4) game.state.turn = 0
+  if (game.state.throttle < 1) game.throttle(0.25)
+})
+assert(met.types.includes('outrun') && met.game.state.hull === 50 && !met.game.state.owed, 'A fast ship outruns the mines')
+// The liner needs the same steady hand as the freighter, but against the clock.
+met = meet('liner', (game, ship) => {
+  ship.station = 'engineering'
+  if (game.state.heat > 0.8) game.state.sending = false
+  else if (game.state.heat < 0.15) game.state.sending = true
+})
+assert(met.types.includes('revived') && met.game.state.owed === 1 && !met.game.state.contacts.length)
+met = meet('liner')
+assert(met.types.includes('evacuated') && !met.game.state.owed)
 const outcomes = new Set()
 for (let seed = 1; seed < 30; seed++) {
   met = meet('cache', (game, ship) => {

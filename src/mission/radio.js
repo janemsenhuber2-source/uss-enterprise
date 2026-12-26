@@ -36,6 +36,8 @@ const patrol = {
   cache: ['Science', 'Nobody seals a container that well for nothing.'],
   hail: ['Communications', 'Captain, somebody is calling us.'],
   visitor: ['Communications', 'A ship is calling us. Science can scan it, if you want to be sure.'],
+  mines: ['Science', 'Old mines, and they are still awake. They stand close together.'],
+  liner: ['Juniper', 'Two hundred passengers and one candle. Could you lend us a spark?'],
   storm: ['Science', 'We cannot go around it. So we go through it.'],
 }
 // How the crew greets a drone with a trade.
@@ -62,6 +64,11 @@ const moments = {
 // wait for a gap.
 const outcomes = {
   rescued: ['Escape pod', 'Thank you! Now show me your engine room. I have ideas.'],
+  swept: ['Tactical', 'All clear. Science wants the detonators. I want a coffee.'],
+  grazed: ['Engineering', 'That rattled every plate I own.'],
+  outrun: ['Helm', 'They lost us. I am not going back to check.'],
+  revived: ['Juniper', 'Lights! Listen to them cheer. Our chief engineer is coming over with a gift.'],
+  evacuated: ['Juniper', 'A tender is taking everybody off. Thank you for trying.'],
   dealt: ['Trader Osprey', 'A pleasure. Mind the coupling, it is older than I am.'],
   topped: ['Trader Osprey', 'And to you. Here, take some charge for the road.'],
   hidden: ['Ore hauler Tern', 'Engines off, lights off. We will try it. Thank you.'],

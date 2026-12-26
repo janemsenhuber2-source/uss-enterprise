@@ -38,6 +38,8 @@ const goals = {
   pod: { station: 'helm', title: 'Rescue the escape pod', text: 'Close to 1.5 km before its air runs out. The engineer on board can refit the ship.' },
   cache: { station: 'science', title: 'Check the container', text: 'It drifted out of the wreckage. Scan it for spare parts, but keep the shields in mind.' },
   storm: { station: 'engineering', title: 'Brace for the plasma front', text: 'Raise the shields and give them power 3 or more. The front will charge them.' },
+  mines: { station: 'tactical', title: 'Clear the minefield', text: 'Shoot them before they reach the ship. The closer they are, the more neighbors each blast takes along.' },
+  liner: { station: 'engineering', title: 'Power up the liner', text: 'The Juniper has no power for its air. Send some across in bursts, and let go before the line overheats.' },
   hail: { station: 'comms', title: 'Incoming call', text: 'Somebody is calling the ship. Hear them out at Communications and decide.' },
   patrol: { station: 'captain', title: 'Patrol', text: 'Secure all six systems beyond Sol. Set a course to one of them and clear it of drones.' },
   report: { station: 'captain', title: 'Report to Sol', text: 'All six systems are secure. Set a course to Sol and bring the news home.' },
@@ -131,6 +133,11 @@ const roster = (wave) => (wave > 5 ? Object.keys(roles) : rosters[wave] || [])
 export const sectorSize = Object.keys(quirks).length
 // What may turn up once a system is clear.
 export const surprises = ['pod', 'cache', 'storm', 'hail']
+// These wait until the first round is brought home.
+export const lateSurprises = ['mines', 'liner']
+// Stages in which Engineering sends power to another ship.
+export const feeding = (stage) => stage === 'transfer' || stage === 'liner'
+export const chainRange = 1.05
 const blank = () => ({ times: {}, cargo: null, defeats: 0 })
 export function createEncounter(random = Math.random) {
   let events = [],
@@ -139,6 +146,7 @@ export function createEncounter(random = Math.random) {
     lastHit = 99,
     aim = 0,
     beat = 0,
+    leaks = 0,
     system = HOME
   const state = {
     stage: 'depart',
@@ -220,8 +228,8 @@ export function createEncounter(random = Math.random) {
   const range = (c) => Math.hypot(c.x, c.y)
   const angle = (c) => wrap(Math.atan2(c.x, c.y) - state.yaw)
   const boost = (id) => 0.5 + state.power[id] * 0.25
-  const goal = () => state.contacts.find((c) => ['buoy', 'freighter', 'post', 'pod', 'foundry'].includes(c.kind))
-  const hostile = (c) => c.kind === 'drone' || c.kind === 'veil' || c.kind === 'foundry' || c.kind === 'slag'
+  const goal = () => state.contacts.find((c) => ['buoy', 'freighter', 'post', 'pod', 'foundry', 'liner'].includes(c.kind))
+  const hostile = (c) => c.kind === 'drone' || c.kind === 'veil' || c.kind === 'foundry' || c.kind === 'slag' || c.kind === 'mine'
   const drones = () => state.contacts.filter(hostile)
 
   function stage(next) {
@@ -449,8 +457,47 @@ export function createEncounter(random = Math.random) {
       state.left = 70
       const side = random() < 0.5 ? -1 : 1
       state.selected = add('pod', 'Escape pod', state.yaw + side * (0.7 + 0.5 * random()), 10, 0.5, { scan: 1 }).id
+    } else if (kind === 'mines') {
+      lay()
+    } else if (kind === 'liner') {
+      state.left = 42
+      state.signal = state.heat = state.flow = state.jam = 0
+      state.selected = add('liner', 'Juniper', state.yaw - 0.2, holdRange, 0.2, { scan: 1 }).id
     } else state.selected = add('cache', 'Sealed container', state.yaw + 0.3 - 0.6 * random(), 5, 0.6).id
     stage(kind)
+  }
+  // Three groups of mines that home in on the ship. Fast ships outrun them.
+  function lay() {
+    leaks = 0
+    state.left = 40
+    const side = random() < 0.5 ? -1 : 1
+    const field = [[-0.7, 7.4], [-0.52, 8.3], [-0.34, 7.5], [0.0, 10.4], [0.17, 9.4], [0.36, 10.2], [0.55, 9.3], [0.72, 10.1]]
+    field.forEach(([bearing, distance], i) =>
+      add('mine', 'Mine ' + 'ABCDEFGH'[i], state.yaw + side * bearing, distance, 0.35 + 0.16 * ((i * 2) % 3), { hp: 15 }))
+    state.selected = nearest()
+  }
+  const nearest = () => drones().sort((a, b) => range(a) - range(b))[0]?.id ?? null
+  function home(d, dt) {
+    const left = range(d) - 0.5 * dt
+    Object.assign(d, polar(Math.atan2(d.x, d.y), Math.max(0.1, left)))
+    if (left > 0.8) return
+    state.contacts = state.contacts.filter((o) => o !== d)
+    leaks++
+    // Mines hurt, but they never finish the ship.
+    if (state.shieldsUp && state.shield >= 20) state.shield -= 20
+    else state.hull = Math.max(Math.min(state.hull, 10), state.hull - 9)
+    lastHit = 0
+    emit('mined', { contact: { ...d } })
+    regroup()
+  }
+  // A mine takes everything close by with it, and that goes on from mine to mine.
+  function chain(first) {
+    const gone = [first]
+    for (const m of gone)
+      for (const o of state.contacts)
+        if (o.kind === 'mine' && !gone.includes(o) && Math.hypot(o.x - m.x, o.y - m.y) < chainRange) gone.push(o)
+    state.contacts = state.contacts.filter((o) => !gone.includes(o))
+    if (gone.length > 1) emit('chain', { contacts: gone.slice(1).map((o) => ({ ...o })), count: gone.length })
   }
   function ring() {
     const full = Object.values(state.refit).every((n) => n >= 3)
@@ -541,6 +588,8 @@ export function createEncounter(random = Math.random) {
       return lose()
     }
     if (state.stage === 'pod') return settle('pod', 'toolate')
+    if (state.stage === 'liner') return settle('liner', 'evacuated')
+    if (state.stage === 'mines') return settle('mine', 'outrun')
     if (state.shieldsUp && state.power.shields >= 3) {
       state.shield = 100
       earn()
@@ -732,6 +781,11 @@ export function createEncounter(random = Math.random) {
         if (state.stage === 'lost') return
         continue
       }
+      if (d.kind === 'mine') {
+        home(d, dt)
+        if (state.stage !== 'mines') return
+        continue
+      }
       if (d.thief) {
         rob(d, dt)
         if (state.stage !== 'combat') return
@@ -802,7 +856,7 @@ export function createEncounter(random = Math.random) {
       stage('return')
       return
     }
-    if (state.stage === 'transfer') return feed(dt, station)
+    if (feeding(state.stage)) return feed(dt, station)
     if (state.stage === 'beam') return transport(dt)
     const manned = station === 'science'
     if (!(manned ? state.scanning : state.orders.scan) || !c || c.scan >= 1) return
@@ -866,6 +920,10 @@ export function createEncounter(random = Math.random) {
     }
     if (state.signal < 1) return
     state.flow = 0
+    if (state.stage === 'liner') {
+      earn()
+      return settle('liner', 'revived')
+    }
     state.checkpoint = 'return'
     emit('restarted')
     stage('return')
@@ -873,7 +931,7 @@ export function createEncounter(random = Math.random) {
   function steer(dt, station) {
     let turn = station === 'helm' ? state.turn : 0
     // Without a pilot the crew slowly brings the selected target to the bow.
-    if (station !== 'helm' && state.stage === 'combat' && target())
+    if (station !== 'helm' && (state.stage === 'combat' || state.stage === 'mines') && target())
       turn = clamp(angle(target()) * 2.4, -0.55, 0.55)
     if (station !== 'helm' && state.orders.approach && (state.stage === 'approach' || state.stage === 'pod') && goal()) {
       turn = clamp(angle(goal()) * 2.4, -0.55, 0.55)
@@ -976,7 +1034,8 @@ export function createEncounter(random = Math.random) {
     }
   }
   function crewFire(dt, station) {
-    if (station === 'tactical' || !state.orders.attack || state.stage !== 'combat') return
+    if (station === 'tactical' || !state.orders.attack || (state.stage !== 'combat' && state.stage !== 'mines')) return
+    if (state.stage === 'mines') state.selected = nearest()
     // They leave the Foundry alone until its hatch opens.
     const pick = target(),
       urgent = drones().find((d) => d.loot || d.kind === 'slag') || drones().find((d) => d.role === 'guardian')
@@ -1020,7 +1079,8 @@ export function createEncounter(random = Math.random) {
       return true
     }
     state.contacts = state.contacts.filter((o) => o !== c)
-    if (c.kind !== 'slag') state.cleared++
+    if (c.kind === 'mine') chain(c)
+    else if (c.kind !== 'slag') state.cleared++
     // The splinters drive the drones off for a while.
     else for (const d of drones()) if (d.kind === 'drone') d.cool = Math.max(d.cool, 0) + 3
     if (c.loot) {
@@ -1043,6 +1103,10 @@ export function createEncounter(random = Math.random) {
     const left = drones()
     if (!left.some((d) => d.id === state.selected)) state.selected = left[0]?.id ?? null
     if (left.length) return
+    if (state.stage === 'mines') {
+      if (!leaks) earn()
+      return settle('mine', leaks ? 'grazed' : 'swept')
+    }
     const next = state.patrolling ? 0 : missions[state.mission].waves[++state.assault]
     if (next) {
       // The lull before the second group is long enough to recover a little.
@@ -1067,7 +1131,7 @@ export function createEncounter(random = Math.random) {
         emit('held', { streak: state.streak })
         earn()
         if (random() < 0.7) {
-          const next = surprises.filter((kind) => kind !== state.met)
+          const next = [...surprises, ...(state.rounds ? lateSurprises : [])].filter((kind) => kind !== state.met)
           surprise(next[Math.floor(random() * next.length)])
           return
         }

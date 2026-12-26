@@ -2,7 +2,7 @@ import * as T from 'three'
 import { t as say, german } from '../language.js'
 import { live } from '../panels.js'
 import { calls } from './calls.js'
-import { arc, blastRange, groups, phaserRange } from './encounter.js'
+import { arc, blastRange, feeding, groups, phaserRange } from './encounter.js'
 
 // During a fight the consoles drop their routine pages and show the real
 // state of the ship. One map serves every wide console screen, one sheet with
@@ -14,8 +14,8 @@ const ink = '#03101c',
   dim = '#3b6d86',
   orange = '#ff9a4d',
   red = '#ff6248'
-const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', slag: '#ffd24a', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a', caller: '#f0d27a' }
-const armed = ['drone', 'veil', 'foundry', 'slag']
+const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', slag: '#ffd24a', mine: '#ff8a70', liner: '#f0d27a', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a', caller: '#f0d27a' }
+const armed = ['drone', 'veil', 'foundry', 'slag', 'mine']
 const tone = (o) => (o.role === 'guardian' ? '#7fdcff' : tones[o.kind])
 const tau = Math.PI * 2
 
@@ -76,7 +76,7 @@ export function createScreens() {
     else c.arc(x, y, r * 0.8, 0, tau)
     c.fill()
   }
-  const calm = ({ stage }) => stage === 'transfer' || stage === 'beam' || stage === 'hail'
+  const calm = ({ stage }) => feeding(stage) || stage === 'beam' || stage === 'hail'
   // The center and radius match the sweep that already runs on these screens.
   function chart({ state, range, angle }) {
     const { c } = wide,
@@ -84,7 +84,7 @@ export function createScreens() {
       Y = 237,
       R = 168,
       far = state.stage === 'escape' ? blastRange : 14
-    ground(c, 0, 0, 1024, 512, say({ escape: 'Outrun the blast', transfer: 'Marigold', beam: 'Halden Post', hail: 'Incoming call' }[state.stage] || 'Red alert').toUpperCase(), calm(state))
+    ground(c, 0, 0, 1024, 512, say({ escape: 'Outrun the blast', transfer: 'Marigold', liner: 'Juniper', mines: 'Minefield', beam: 'Halden Post', hail: 'Incoming call' }[state.stage] || 'Red alert').toUpperCase(), calm(state))
     c.save()
     c.translate(X, Y)
     for (const f of [0.25, 0.5, 0.75, 1]) ring(c, 0, 0, R * f, f === 1 ? ice : dim, f === 1 ? 3 : 1.5)
@@ -138,7 +138,7 @@ export function createScreens() {
       text(c, on ? Math.ceil(value * 100) + '%' : say('Down'), 24, y + 38, 44, color, 'left', 170)
       gauge(c, 24, y + 68, 176, 12, 12, on ? value : 0, color)
     }
-    const others = state.contacts.filter((o) => tones[o.kind]).slice(0, 5)
+    const others = state.contacts.filter((o) => tones[o.kind]).sort((a, b) => (state.stage === 'mines' ? range(a) - range(b) : 0)).slice(0, 5)
     others.forEach((o, i) => {
       const y = 92 + i * 80,
         chosen = o.id === state.selected
@@ -171,7 +171,7 @@ export function createScreens() {
       for (let n = 0; n < 4; n++) box(c, 436 + n * 58, y + 26, 50, 46, n < state.power[id] ? cyan : '#17374a')
     })
   }
-  // The power line to the freighter: how hot it is and how far the reactor got.
+  // The power line to another ship: how hot it is and how far the reactor got.
   function line({ state }) {
     const { c } = square
     c.save()
@@ -275,7 +275,7 @@ export function createScreens() {
       age = 0
       chart(game)
       ship(game)
-      if (game.state.stage === 'transfer') line(game)
+      if (feeding(game.state.stage)) line(game)
       else if (game.state.stage === 'beam') transporter(game)
       else if (game.state.stage === 'hail') caller(game)
       else aim(game)
