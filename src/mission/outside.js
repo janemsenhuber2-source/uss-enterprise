@@ -5,6 +5,7 @@ import { createFleet, createView, skins } from './fleet.js'
 import { createJet, fire } from './jets.js'
 import { createBarrier } from './barrier.js'
 import { createWards } from './wards.js'
+import { createPhaser } from './phaser.js'
 import { createSmoke } from './smoke.js'
 import { createIce, revealed } from './ice.js'
 import { createScope } from './scope.js'
@@ -228,7 +229,7 @@ export function createOutside(scene) {
     m.userData.animatedPanel = true
     return keep(new T.Mesh(ribbon, m), 8)
   }
-  const phaser = beam('#4fd8ff', 0.5)
+  const gun = createPhaser({ keep, onGlass, clip })
   const supply = beam('#7dffd0', 0.34)
   // Ships that fly off and finds that come aboard have left the rules already.
   const mover = sail(fleet.mesh())
@@ -335,9 +336,9 @@ export function createOutside(scene) {
   let lanceAge = 9,
     lanceFrom = null,
     lanceWide = 0
-  let beamAge = 9,
-    beamStop = 0,
-    beamAim = null
+  // Who the phasers hit, and how far in front of it a shell stopped them.
+  let aimed = null,
+    stop = 0
 
   function locate(c, yaw, sky, out) {
     const a = wrap(Math.atan2(c.x, c.y) - yaw) - sky.x
@@ -424,16 +425,15 @@ export function createOutside(scene) {
   return {
     phaser(contact, destroyed) {
       if (destroyed) scatter(contact)
-      beamAge = 0
-      beamStop = 0
-      beamAim = contact
-      burst(blasts, contact, destroyed ? { foundry: 25, veil: 15, slag: 8, mine: 9 }[contact.kind] || 11 : 3.2, destroyed ? (contact.kind === 'foundry' ? 2.8 : 1.9) : 0.55)
+      gun.fire()
+      stop = 0
+      aimed = contact
+      if (destroyed) burst(blasts, contact, { foundry: 25, veil: 15, slag: 8, mine: 9 }[contact.kind] || 11, contact.kind === 'foundry' ? 2.8 : 1.9)
     },
-    // A shell stops the beam and glows in place of the explosion.
+    // A shell stops the beams before they reach the ship.
     deflect(contact) {
-      beamStop = shelter.strike(contact)
-      const last = beamStop ? live.pop() : null
-      if (last) last.mesh.visible = false
+      stop = shelter.strike(contact)
+      if (stop) gun.deflect()
     },
     // The friendly drone cuts into an opponent.
     help(from, contact) {
@@ -670,15 +670,10 @@ export function createOutside(scene) {
         locate(cut.to, state.yaw, sky, u.to.value)
         u.power.value = Math.min(1, (0.5 - cutterAge) / 0.2)
       }
-      beamAge += dt
-      phaser.visible = beamAge < 0.42 && !hidden
-      if (phaser.visible) {
-        const u = phaser.material.uniforms
-        u.from.value.set(0, -3.4, -26)
-        locate(beamAim, state.yaw, sky, u.to.value)
-        if (beamStop) u.to.value.addScaledVector(point.copy(u.from.value).sub(u.to.value).normalize(), beamStop)
-        u.power.value = Math.min(1, (0.42 - beamAge) / 0.16)
-      }
+      gun.update(dt, (out) => {
+        locate(state.contacts.find((c) => c.id === aimed.id) || aimed, state.yaw, sky, out)
+        if (stop) out.addScaledVector(point.set(0, -3.4, -26).sub(out).normalize(), stop)
+      }, aimed?.kind === 'foundry', hidden, reduced)
       for (let i = 0; i < bolts.length; i++) {
         const shot = state.shots[i],
           mesh = bolts[i]
@@ -705,7 +700,7 @@ export function createOutside(scene) {
         u.age.value = l.t
         locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
       }
-      return !hidden && (state.contacts.length > 0 || live.length > 0 || glowing || !!trip || ice.active || weather.amount > 0 || phaser.visible || lance.visible || cutter.visible)
+      return !hidden && (state.contacts.length > 0 || live.length > 0 || glowing || !!trip || ice.active || weather.amount > 0 || gun.busy || lance.visible || cutter.visible)
     },
   }
 }
