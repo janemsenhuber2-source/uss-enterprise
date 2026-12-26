@@ -15,6 +15,7 @@ import { controls } from './ui.js'
 import { movementDetail } from './motion.js'
 import { bridgeVisibility } from './visibility.js'
 import { createLens } from './lens.js'
+import { createStations } from './mission/stations.js'
 const canvas = document.getElementById('view')
 const loading = document.getElementById('loading')
 const inspection = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
@@ -64,13 +65,16 @@ function start() {
   const room = buildRoom(scene, !(inspection && new URLSearchParams(location.search).has('cinematic')))
   const projectedAxis = new T.Vector3()
   const focus = new T.Vector2()
+  const ui = controls(room.effects)
+  const warp = createWarp(ui, reduced, inspection)
+  // Contacts join the scene before the software pass sorts its layers.
+  const stations = createStations(scene, ui, warp, reduced)
   const cached = software ? flightPass(renderer, scene, camera, driveAxis) : null
   const cull = bridgeVisibility(room.room, room.effects.hud)
   const simplify = movementDetail(room.room, software)
-  const ui = controls(room.effects)
-  const warp = createWarp(ui, reduced, inspection)
-  const nav = navigation(camera, canvas, room, ui, warp)
+  const nav = navigation(camera, canvas, room, ui, warp, stations)
   warp.bind(nav)
+  stations.bind(nav)
   ui.bind(nav)
   opening.bind(nav, ui, warp)
   // Warm the bridge programs and textures during the loading frame. Once
@@ -134,6 +138,12 @@ function start() {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
   }
   let lastAperture = -1
+  const outlook = new T.Vector3()
+  function turned(state) {
+    if (warp.running || !stations.yaw) return state
+    const bearing = (state.bearing ?? 84) + (stations.yaw * 180) / Math.PI
+    return { ...state, bearing: (Math.round(bearing) + 360) % 360, compass: bearing }
+  }
   function render(t, quick = false, stationary = false) {
     // Apply inertia in deck coordinates before culling. Every rendered object
     // sees the same physical camera. Never feed this offset into navigation.
@@ -174,13 +184,15 @@ function start() {
       elongate(0.435 * stretch)
     }
     nav.observe(camera, stretch, fore, focus)
-    room.effects.hud.material.setSystem(warp.frame)
+    room.effects.hud.material.setSystem(turned(warp.frame))
     room.effects.hud.projectCourse(warp, t, reduced)
     room.room.visible = !warm || nav.aperture > 0 || camera.position.z <= threshold
     if (room.room.visible) cull(base)
     warm = true
     simplify(quick)
-    updateSpace(t, room.effects.group.visible, warp.frame, sky, warp.view)
+    outlook.copy(sky)
+    outlook.x += stations.yaw
+    updateSpace(t, room.effects.group.visible, warp.frame, outlook, warp.view)
     updatePanels(t)
     room.effects.update(camera, reduced ? 0 : t, nav.aperture)
     audioPosition(camera, nav.aperture)
@@ -209,15 +221,16 @@ function start() {
     if (document.hidden || pending || (opening.active && document.body.dataset.ready)) return
     gameTime += Math.min(0.25, dt)
     const flight = warp.tick(Math.max(0, dt))
+    const encounter = stations.tick(Math.max(0, Math.min(0.25, dt)), gameTime, sky, nav.entered)
     const moved =
       nav.tick(dt) || frame.wasLit !== room.effects.group.visible || frame.wasHUD !== room.effects.hud.visible
     frame.wasHUD = room.effects.hud.visible
     frame.wasLit = room.effects.group.visible
     if (moved && document.body.dataset.ready) motion = ms
-    const fast = software && (warp.running || ms - motion < 315) && document.body.dataset.ready === '1'
-    const resting = software && !reduced && !moved && ms - motion >= 315 && warm
+    const fast = software && (warp.running || encounter || ms - motion < 315) && document.body.dataset.ready === '1'
+    const resting = software && !reduced && !moved && !encounter && ms - motion >= 315 && warm
     const interval = software ? (reduced ? 3800 : 80) : reduced ? 250 : 0
-    if (!flight && !moved && fast === low && ms - lastFrame < interval) return
+    if (!flight && !moved && !encounter && fast === low && ms - lastFrame < interval) return
     if (low !== fast) size(fast)
     render(gameTime, fast, resting)
     lastFrame = ms
@@ -244,7 +257,7 @@ function start() {
     cached?.invalidate()
     nav.projection()
   })
-  if (inspection) window.tour = { scene, camera, renderer, room, nav, render, lens, warp }
+  if (inspection) window.tour = { scene, camera, renderer, room, nav, render, lens, warp, stations }
 }
 function failed(reason) {
   document.getElementById('boot').classList.add('error')

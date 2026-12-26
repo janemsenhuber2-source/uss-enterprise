@@ -1,0 +1,413 @@
+import './stations.css'
+import * as T from 'three'
+import { systems } from '../course.js'
+import { missionSound } from '../sound.js'
+import { arc, createEncounter, objective, phaserRange } from './encounter.js'
+import { createOutside } from './outside.js'
+
+const seats = [
+  [/^Helm$/, 'helm'],
+  [/^Tactical$/, 'tactical'],
+  [/^Engineering/, 'engineering'],
+  [/^(Science|Sensor array|Signal analysis)/, 'science'],
+]
+const places = {
+  captain: 'Captain’s chair',
+  science: 'Science',
+  tactical: 'Tactical, front right',
+  helm: 'Helm, front left',
+  engineering: 'Engineering',
+}
+// The seat that the mission card takes you to.
+const chairs = {
+  captain: 'Captain’s chair',
+  science: 'Science 01',
+  tactical: 'Tactical',
+  helm: 'Helm',
+  engineering: 'Engineering 01',
+}
+const el = (tag, attrs = {}, ...children) => {
+  const node = document.createElement(tag)
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'text') node.textContent = v
+    else if (k.startsWith('on')) node[k] = v
+    else node.setAttribute(k, v)
+  }
+  node.append(...children)
+  return node
+}
+const key = (label) => el('kbd', { text: label })
+
+export function createStations(scene, ui, warp, reduced) {
+  const game = createEncounter()
+  const { state } = game
+  const outside = createOutside(scene)
+  const experience = document.getElementById('experience'),
+    view = document.getElementById('view'),
+    screen = document.getElementById('interface')
+  let nav,
+    station = null,
+    warpYaw = 0,
+    started = false,
+    drawn = ''
+  const held = new Set()
+  const sky = new T.Vector3()
+  const playing = () => !experience.inert && !document.hidden
+
+  // Mission card and ship condition
+  const title = el('strong'),
+    text = el('p'),
+    place = el('button', { type: 'button', id: 'goStation', onclick: () => go() }, el('span'), key('Q')),
+    again = el('button', { type: 'button', id: 'missionAction', onclick: () => proceed() }, el('span'), key('Enter'))
+  const bars = el('div', { id: 'condition' })
+  const meters = {}
+  for (const [id, label] of [['hull', 'Hull'], ['shield', 'Shields']]) {
+    const fill = el('i'),
+      value = el('b')
+    meters[id] = { fill, value, row: el('div', { class: id }, el('span', { text: label }), el('span', { class: 'meter' }, fill), value) }
+    bars.append(meters[id].row)
+  }
+  const heading = el('div', { role: 'status', 'aria-live': 'polite' }, title, text)
+  const card = el('section', { id: 'mission', 'aria-label': 'Mission' }, heading, bars, place, again)
+  screen.append(card)
+  const alert = el('div', { id: 'alert', 'aria-hidden': 'true' })
+  view.after(alert)
+
+  // Station console
+  const scope = el('canvas', { width: 260, height: 260, 'aria-hidden': 'true' })
+  const pen = scope.getContext('2d')
+  const name = el('strong'),
+    readout = el('p', { id: 'readout' }),
+    list = el('div', { id: 'contacts', role: 'group', 'aria-label': 'Contacts' }),
+    tools = el('div', { id: 'tools' })
+  const panel = el('section', { id: 'console', hidden: '', 'aria-label': 'Station console' },
+    scope, el('div', { id: 'work' }, el('header', {}, name), readout, list, tools))
+  screen.append(panel)
+
+  const focusView = () => view.focus({ preventScroll: true })
+  function press(label, keyName, act) {
+    return el('button', { type: 'button', onclick: () => { act(); focusView() } }, el('span', { text: label }), key(keyName))
+  }
+  // Works with a mouse, a finger and a keyboard focused on the button.
+  function hold(label, keyName, code) {
+    const b = el('button', { type: 'button', class: 'hold' }, el('span', { text: label }), key(keyName))
+    const up = () => { held.delete(code); input() }
+    b.onpointerdown = (e) => {
+      e.preventDefault()
+      b.setPointerCapture(e.pointerId)
+      held.add(code)
+      input()
+    }
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = up
+    b.oncontextmenu = (e) => e.preventDefault()
+    return b
+  }
+  const swap = () => press(station === 'helm' ? 'Move to Tactical' : 'Move to Helm', 'C', change)
+  const fire = press('Fire phasers', 'Space', () => shoot()),
+    shields = press('Raise shields', 'X', () => game.shields()),
+    scan = hold('Hold to scan', 'Space', 'Space')
+  const speed = el('output')
+  const tuner = el('div', { id: 'tuner' }, el('i', { class: 'carrier' }), el('i', { class: 'needle' })),
+    signal = el('div', { id: 'signal' }, el('i'))
+  const grid = el('div', { id: 'power', role: 'group', 'aria-label': 'Reactor power' })
+  const effects = { engines: 'Speed and turning', shields: 'Protection and recovery', weapons: 'Phaser charging' }
+  let circuit = 'shields'
+  const rows = Object.entries(effects).map(([id, effect]) => {
+    const change = (step) => () => { circuit = id; game.setPower(id, step); focusView() }
+    const less = el('button', { type: 'button', text: '−', 'aria-label': 'Less power to ' + id, onclick: change(-1) }),
+      more = el('button', { type: 'button', text: '+', 'aria-label': 'More power to ' + id, onclick: change(1) }),
+      cells = el('span', { class: 'cells', role: 'img' }, ...Array.from({ length: 4 }, () => el('i')))
+    const row = el('div', {}, el('span', {}, el('b', { text: id[0].toUpperCase() + id.slice(1) }), el('small', { text: effect })), less, cells, more)
+    grid.append(row)
+    return { id, row, cells, less, more }
+  })
+  function build() {
+    tools.replaceChildren()
+    held.clear()
+    if (station === 'helm')
+      tools.append(hold('Left', 'A', 'KeyA'), hold('Right', 'D', 'KeyD'), press('Slower', 'S', () => game.throttle(-0.25)),
+        speed, press('Faster', 'W', () => game.throttle(0.25)), swap())
+    if (station === 'tactical') tools.append(fire, shields, swap())
+    if (station === 'engineering') tools.append(grid, shields)
+    if (station === 'science') tools.append(tuner, signal, hold('Tune down', 'A', 'KeyA'), hold('Tune up', 'D', 'KeyD'), scan, press('Shields', 'X', () => game.shields()))
+    name.textContent = { helm: 'Helm', tactical: 'Tactical', science: 'Science', engineering: 'Engineering' }[station] || ''
+    drawn = ''
+  }
+  function command(seat) {
+    station = seat ? seats.find(([test]) => test.test(seat.name))?.[1] || null : null
+    build()
+    input()
+  }
+  const at = () => station || (warp.active ? 'captain' : null)
+  function go() {
+    const { station: wanted } = objective(state)
+    if (wanted) nav.sit(chairs[wanted])
+    focusView()
+  }
+  function proceed() {
+    if (state.stage === 'lost') game.retry()
+    else if (state.stage === 'complete') game.next()
+    focusView()
+  }
+  function change() {
+    if (station === 'helm' || station === 'tactical') nav.sit(station === 'helm' ? 'Tactical' : 'Helm')
+  }
+  function shoot() {
+    if (!game.fire()) ui.notice(game.solution())
+  }
+  function input() {
+    const axis = Number(held.has('KeyD') || held.has('ArrowRight')) - Number(held.has('KeyA') || held.has('ArrowLeft'))
+    state.turn = station === 'helm' ? axis : 0
+    state.tuneInput = station === 'science' ? axis : 0
+    state.scanning = station === 'science' && held.has('Space')
+  }
+  const holds = ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight']
+  function shortcut(e) {
+    if (!playing() || warp.running) return false
+    const k = e.code
+    if (k === 'Enter' && !again.hidden && !e.target.closest?.('button,summary,a')) {
+      if (!e.repeat) proceed()
+      return true
+    }
+    // The mouse may be locked to the view, so the card also answers to a key.
+    if (k === 'KeyQ' && !place.hidden) {
+      if (!e.repeat) go()
+      return true
+    }
+    if (!station) return false
+    const once = (act) => {
+      if (!e.repeat) act()
+      return true
+    }
+    if ((station === 'helm' || (station === 'science' && state.stage === 'restore')) && holds.includes(k)) {
+      held.add(k)
+      input()
+      return true
+    }
+    if (station === 'helm') {
+      if (k === 'KeyW' || k === 'ArrowUp') return once(() => game.throttle(0.25))
+      if (k === 'KeyS' || k === 'ArrowDown') return once(() => game.throttle(-0.25))
+    }
+    if (station === 'engineering') {
+      const ids = rows.map((r) => r.id)
+      if (k === 'BracketRight' || k === 'BracketLeft')
+        return once(() => (circuit = ids[(ids.indexOf(circuit) + (k === 'BracketRight' ? 1 : 2)) % 3]))
+      if (k === 'KeyA' || k === 'KeyD') return once(() => game.setPower(circuit, k === 'KeyD' ? 1 : -1))
+      if (k === 'KeyX') return once(() => game.shields())
+      return false
+    }
+    if (k === 'KeyC' && station !== 'science') return once(change)
+    if (station === 'helm') return false
+    if (k === 'BracketRight') return once(() => game.select(1, station === 'tactical'))
+    if (k === 'BracketLeft') return once(() => game.select(-1, station === 'tactical'))
+    if (k === 'KeyX') return once(() => game.shields())
+    if (k !== 'Space') return false
+    if (station === 'tactical') return once(shoot)
+    held.add(k)
+    input()
+    return true
+  }
+  window.addEventListener('keyup', (e) => {
+    if (held.delete(e.code)) input()
+  })
+  window.addEventListener('blur', () => {
+    held.clear()
+    input()
+  })
+
+  const km = (n) => n.toFixed(1) + ' km'
+  function describe(c) {
+    if (!c) return state.stage === 'depart' || state.stage === 'patrol' ? 'No contacts in range.' : 'No contact selected.'
+    const side = game.angle(c)
+    const where = km(game.range(c)) + ', ' + Math.abs(Math.round((side * 180) / Math.PI)) + '° ' + (side < 0 ? 'left' : 'right')
+    if (station !== 'science') return c.name + ' at ' + where
+    if (c.scan < 1) return c.name + ' at ' + where + (c.scan ? '. Scan ' + Math.round(c.scan * 100) + '%' : '. Not scanned')
+    return c.name + ' at ' + where + '. ' + {
+      buoy: state.stage === 'return' ? 'Transmitting.' : 'Power is on, antenna drifted off its carrier.',
+      wreck: 'Hull plating cut with a salvage torch. No life signs.',
+      freighter: state.stage === 'return' ? 'Under way.' : 'Reactor cold, crew of six safe on board.',
+      drone: 'Weak point found. Two phaser hits will do.',
+    }[c.kind]
+  }
+  function refresh() {
+    const goal = objective(state)
+    const here = at()
+    const fighting = state.stage === 'combat' && !warp.running
+    card.hidden = !started
+    title.textContent = goal.title
+    text.textContent = state.stage === 'complete'
+      ? goal.text + ' Time ' + Math.floor(state.time / 60) + ':' + String(Math.floor(state.time % 60)).padStart(2, '0')
+      : state.stage === 'patrol' && state.cleared ? state.cleared + ' drones cleared. Set a course to the next system beyond Sol.'
+        : state.patrolling && fighting ? 'Drones ahead at ' + systems[warp.frame.system].name + '. Raise shields, pick a target and fire.' : goal.text
+    const wanted = goal.station
+    place.hidden = !wanted || here === wanted || warp.running
+    if (!place.hidden) place.firstChild.textContent = 'Go to ' + places[wanted]
+    again.hidden = warp.running || !(state.stage === 'lost' || state.stage === 'complete')
+    again.firstChild.textContent = state.stage === 'lost' ? 'Try again' : state.mission === 1 ? 'Next mission' : 'Start patrol'
+    bars.hidden = !state.contacts.length && state.hull === 100 && state.stage !== 'lost'
+    for (const id of ['hull', 'shield']) {
+      const n = Math.max(0, Math.ceil(state[id]))
+      meters[id].fill.style.transform = 'scaleX(' + n / 100 + ')'
+      meters[id].value.textContent = id === 'shield' && !state.shieldsUp ? 'Down' : n + '%'
+      meters[id].row.classList.toggle('low', n <= 35)
+    }
+    meters.shield.row.classList.toggle('down', !state.shieldsUp)
+    alert.classList.toggle('on', fighting)
+    panel.hidden = !station || warp.running
+    screen.classList.toggle('stationed', !panel.hidden)
+    if (panel.hidden) return
+    const c = game.target()
+    const tuning = station === 'science' && state.stage === 'restore'
+    readout.textContent = tuning
+      ? state.shieldsUp ? 'Shields block the signal. Lower them first.' : 'Signal restored: ' + Math.round(state.signal * 100) + '%'
+      : station === 'engineering' ? 'Six units of reactor power. Two is normal.' : describe(c)
+    list.hidden = station === 'helm' || station === 'engineering' || tuning
+    const shown = station === 'tactical' ? state.contacts.filter((o) => o.kind === 'drone') : state.contacts
+    const names = shown.map((o) => o.id + o.name + (o.id === state.selected) + (o.scan >= 1)).join()
+    if (names !== drawn) {
+      drawn = names
+      list.replaceChildren(...shown.map((o) => {
+        const b = el('button', { type: 'button', 'aria-pressed': String(o.id === state.selected), class: o.kind, text: o.name + (o.scan >= 1 ? ' ✓' : '') })
+        b.onclick = () => { game.choose(o.id); focusView() }
+        return b
+      }))
+    }
+    if (station === 'tactical') {
+      const answer = game.solution()
+      fire.firstChild.textContent = answer === 'Ready' ? 'Fire phasers' : answer
+      fire.classList.toggle('ready', answer === 'Ready')
+      fire.style.setProperty('--charge', state.charge)
+    }
+    shields.firstChild.textContent = state.shieldsUp ? 'Lower shields' : 'Raise shields'
+    shields.setAttribute('aria-pressed', String(state.shieldsUp))
+    if (station === 'engineering')
+      for (const r of rows) {
+        const n = state.power[r.id]
+        r.row.classList.toggle('chosen', r.id === circuit)
+        r.cells.setAttribute('aria-label', n + ' of 4')
+        for (const [i, cell] of [...r.cells.children].entries()) cell.classList.toggle('on', i < n)
+        r.less.disabled = n === 0
+        r.more.disabled = n === 4
+      }
+    if (station === 'helm') speed.textContent = Math.round(state.throttle * 100) + '%'
+    if (station === 'science') {
+      tuner.hidden = signal.hidden = !tuning
+      for (const b of tools.querySelectorAll('button')) {
+        const tune = b.textContent.startsWith('Tune')
+        b.hidden = b === scan ? tuning : tune ? !tuning : !tuning
+      }
+      tools.lastChild.firstChild.textContent = state.shieldsUp ? 'Lower shields' : 'Raise shields'
+      scan.disabled = !c || c.scan >= 1
+      scan.style.setProperty('--charge', c?.scan || 0)
+      tuner.firstChild.style.left = state.carrier * 100 + '%'
+      tuner.lastChild.style.left = state.tune * 100 + '%'
+      signal.firstChild.style.transform = 'scaleX(' + state.signal + ')'
+    }
+    drawScope()
+  }
+  function drawScope() {
+    const r = 118
+    pen.setTransform(1, 0, 0, 1, 0, 0)
+    pen.clearRect(0, 0, 260, 260)
+    pen.translate(130, 130)
+    pen.lineWidth = 2
+    pen.fillStyle = '#0a2233'
+    pen.strokeStyle = '#4d8199'
+    pen.beginPath()
+    pen.arc(0, 0, r, 0, 7)
+    pen.fill()
+    pen.stroke()
+    pen.fillStyle = station === 'tactical' ? '#58c8f03d' : '#58c8f01c'
+    pen.beginPath()
+    pen.moveTo(0, 0)
+    pen.arc(0, 0, (r * phaserRange) / 14, -Math.PI / 2 - arc, -Math.PI / 2 + arc)
+    pen.fill()
+    pen.strokeStyle = '#2f5a70'
+    for (const n of [1.5, 5, 10]) {
+      pen.beginPath()
+      pen.arc(0, 0, (r * n) / 14, 0, 7)
+      pen.stroke()
+    }
+    pen.fillStyle = '#e4f7ff'
+    pen.beginPath()
+    pen.moveTo(0, -9)
+    pen.lineTo(6, 7)
+    pen.lineTo(-6, 7)
+    pen.fill()
+    for (const c of state.contacts) {
+      const a = game.angle(c),
+        d = Math.min(r - 6, (game.range(c) * r) / 14)
+      const x = Math.sin(a) * d,
+        y = -Math.cos(a) * d
+      pen.fillStyle = { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff' }[c.kind]
+      pen.beginPath()
+      if (c.kind === 'drone') {
+        pen.moveTo(x, y - 9)
+        pen.lineTo(x + 8, y + 7)
+        pen.lineTo(x - 8, y + 7)
+      } else if (c.kind === 'buoy' || c.kind === 'echo') pen.arc(x, y, 7, 0, 7)
+      else pen.rect(x - 5, y - 5, 10, 10)
+      pen.fill()
+      if (c.id !== state.selected) continue
+      pen.strokeStyle = '#fff'
+      pen.beginPath()
+      pen.arc(x, y, 14, 0, 7)
+      pen.stroke()
+    }
+  }
+  const messages = {
+    alert: () => 'Red alert · Drones closing in',
+    scanned: (e) => 'Scan complete · ' + e.contact.name,
+    echo: () => 'False echo · Only ice',
+    clear: () => 'All drones destroyed',
+    raised: () => 'Shields up',
+    lowered: () => 'Shields down',
+  }
+  function react(e) {
+    missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type)
+    if (messages[e.type]) ui.notice(messages[e.type](e))
+    if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
+    if (e.type === 'shield') outside.ripple()
+    if (e.type === 'hull') {
+      alert.classList.remove('hit')
+      void alert.offsetWidth
+      alert.classList.add('hit')
+    }
+    if (e.type === 'stage' && e.stage === 'complete') missionSound('success')
+  }
+  build()
+  return {
+    bind(n) {
+      nav = n
+    },
+    command,
+    shortcut,
+    game,
+    // The heading set at the helm turns the stars. Warp takes it back to zero.
+    get yaw() {
+      return warp.running ? warpYaw * Math.max(0, 1 - (warp.frame.t || 0) / 6) ** 2 : state.yaw
+    },
+    tick(dt, t, drift, entered) {
+      if (entered) started = true
+      const wasRunning = refresh.running
+      refresh.running = warp.running
+      if (warp.running && !wasRunning) {
+        warpYaw = state.yaw
+        state.yaw = 0
+      }
+      game.update(started ? dt : 0, { system: warp.frame.system, running: warp.running, station })
+      for (const e of game.drain()) react(e)
+      sky.copy(drift)
+      const moving = outside.update(game, dt, t, sky, warp.running, reduced)
+      refresh()
+      return moving || Math.abs(state.yawRate) > 0.0005
+    },
+    reset() {
+      started = false
+      held.clear()
+      game.reset()
+      command(null)
+      refresh()
+    },
+  }
+}

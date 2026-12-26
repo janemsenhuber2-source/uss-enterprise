@@ -258,3 +258,52 @@ export function endFlightSound() {
   restoreAmbience(background.gain, ctx.currentTime)
   if (!requested) mix().catch(() => {})
 }
+
+// Short synthesized cues for the stations. Each voice is
+// [wave, start Hz, end Hz, level, delay, seconds]; "air" is filtered noise.
+const voices = {
+  phaser: [['sawtooth', 920, 610, 0.05, 0, 0.42], ['sine', 1840, 1230, 0.05, 0, 0.42]],
+  destroyed: [['sawtooth', 920, 610, 0.05, 0, 0.3], ['air', 900, 60, 0.4, 0.16, 1.1], ['sine', 92, 32, 0.24, 0.16, 0.9]],
+  bolt: [['triangle', 420, 170, 0.045, 0, 0.24]],
+  shield: [['sine', 310, 190, 0.14, 0, 0.5], ['air', 2400, 700, 0.09, 0, 0.35]],
+  hull: [['air', 520, 70, 0.42, 0, 0.6], ['sine', 74, 38, 0.3, 0, 0.55]],
+  miss: [['air', 1500, 380, 0.07, 0, 0.45]],
+  alert: [0, 0.62, 1.24].map((at) => ['triangle', 392, 587, 0.09, at, 0.46]),
+  raised: [['sine', 180, 520, 0.09, 0, 0.45]],
+  lowered: [['sine', 480, 170, 0.08, 0, 0.4]],
+  charged: [['sine', 880, 990, 0.025, 0, 0.12]],
+  scanned: [['sine', 660, 660, 0.06, 0, 0.11], ['sine', 990, 990, 0.06, 0.13, 0.2]],
+  echo: [['triangle', 330, 220, 0.06, 0, 0.3]],
+  power: [['sine', 240, 330, 0.07, 0, 0.16]],
+  clear: [['sine', 440, 440, 0.07, 0, 0.2], ['sine', 660, 660, 0.07, 0.18, 0.4]],
+  success: [['sine', 392, 392, 0.07, 0, 0.3], ['sine', 494, 494, 0.07, 0.2, 0.3], ['sine', 740, 740, 0.07, 0.4, 0.7]],
+}
+export function missionSound(kind) {
+  if (!ctx || !requested || gamePaused || flight || document.hidden || !voices[kind]) return
+  for (const [wave, from, to, level, delay, seconds] of voices[kind]) {
+    const at = ctx.currentTime + delay,
+      end = at + seconds
+    const out = gain(0, master)
+    out.gain.setValueAtTime(0, at)
+    out.gain.linearRampToValueAtTime(level, at + 0.015)
+    out.gain.exponentialRampToValueAtTime(0.0001, end)
+    let source, pitch
+    if (wave === 'air') {
+      source = ctx.createBufferSource()
+      source.buffer = airflow
+      source.loop = true
+      const band = filter(source, 'bandpass', from, 0.8)
+      pitch = band.frequency
+      band.connect(out)
+    } else {
+      source = ctx.createOscillator()
+      source.type = wave
+      pitch = source.frequency
+      source.connect(out)
+    }
+    pitch.setValueAtTime(from, at)
+    pitch.exponentialRampToValueAtTime(to, end)
+    source.start(at)
+    source.stop(end + 0.02)
+  }
+}

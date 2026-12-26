@@ -118,7 +118,7 @@ export function constrain(pos, list) {
   return pos
 }
 
-export function navigation(camera, canvas, room, ui, warp) {
+export function navigation(camera, canvas, room, ui, warp, stations) {
   const pressed = new Set(),
     listeners = new Map()
   const velocity = new T.Vector2()
@@ -231,6 +231,7 @@ export function navigation(camera, canvas, room, ui, warp) {
     walking = false
     seated = p.seated ? p : null
     warp.command(seated === positions[1])
+    stations.command(null)
     camera.position.set(p.x, p.y, p.z)
     yaw = p.yaw
     pitch = p.pitch
@@ -254,6 +255,7 @@ export function navigation(camera, canvas, room, ui, warp) {
     if (seated !== positions[1]) playAction('rise')
     seated = null
     warp.command(false)
+    stations.command(null)
     current = -1
     walking = true
     hovered = null
@@ -272,6 +274,7 @@ export function navigation(camera, canvas, room, ui, warp) {
     reset()
     const a = s.yaw
     seated = s
+    stations.command(s)
     playAction('sit')
     walking = false
     current = -1
@@ -575,7 +578,7 @@ export function navigation(camera, canvas, room, ui, warp) {
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const k = e.code
-    if (warp.shortcut(e)) {
+    if (warp.shortcut(e) || stations.shortcut(e)) {
       e.preventDefault()
       return
     }
@@ -716,6 +719,7 @@ export function navigation(camera, canvas, room, ui, warp) {
   function restart() {
     reset()
     warp.reset()
+    stations.reset()
     firstLook = true
     waitingForGesture = requestingLock = false
     triggered = false
@@ -775,6 +779,13 @@ export function navigation(camera, canvas, room, ui, warp) {
     choose,
     projection,
     nearest,
+    sit(name) {
+      const seat = room.seats.find((s) => s.name === name)
+      if (seat) sitOn(seat)
+    },
+    get entered() {
+      return triggered || !room.door
+    },
     zoom,
     reset,
     get seated() {

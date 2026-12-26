@@ -1,0 +1,135 @@
+// Plays the first mission and a patrol without a browser.
+import assert from 'node:assert/strict'
+import { createEncounter, HOME, SITE, holdRange } from '../src/mission/encounter.js'
+
+function seeded(n) {
+  return () => ((n = (n * 16807) % 2147483647) - 1) / 2147483646
+}
+const step = 1 / 30
+function run(game, ship, done, limit, act = () => {}) {
+  for (let t = 0; t < limit; t += step) {
+    act()
+    game.update(step, ship)
+    if (done()) return t
+  }
+  assert.fail('Stuck in ' + game.state.stage)
+}
+let wins = 0,
+  hulls = 0,
+  retries = 0
+for (let seed = 1; seed <= 40; seed++) {
+  const game = createEncounter(seeded(seed * 7919)),
+    { state } = game
+  const ship = { system: HOME, running: false, station: null }
+  game.update(step, ship)
+  assert.equal(state.stage, 'depart')
+  ship.system = SITE
+  ship.station = 'science'
+  game.update(step, ship)
+  assert.equal(state.stage, 'survey')
+  state.scanning = true
+  run(game, ship, () => state.stage === 'combat', 6)
+  // A plain player raises shields and fires, without scanning or steering.
+  ship.station = 'tactical'
+  game.shields()
+  run(game, ship, () => state.stage !== 'combat', 150, () => game.fire())
+  if (state.stage === 'lost') {
+    game.retry()
+    assert.equal(state.stage, 'combat')
+    assert(state.hull === 100 && state.contacts.filter((c) => c.kind === 'drone').length === 3)
+    continue
+  }
+  wins++
+  hulls += state.hull
+  assert.equal(state.stage, 'approach')
+  ship.station = 'helm'
+  run(game, ship, () => state.stage === 'restore', 90, () => {
+    const buoy = state.contacts.find((c) => c.kind === 'buoy')
+    state.turn = Math.max(-1, Math.min(1, game.angle(buoy) * 4))
+    if (state.throttle < 1) game.throttle(0.25)
+  })
+  assert(game.range(game.target()) > 0.8 && game.range(game.target()) <= holdRange + 0.1)
+  ship.station = 'science'
+  if (state.shieldsUp) {
+    game.update(1, ship)
+    assert.equal(state.signal, 0, 'Shields block the repair')
+    game.shields()
+  }
+  run(game, ship, () => state.stage === 'return', 40, () => {
+    state.tuneInput = Math.sign(state.carrier - state.tune)
+  })
+  ship.system = HOME
+  ship.station = 'captain'
+  game.update(step, ship)
+  assert(state.stage === 'complete' && state.hull === 100)
+  game.next()
+  assert(state.stage === 'depart' && state.mission === 2)
+  ship.system = 2
+  ship.station = 'science'
+  game.update(step, ship)
+  assert(state.stage === 'search' && state.contacts.length === 4)
+  run(game, ship, () => state.stage === 'approach', 40, () => (state.scanning = true))
+  assert(state.contacts.length === 1 && state.contacts[0].kind === 'freighter')
+  ship.station = 'helm'
+  run(game, ship, () => state.stage === 'power', 90, () => {
+    state.turn = Math.max(-1, Math.min(1, game.angle(state.contacts[0]) * 4))
+    if (state.throttle < 1) game.throttle(0.25)
+  })
+  game.shields()
+  game.setPower('shields', 1)
+  game.setPower('shields', 1)
+  assert(!game.setPower('shields', 1))
+  assert.equal(state.power.engines + state.power.weapons + state.power.shields, 6)
+  game.update(step, ship)
+  assert.equal(state.stage, 'combat')
+  ship.station = 'tactical'
+  let tries = 0
+  run(game, ship, () => state.stage === 'return', 900, () => {
+    if (state.stage === 'lost') {
+      tries++
+      game.retry()
+    }
+    // Scan a target first when there is none ready, as the hints suggest.
+    const c = game.target()
+    if (c) c.scan = 1
+    game.fire()
+  })
+  retries += tries
+  ship.system = HOME
+  ship.station = 'captain'
+  game.update(step, ship)
+  assert.equal(state.stage, 'complete')
+  game.next()
+  assert(state.stage === 'patrol' && state.patrolling)
+  ship.system = 4
+  game.update(step, ship)
+  assert(state.stage === 'combat' && state.contacts.length === 2)
+  // Retreat resets the fight instead of carrying it to the next system.
+  ship.system = 5
+  game.update(step, ship)
+  assert(state.stage === 'combat' && state.contacts.length === 2)
+  ship.system = HOME
+  game.update(step, ship)
+  assert(state.stage === 'patrol' && !state.contacts.length)
+}
+console.log('Mission won in ' + wins + ' of 40 plain runs, average hull ' + Math.round(hulls / wins))
+console.log('Second mission needed ' + retries + ' retries')
+assert(wins >= 30 && wins <= 40, 'The first fight should be fair')
+
+// Leaving mid-fight keeps the mission recoverable.
+const game = createEncounter(seeded(3))
+const ship = { system: SITE, running: false, station: 'science' }
+game.update(step, ship)
+game.state.scanning = true
+run(game, ship, () => game.state.stage === 'combat', 6)
+ship.system = 2
+game.update(step, ship)
+assert(game.state.stage === 'depart' && !game.state.contacts.length)
+ship.system = SITE
+game.update(step, ship)
+assert.equal(game.state.stage, 'combat')
+// An idle crew loses, and the ship is then left alone.
+run(game, { ...ship, station: null }, () => game.state.stage === 'lost', 200)
+game.reset()
+assert(game.state.stage === 'depart' && game.state.hull === 100)
+console.log('Retreat, defeat, retry and reset hold')

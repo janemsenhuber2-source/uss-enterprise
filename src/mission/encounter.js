@@ -1,0 +1,423 @@
+// Rules for the stations, the contacts outside and the first mission.
+// This module knows nothing about the DOM or Three.js, so tests can play it
+// from start to finish. Distances are in kilometers, angles in radians.
+export const HOME = 0,
+  SITE = 1
+export const arc = 0.42,
+  phaserRange = 10,
+  holdRange = 1.5
+const maxTurn = 0.34,
+  maxSpeed = 0.9,
+  recharge = 2.4
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
+const polar = (bearing, range) => ({ x: Math.sin(bearing) * range, y: Math.cos(bearing) * range })
+
+export const missions = {
+  1: { site: SITE, first: 'survey', waves: [3] },
+  2: { site: 2, first: 'search', waves: [3, 2] },
+}
+const goals = {
+  survey: { station: 'science', title: 'Scan the buoy', text: 'Select Kestrel 9 and hold the scan until the reading is complete.' },
+  restore: { station: 'science', title: 'Restore the signal', text: 'Lower the shields. Keep the tuner on the drifting carrier signal.' },
+  search: { station: 'science', title: 'Find the Marigold', text: 'The ice throws false echoes. Scan the contacts until one answers as a freighter.' },
+  power: { station: 'engineering', title: 'Cover the Marigold', text: 'Raise the shields and set their power to 4 to stretch them around the freighter.' },
+  patrol: { station: 'captain', title: 'Patrol', text: 'Set a course to any system beyond Sol and clear it of drones.' },
+  lost: { station: null, title: 'Ship disabled', text: 'The hull gave way. Take another run at it.' },
+  1: {
+    depart: { station: 'captain', title: 'Find the silent buoy', text: 'Survey buoy Kestrel 9 stopped transmitting. Set a course to Asterion.' },
+    combat: { station: 'tactical', title: 'Defend the ship', text: 'Scavenger drones are attacking. Raise shields, pick a target and fire.' },
+    approach: { station: 'helm', title: 'Approach the buoy', text: 'Turn toward Kestrel 9 and close to 1.5 km. The ship brakes by itself.' },
+    return: { station: 'captain', title: 'Bring the data home', text: 'Kestrel 9 is transmitting again. Set a course to Sol.' },
+    complete: { station: null, title: 'Mission complete', text: 'The survey data reached Sol. A distress call is waiting.' },
+  },
+  2: {
+    depart: { station: 'captain', title: 'Answer the distress call', text: 'The freighter Marigold lost power near an ice moon. Set a course to Neris.' },
+    combat: { station: 'tactical', title: 'Protect the Marigold', text: 'Drones want the cargo. Hold them off while the freighter restarts its reactor.' },
+    approach: { station: 'helm', title: 'Reach the freighter', text: 'Turn toward the Marigold and close to 1.5 km. The ship brakes by itself.' },
+    return: { station: 'captain', title: 'See them home', text: 'The Marigold has power and is under way. Set a course to Sol.' },
+    complete: { station: null, title: 'Mission complete', text: 'The Marigold docked safely. Ready for a patrol?' },
+  },
+}
+export const objective = ({ stage, mission }) => goals[stage] || goals[mission][stage]
+
+export function createEncounter(random = Math.random) {
+  let events = [],
+    clock = 0,
+    serial = 0,
+    lastHit = 99,
+    system = HOME
+  const state = {
+    stage: 'depart',
+    // Where the mission picks up again after a retreat or a defeat.
+    mission: 1,
+    checkpoint: 'survey',
+    patrolling: false,
+    // Six units of reactor power, up to four for each system. Two is normal.
+    power: { engines: 2, shields: 2, weapons: 2 },
+    assault: 0,
+    wave: 0,
+    cleared: 0,
+    time: 0,
+    yaw: 0,
+    yawRate: 0,
+    speed: 0,
+    throttle: 0,
+    turn: 0,
+    hull: 100,
+    shield: 100,
+    shieldsUp: false,
+    charge: 1,
+    scanning: false,
+    tune: 0.5,
+    tuneInput: 0,
+    carrier: 0.5,
+    signal: 0,
+    contacts: [],
+    shots: [],
+    selected: null,
+  }
+  const emit = (type, data = {}) => events.push({ type, ...data })
+  const find = (id) => state.contacts.find((c) => c.id === id)
+  const target = () => find(state.selected)
+  const range = (c) => Math.hypot(c.x, c.y)
+  const angle = (c) => wrap(Math.atan2(c.x, c.y) - state.yaw)
+  const boost = (id) => 0.5 + state.power[id] * 0.25
+  const goal = () => state.contacts.find((c) => c.kind === 'buoy' || c.kind === 'freighter')
+  const drones = () => state.contacts.filter((c) => c.kind === 'drone')
+
+  function stage(next) {
+    if (state.stage === next) return
+    state.stage = next
+    emit('stage', { stage: next })
+  }
+  function add(kind, name, bearing, distance, h, extra = {}) {
+    const contact = { id: ++serial, kind, name, ...polar(bearing, distance), h, scan: 0, hp: 60, ...extra }
+    state.contacts.push(contact)
+    return contact
+  }
+  function attack(count) {
+    for (let i = 0; i < count; i++) {
+      const spread = count > 1 ? (i / (count - 1) - 0.5) * 1.3 : 0.2
+      add('drone', 'Drone ' + 'ABCDE'[i], state.yaw + spread, 11 + i, 0.35 + 0.22 * (i % 3), {
+        slot: spread * 0.75,
+        cool: 4 + i * 1.7 + random(),
+      })
+    }
+    state.selected = drones()[0].id
+    stage('combat')
+    emit('alert')
+  }
+  function populate(at) {
+    state.contacts = []
+    state.shots = []
+    state.selected = null
+    state.scanning = false
+    state.signal = 0
+    state.speed = state.throttle = state.turn = state.yawRate = state.yaw = 0
+    if (state.patrolling) {
+      if (at === HOME) return stage('patrol')
+      return attack(Math.min(5, 2 + state.wave))
+    }
+    const plan = missions[state.mission]
+    if (at !== plan.site) return
+    state.assault = 0
+    if (state.mission === 2) return neris(plan)
+    const buoy = add('buoy', 'Kestrel 9', 0.5, 9, 0.5)
+    add('wreck', 'Drifting debris', -0.42, 7, 0.7)
+    if (state.checkpoint !== 'survey') buoy.scan = 1
+    if (state.checkpoint === 'combat') attack(plan.waves[0])
+    else {
+      state.selected = buoy.id
+      stage(state.checkpoint)
+    }
+  }
+  function neris(plan) {
+    if (state.checkpoint === 'search') {
+      const real = Math.floor(random() * 4)
+      for (let i = 0; i < 4; i++)
+        add('echo', 'Echo ' + (i + 1), [-0.55, -0.15, 0.25, 0.6][i], 8 + ((i * 5) % 4), 0.3 + 0.15 * i, { real: i === real })
+      state.selected = state.contacts[0].id
+      return stage('search')
+    }
+    const near = state.checkpoint !== 'approach'
+    state.selected = add('freighter', 'Marigold', near ? 0.3 : 0.6, near ? holdRange : 8, 0.35, { scan: 1 }).id
+    if (state.checkpoint === 'combat') attack(plan.waves[0])
+    else stage(state.checkpoint)
+  }
+  function arrive(at) {
+    if (at === HOME) {
+      state.hull = state.shield = 100
+      if (state.stage === 'return') {
+        populate(at)
+        return stage('complete')
+      }
+    }
+    if (state.stage === 'complete') return populate(at)
+    if (state.stage === 'return') {
+      state.contacts = []
+      return
+    }
+    populate(at)
+    if (!state.patrolling && at !== missions[state.mission].site) stage('depart')
+  }
+  function hurt() {
+    lastHit = 0
+    const force = 14 * (1.3 - 0.15 * state.power.shields)
+    if (state.shieldsUp && state.shield > 0) {
+      const spill = Math.max(0, force - state.shield)
+      state.shield = Math.max(0, state.shield - force)
+      state.hull -= spill * 0.8
+      emit('shield')
+    } else {
+      state.hull -= 12
+      emit('hull')
+    }
+    if (state.hull > 0) return
+    state.hull = 0
+    state.contacts = []
+    state.shots = []
+    state.selected = null
+    state.speed = state.throttle = state.turn = 0
+    stage('lost')
+  }
+  function flyDrones(dt) {
+    for (const d of drones()) {
+      const i = d.id
+      const goal = polar(
+        state.yaw + d.slot + 0.3 * Math.sin(clock * 0.37 + i * 2.1),
+        4.9 + 1.4 * Math.sin(clock * 0.29 + i * 1.3),
+      )
+      const dx = goal.x - d.x,
+        dy = goal.y - d.y,
+        gap = Math.hypot(dx, dy) || 1
+      const step = Math.min(gap, (range(d) > 7 ? 2.1 : 0.95) * dt)
+      d.x += (dx / gap) * step
+      d.y += (dy / gap) * step
+      d.h += (0.5 + 0.28 * Math.sin(clock * 0.6 + i) - d.h) * Math.min(1, dt)
+      if (range(d) > 8) continue
+      d.cool -= dt
+      if (d.cool > 0) continue
+      d.cool = 3.9 + 2.2 * random()
+      state.shots.push({ from: { x: d.x, y: d.y, h: d.h }, t: 0, span: range(d) / 4.2 })
+      emit('bolt')
+    }
+  }
+  function flyShots(dt) {
+    for (const shot of state.shots) {
+      shot.t += dt / shot.span
+      if (shot.t < 1 || state.stage === 'lost') continue
+      shot.done = true
+      // A moving ship is harder to hit, which gives the helm a job in a fight.
+      if (random() > 0.15 + 0.45 * Math.min(1.2, state.speed / maxSpeed)) hurt()
+      else emit('miss')
+    }
+    state.shots = state.shots.filter((s) => !s.done)
+  }
+  function scan(dt, station) {
+    const c = target()
+    if (state.stage === 'restore') {
+      state.carrier = 0.5 + 0.3 * Math.sin(clock * 0.55) + 0.1 * Math.sin(clock * 1.27)
+      if (station !== 'science') return
+      state.tune = clamp(state.tune + state.tuneInput * dt * 0.42, 0, 1)
+      const locked = !state.shieldsUp && Math.abs(state.tune - state.carrier) < 0.1
+      state.signal = clamp(state.signal + (locked ? dt / 7 : -dt / 24), 0, 1)
+      if (state.signal < 1) return
+      state.checkpoint = 'return'
+      stage('return')
+      return
+    }
+    if (!state.scanning || station !== 'science' || !c || c.scan >= 1) return
+    c.scan = Math.min(1, c.scan + (dt / (c.kind === 'drone' ? 2.2 : c.kind === 'echo' ? 3 : 4.5)) * (state.shieldsUp ? 0.6 : 1))
+    if (c.scan < 1) return
+    if (c.kind === 'echo' && !c.real) {
+      state.contacts = state.contacts.filter((o) => o !== c)
+      state.selected = state.contacts[0]?.id ?? null
+      return emit('echo')
+    }
+    if (c.kind === 'echo') {
+      c.kind = 'freighter'
+      c.name = 'Marigold'
+      state.contacts = [c]
+      state.checkpoint = 'approach'
+      stage('approach')
+    }
+    emit('scanned', { contact: c })
+    if (c.kind === 'buoy' && state.stage === 'survey') {
+      state.checkpoint = 'combat'
+      attack(missions[1].waves[0])
+    }
+  }
+  function steer(dt, station) {
+    let turn = station === 'helm' ? state.turn : 0
+    // Without a pilot the crew slowly brings the selected target to the bow.
+    if (station !== 'helm' && state.stage === 'combat' && target())
+      turn = clamp(angle(target()) * 2.4, -0.55, 0.55)
+    state.yawRate += (turn * maxTurn * boost('engines') - state.yawRate) * (1 - Math.exp(-3 * dt))
+    state.yaw = wrap(state.yaw + state.yawRate * dt)
+    let wanted = state.throttle * maxSpeed * boost('engines')
+    const buoy = goal()
+    if (buoy) {
+      const ahead = Math.cos(angle(buoy))
+      if (ahead > 0 && range(buoy) < holdRange + state.speed * 0.9) wanted = 0
+    }
+    state.speed += (wanted - state.speed) * (1 - Math.exp(-1.6 * dt))
+    if (state.speed < 0.004 && !wanted) state.speed = 0
+    const go = polar(state.yaw, state.speed * dt)
+    for (const c of state.contacts) {
+      c.x -= go.x
+      c.y -= go.y
+    }
+    if (state.stage === 'approach' && buoy && range(buoy) <= holdRange + 0.1) {
+      state.throttle = 0
+      state.checkpoint = state.mission === 2 ? 'power' : 'restore'
+      state.selected = buoy.id
+      stage(state.checkpoint)
+    }
+  }
+  function update(dt, ship) {
+    if (ship.running) {
+      state.scanning = false
+      state.shots = []
+      state.turn = state.throttle = state.speed = state.yawRate = 0
+      return
+    }
+    if (ship.system !== system) {
+      system = ship.system
+      arrive(system)
+    }
+    if (state.stage === 'lost') return
+    // Fixed steps keep a slow frame from skipping over a hit or the brake.
+    for (let left = Math.min(dt, 0.25); left > 1e-6; left -= 0.05) {
+      const h = Math.min(left, 0.05)
+      clock += h
+      lastHit += h
+      if (state.stage !== 'complete' && state.stage !== 'patrol') state.time += h
+      steer(h, ship.station)
+      scan(h, ship.station)
+      flyDrones(h)
+      flyShots(h)
+      if (state.stage === 'lost') return
+      if (state.charge < 1) {
+        state.charge = Math.min(1, state.charge + (h / recharge) * boost('weapons') * (state.shieldsUp ? 0.8 : 1))
+        if (state.charge === 1) emit('charged')
+      }
+      if (lastHit > 5) state.shield = Math.min(100, state.shield + 4 * boost('shields') * h)
+      if (state.stage === 'power' && state.power.shields >= 4 && state.shieldsUp) {
+        state.checkpoint = 'combat'
+        attack(missions[2].waves[0])
+      }
+    }
+  }
+  function solution() {
+    const c = target()
+    if (!c || c.kind !== 'drone') return 'No target'
+    if (range(c) > phaserRange) return 'Out of range'
+    if (Math.abs(angle(c)) > arc) return angle(c) > 0 ? 'Turn right' : 'Turn left'
+    return state.charge < 1 ? 'Charging' : 'Ready'
+  }
+  function fire() {
+    if (solution() !== 'Ready') return false
+    const c = target()
+    state.charge = 0
+    // A scanned drone gives up its weak point and falls in two hits.
+    c.hp -= c.scan >= 1 ? 30 : 15
+    const destroyed = c.hp <= 0
+    emit('phaser', { contact: { ...c }, destroyed })
+    if (!destroyed) return true
+    state.contacts = state.contacts.filter((o) => o !== c)
+    state.cleared++
+    const left = drones()
+    state.selected = left[0]?.id ?? null
+    if (left.length) return true
+    const next = state.patrolling ? 0 : missions[state.mission].waves[++state.assault]
+    if (next) {
+      attack(next)
+      return true
+    }
+    emit('clear')
+    if (state.patrolling) {
+      state.wave++
+      stage('patrol')
+    } else {
+      state.checkpoint = state.mission === 2 ? 'return' : 'approach'
+      state.selected = goal()?.id ?? null
+      stage(state.checkpoint)
+    }
+    return true
+  }
+  return {
+    state,
+    range,
+    angle,
+    target,
+    solution,
+    fire,
+    update,
+    drain() {
+      const out = events
+      events = []
+      return out
+    },
+    select(step, hostile) {
+      const list = hostile ? drones() : state.contacts
+      if (!list.length) return
+      const i = list.findIndex((c) => c.id === state.selected)
+      state.selected = list[(i + step + list.length) % list.length].id
+    },
+    choose(id) {
+      if (find(id)) state.selected = id
+    },
+    shields() {
+      state.shieldsUp = !state.shieldsUp
+      emit(state.shieldsUp ? 'raised' : 'lowered')
+    },
+    throttle(step) {
+      state.throttle = clamp(Math.round((state.throttle + step) * 4) / 4, 0, 1)
+    },
+    retry() {
+      if (state.stage !== 'lost') return
+      state.hull = state.shield = 100
+      state.charge = 1
+      state.shieldsUp = true
+      populate(system)
+    },
+    // Move a unit of power, borrowing from the best supplied other system.
+    setPower(id, step) {
+      const { power } = state
+      const want = power[id] + step
+      if (want < 0 || want > 4) return false
+      if (step > 0 && power.engines + power.shields + power.weapons >= 6) {
+        const others = Object.keys(power).filter((k) => k !== id)
+        power[others.sort((a, b) => power[b] - power[a])[0]]--
+      }
+      power[id] = want
+      emit('power')
+      return true
+    },
+    next() {
+      if (state.stage !== 'complete') return
+      state.time = 0
+      if (state.mission === 1) {
+        state.mission = 2
+        state.checkpoint = missions[2].first
+        return stage('depart')
+      }
+      state.patrolling = true
+      state.wave = state.cleared = 0
+      stage('patrol')
+    },
+    reset() {
+      Object.assign(state, {
+        mission: 1, assault: 0, power: { engines: 2, shields: 2, weapons: 2 },
+        checkpoint: 'survey', patrolling: false, wave: 0, cleared: 0, time: 0, hull: 100, shield: 100,
+        shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0,
+      })
+      system = HOME
+      populate(HOME)
+      state.stage = 'depart'
+      events = []
+    },
+  }
+}

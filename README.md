@@ -6,6 +6,22 @@ Step out of the turbolift, explore the stations and take the captain’s chair i
 
 ![The Enterprise above Earth on the launch screen, with Play opening and Enter bridge controls](docs/launch.jpg)
 
+> This is a fork of [USS Enterprise by gameified-films](https://github.com/gameified-films/uss-enterprise). [Play the original](https://uss-enterprise.mensajay.chatgpt.site/). This version adds working stations, two missions and a patrol mode. The live site and recordings linked here show the original.
+
+## Stations and missions
+
+Follow the mission card at the top right. It names the next station and **Q** takes you to its seat. You can also walk there and sit down with **E**.
+
+| Station | What it does | Keys |
+| --- | --- | --- |
+| Captain’s chair | Set a course and engage warp | **[** **]**, **J**, **X** |
+| Helm (front left) | Turn the ship and set its speed. A moving ship is harder to hit. | **A** **D**, **W** **S** |
+| Tactical (front right) | Pick a target, fire phasers, raise shields | **[** **]**, **Space**, **X** |
+| Science | Scan contacts, retune signals. A scanned drone falls in half the hits. | **[** **]**, hold **Space**, **A** **D** |
+| Engineering | Share six units of power between engines, shields and weapons | **[** **]**, **A** **D**, **X** |
+
+Press **C** to swap between Helm and Tactical. The missions run in order: a survey buoy goes silent at Asterion, then a freighter calls for help near Neris. After that, every system beyond Sol has drones to clear, in growing numbers.
+
 ## Run locally
 
 With Node.js 22.12+ or 24 and a WebGL 2 browser, run the following from the project folder.

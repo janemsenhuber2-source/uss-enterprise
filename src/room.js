@@ -39,7 +39,7 @@ export function buildRoom(scene, entry = true) {
     place(helm, makeChair('crew'), side * 0.994, 0, 0.939, -side * 0.079)
     shade(helm, side * 0.994, 0.004, 0.939, 1.1, 1.04)
     shade(helm, side * 0.994, 0.006, 0.939, 0.72, 0.68)
-    addSeat(helm, side * 0.994, 0.939, 'crew', side < 0 ? 'Helm' : 'Navigation', -side * 0.079)
+    addSeat(helm, side * 0.994, 0.939, 'crew', side < 0 ? 'Helm' : 'Tactical', -side * 0.079)
     lights(helm, side * 0.765, 1.259, -0.219, 0.835, 0x90d7ff, true)
   }
   batch(helm).userData.preserve = true

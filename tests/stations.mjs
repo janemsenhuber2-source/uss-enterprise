@@ -1,0 +1,103 @@
+// Drives the consoles through the real page, keys and buttons.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+  args: ['--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+})
+const server = await createServer({
+  server: { port: 5179, host: '127.0.0.1', hmr: false },
+  logLevel: 'error',
+})
+await server.listen()
+const errors = []
+const page = await browser.newPage({ viewport: { width: 1000, height: 640 } })
+page.on('pageerror', (e) => errors.push(e.message))
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 600)))
+await page.goto(server.resolvedUrls.local[0] + '?test')
+await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 90000 })
+await page.evaluate(async () => {
+  const { Vector3 } = await import('/node_modules/three/build/three.module.js')
+  const still = new Vector3()
+  let t = 20
+  window.step = (seconds) => {
+    for (let i = 0; i < seconds * 30; i++) {
+      t += 1 / 30
+      window.tour.stations.tick(1 / 30, t, still, true)
+      window.tour.nav.tick(1 / 30)
+    }
+  }
+  window.sit = (name) => {
+    window.tour.nav.sit(name)
+    window.step(0.1)
+  }
+  window.tour.nav.choose(0)
+  window.step(0.1)
+})
+const state = () => page.evaluate(() => JSON.parse(JSON.stringify(window.tour.stations.game.state)))
+const step = (s) => page.evaluate((n) => window.step(n), s)
+const sit = (name) => page.evaluate((n) => window.sit(n), name)
+const shown = (id) => page.locator(id).isVisible()
+
+assert((await page.locator('#mission').innerText()).includes('Find the silent buoy'))
+assert(!(await shown('#console')))
+await page.locator('#goStation').click()
+assert(await shown('#course'), 'The card leads to the captain’s chair')
+await page.evaluate(() => {
+  window.tour.warp.frame.system = 1
+  window.step(0.1)
+})
+await sit('Science 01')
+await page.keyboard.down('Space')
+await step(5)
+await page.keyboard.up('Space')
+let s = await state()
+assert(s.stage === 'combat' && !s.scanning)
+await sit('Tactical')
+await page.keyboard.press('x')
+await step(7)
+await page.keyboard.press('Space')
+s = await state()
+assert(s.shieldsUp && s.charge < 1, 'Phasers fired')
+await page.evaluate(() => window.tour.render(30))
+assert.equal(await page.locator('#contacts button').count(), 3)
+await page.keyboard.press('c')
+assert.equal(await page.evaluate(() => window.tour.nav.seated.name), 'Helm')
+await page.keyboard.press('w')
+await page.keyboard.down('d')
+await step(1)
+await page.keyboard.up('d')
+s = await state()
+assert(s.throttle === 0.25 && s.yawRate > 0.1 && s.turn === 0)
+await sit('Engineering 01')
+await page.locator('#power button[aria-label="More power to weapons"]').click()
+assert.equal((await state()).power.weapons, 3)
+await page.keyboard.press('e')
+await step(0.1)
+assert(!(await shown('#console')), 'Standing up closes the console')
+// The main menu starts the story again.
+await page.evaluate(() => {
+  window.tour.nav.restart()
+  window.step(0.1)
+})
+s = await state()
+assert(s.stage === 'depart' || s.stage === 'survey')
+for (const [width, height] of [[390, 780], [740, 360]]) {
+  await page.setViewportSize({ width, height })
+  for (const name of ['Helm', 'Tactical', 'Science 01', 'Engineering 01']) {
+    await sit(name)
+    const fits = await page.evaluate(() => {
+      const box = document.getElementById('console').getBoundingClientRect()
+      const card = document.getElementById('mission').getBoundingClientRect()
+      const clear = card.bottom <= box.top || card.left >= box.right || card.right <= box.left
+      return [box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight, clear]
+    })
+    assert.deepEqual(fits, [true, true], name + ' console at ' + width + '×' + height)
+  }
+}
+assert.deepEqual(errors, [])
+await browser.close()
+await server.close()
+console.log('Consoles answer to keys and buttons and fit small screens')
