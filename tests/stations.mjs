@@ -359,6 +359,11 @@ await page.locator('#retell').click()
 assert((await shown('#finale')) && !(await shown('#finalePatrol')))
 await page.locator('#finaleClose').click()
 assert(await shown('#pauseMenu'), 'The game stays paused')
+// Both volumes answer to the keyboard and are kept for the next visit.
+await page.locator('#mixer input').first().focus()
+for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft')
+assert.deepEqual(await page.locator('#mixer b').allTextContents(), ['80 %', '100 %'])
+assert.equal(await page.evaluate(() => localStorage.getItem('first-light.volume.all')), '80')
 await page.locator('#resumeGame').click()
 // The logbook keeps the best time and ignores a slower one.
 const finish = (time) => page.evaluate((time) => {

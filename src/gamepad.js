@@ -66,10 +66,17 @@ export function createGamepad(nav, stations, reduced) {
   }
   for (const name of ['keydown', 'pointerdown'])
     window.addEventListener(name, (e) => e.isTrusted && use(false), true)
-  // Menus are ordinary buttons, so the cross moves the focus through them.
+  // The cross moves the focus through a menu, and sideways it moves a slider.
   function browse(root, tapped) {
-    const items = [...root.querySelectorAll('button,summary')].filter((o) => o.offsetParent && !o.disabled)
+    const items = [...root.querySelectorAll('button,summary,input')].filter((o) => o.offsetParent && !o.disabled)
     const at = items.indexOf(document.activeElement)
+    const slider = document.activeElement?.type === 'range' && root.contains(document.activeElement) ? document.activeElement : null
+    const slide = Number(tapped(15)) - Number(tapped(14))
+    if (slider && slide) {
+      slider[slide > 0 ? 'stepUp' : 'stepDown'](2)
+      for (const type of ['input', 'change']) slider.dispatchEvent(new Event(type, { bubbles: true }))
+      return
+    }
     const step = Number(tapped(13) || tapped(15)) - Number(tapped(12) || tapped(14))
     if (step) items[at < 0 ? 0 : (at + step + items.length) % items.length]?.focus()
     if (tapped(0)) (items[at] || items[0])?.click()

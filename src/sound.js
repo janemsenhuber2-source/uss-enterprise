@@ -11,7 +11,35 @@ import { threshold } from './layout.js'
 // Preload the musical cue. The audio graph starts on a user gesture.
 let ctx,
   master,
+  output,
+  cues,
   requested = false
+// What the player chose in the pause menu, from 0 to 1. Everything passes
+// `all`; the stations and fights also pass `missions`.
+const volumes = { all: 1, missions: 1 }
+// Hearing is far from linear, so the middle of a slider should sound like it.
+const loud = (volume) => volume * volume
+let sampleTimer
+export function setVolume(kind, volume) {
+  volumes[kind] = Math.max(0, Math.min(1, volume))
+  if (arrival) arrival.volume = loud(volumes.all)
+  const node = kind === 'all' ? output : cues
+  node?.gain.setTargetAtTime(loud(volumes[kind]), ctx.currentTime, 0.02)
+}
+// The game is paused while its volume is set, so the ship is heard for a
+// moment. A warp on hold stays silent, because its clock must not move.
+export function sampleVolume() {
+  if (!ctx || !requested || !gamePaused || flight || document.hidden) return
+  clearTimeout(sampleTimer)
+  ctx.resume().then(() => {
+    if (!gamePaused) return
+    voice('scanned', missionBus())
+    clearTimeout(sampleTimer)
+    sampleTimer = setTimeout(() => {
+      if (gamePaused) ctx.suspend().catch(() => {})
+    }, 900)
+  }).catch(() => {})
+}
 let suspendTimer,
   gamePaused = false,
   resumeCue = false
@@ -24,6 +52,7 @@ export function pauseSound() {
   if (ctx && (requested || flight)) ctx.suspend().catch(() => {})
 }
 export function resumeSound() {
+  clearTimeout(sampleTimer)
   gamePaused = false
   if (flight) {
     flight.wallOrigin = performance.now() / 1000 - flight.hold
@@ -65,6 +94,7 @@ export function prepareArrival() {
   document.body.appendChild(arrival)
   arrival.preload = 'auto'
   arrival.src = './arrival.m4a'
+  arrival.volume = loud(volumes.all)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && !arrival.paused) stopArrival()
   })
@@ -72,7 +102,7 @@ export function prepareArrival() {
 export function playArrival() {
   if (!arrival) return
   cancelAnimationFrame(fadeFrame)
-  arrival.volume = 1
+  arrival.volume = loud(volumes.all)
   arrival.currentTime = 0
   arrival.play().catch(() => {})
 }
@@ -164,7 +194,9 @@ export async function setAmbience(enabled) {
       const Context = window.AudioContext || window.webkitAudioContext
       ctx = new Context()
       ctx.addEventListener('statechange', handleDeviceChange)
-      master = gain(0, ctx.destination)
+      output = gain(loud(volumes.all), ctx.destination)
+      master = gain(0, output)
+      cues = gain(loud(volumes.missions), master)
       background = gain(1, master)
       airflow = airBuffer(ctx)
       room = bridgeBed(ctx, background, nightWatch)
@@ -218,7 +250,7 @@ export function fadeEntryCue() {
     const fade = () => {
       if (arrival.paused) return
       const x = Math.max(0, 1 - (arrival.currentTime - start) / 0.52)
-      arrival.volume = Math.min(1, x * x)
+      arrival.volume = Math.min(1, x * x) * loud(volumes.all)
       if (!x) stopArrival()
       else fadeFrame = requestAnimationFrame(fade)
     }
@@ -338,7 +370,7 @@ function missionBus() {
   mission.ratio.value = 12
   mission.attack.value = 0.002
   mission.release.value = 0.16
-  mission.connect(gain(0.95, master))
+  mission.connect(gain(0.95, cues))
   return mission
 }
 
@@ -431,6 +463,9 @@ export function missionSound(kind, side = 0) {
     pan.connect(bus)
     bus = pan
   }
+  voice(kind, bus)
+}
+function voice(kind, bus) {
   for (const [wave, from, to, level, delay, seconds] of voices[kind]) {
     const at = ctx.currentTime + delay,
       end = at + seconds

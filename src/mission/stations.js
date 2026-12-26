@@ -2,7 +2,7 @@ import './stations.css'
 import * as T from 'three'
 import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
-import { battleSound, missionSound } from '../sound.js'
+import { battleSound, missionSound, sampleVolume, setVolume } from '../sound.js'
 import { feeding, arc, blastRange, createEncounter, groups, levels, objective, phaserRange, quirks, refits, sectorSize } from './encounter.js'
 import { calls, favors } from './calls.js'
 import { advise } from './guide.js'
@@ -766,7 +766,37 @@ export function createStations(scene, room, ui, warp, reduced) {
     scale.append(b)
     return { id, b }
   })
-  document.getElementById('pauseNightWatch').before(scale, lesson)
+  const mixer = el('div', { id: 'mixer', role: 'group', 'aria-label': say('Volume') })
+  for (const [kind, label] of [['all', 'Overall volume'], ['missions', 'Stations and fights']]) {
+    const key = 'first-light.volume.' + kind
+    const value = el('b'),
+      slider = el('input', { type: 'range', min: 0, max: 100, step: 5, 'aria-label': say(label) })
+    const adjust = (percent) => {
+      slider.value = percent
+      value.textContent = slider.value + ' %'
+      slider.setAttribute('aria-valuetext', value.textContent)
+      slider.style.setProperty('--level', value.textContent.replace(' ', ''))
+      setVolume(kind, slider.value / 100)
+    }
+    slider.addEventListener('input', () => {
+      adjust(slider.value)
+      try {
+        localStorage.setItem(key, slider.value)
+      } catch {
+        // Without storage the volume lasts for this visit.
+      }
+    })
+    slider.addEventListener('change', sampleVolume)
+    let kept = null
+    try {
+      kept = localStorage.getItem(key)
+    } catch {
+      // Start at full volume.
+    }
+    adjust(/^\d+$/.test(kept) ? kept : 100)
+    mixer.append(el('label', {}, el('span', { text: say(label) }), value, slider))
+  }
+  document.getElementById('pauseNightWatch').before(scale, lesson, mixer)
   try {
     teach(localStorage.getItem('first-light.guide') !== 'off', false)
   } catch {

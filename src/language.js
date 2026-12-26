@@ -19,6 +19,7 @@ const de = {
   'Not once did the hull give way. Please do not tell the yard how surprised I am.': 'Die Hülle hat kein einziges Mal nachgegeben. Verratet der Werft bitte nicht, wie überrascht ich bin.',
   'Based on': 'Basiert auf', 'Play the original': 'Original spielen', 'Stations and missions were added in this version. An unofficial fan project.': 'Stationen und Missionen kamen in dieser Version dazu. Ein inoffizielles Fanprojekt.',
   'Start missions over': 'Missionen neu beginnen',
+  'Volume': 'Lautstärke', 'Overall volume': 'Gesamtlautstärke', 'Stations and fights': 'Stationen und Kämpfe',
   'Difficulty': 'Schwierigkeit', 'Relaxed': 'Entspannt', 'Normal': 'Normal', 'Hard': 'Schwer',
   'Logbook': 'Logbuch', 'The buoy at Asterion': 'Die Boje bei Asterion', 'The Marigold': 'Die Marigold', 'Systems cleared in a row': 'Systeme in Folge geräumt', 'New best time': 'Neue Bestzeit',
   'Ring dust scatters their fire. More shots miss you.': 'Ringstaub streut ihr Feuer. Mehr Schüsse gehen daneben.',

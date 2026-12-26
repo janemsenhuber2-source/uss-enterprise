@@ -64,6 +64,14 @@ const levels = await page.evaluate(async () => {
     sound.missionSound(kind)
     result[kind] = loudness(await offline.startRendering())
   }
+  // Both volumes act on a cue, half way down by 12 dB, and zero is silent.
+  for (const [name, kind, volume] of [['volume missions', 'missions', 0.5], ['volume all', 'all', 0.5], ['volume off', 'all', 0]]) {
+    const sound = await import('/src/sound.js?set=' + encodeURI(name))
+    sound.setVolume(kind, volume)
+    await sound.setAmbience(true)
+    sound.missionSound('scanned')
+    result[name] = loudness(await offline.startRendering())
+  }
   for (const file of ['bridge', 'confirm', 'select', 'route', 'scan']) {
     const data = await (await fetch('/sound/v03/' + file + '.wav')).arrayBuffer()
     result['original ' + file] = loudness(await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data))
@@ -75,7 +83,7 @@ await server.close()
 for (const [name, { peak, level }] of Object.entries(levels))
   console.log(name.padEnd(17) + level.toFixed(1).padStart(6) + ' dB, peak ' + peak.toFixed(2))
 for (const [name, { peak, level }] of Object.entries(levels)) {
-  if (name.startsWith('original')) continue
+  if (name.startsWith('original') || name.startsWith('volume')) continue
   if (name.startsWith('fight')) {
     assert(peak < 0.85, name + ' is close to clipping')
     // Present, but below the cues that tell the player something.
@@ -85,4 +93,7 @@ for (const [name, { peak, level }] of Object.entries(levels)) {
   assert(peak < 0.8, name + ' is close to clipping')
   assert(level > -38, name + ' is too quiet')
 }
+// The ambience adds a little to the cue, so the steps are not exact.
+for (const name of ['volume missions', 'volume all']) assert(Math.abs(levels.scanned.level - levels[name].level - 12) < 2.5, name + ' is off')
+assert.equal(levels['volume off'].peak, 0, 'Zero is silent')
 console.log('Mission cues are audible and do not clip')
