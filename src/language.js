@@ -123,6 +123,7 @@ const de = {
   'Shields block the signal. Lower them first.': 'Die Schilde stören das Signal. Senke sie zuerst.',
   'Drifting debris': 'Treibende Trümmer', 'Drone': 'Drohne', 'Echo': 'Echo',
   'Skip introduction': 'Einführung überspringen', 'Introduction in the first mission': 'Einführung in Mission 1', 'On': 'An', 'Off': 'Aus',
+  'Next, Science is needed.': 'Als Nächstes ist die Wissenschaft gefragt.', 'Next, the Helm is needed.': 'Als Nächstes ist das Steuer gefragt.',
   'This button always takes you to the right seat.': 'Dieser Knopf bringt dich immer zum richtigen Platz.',
   'Drones! Take the tactical station.': 'Drohnen! Geh an die Taktik.',
   'Choose Asterion as your destination.': 'Wähle Asterion als Ziel.',

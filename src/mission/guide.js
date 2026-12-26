@@ -3,6 +3,10 @@
 // src/mission/stations.js finds it and points to it.
 const steps = {
   go: { at: 'place', text: 'This button always takes you to the right seat.' },
+  onward: {
+    science: { at: 'place', text: 'Next, Science is needed.' },
+    helm: { at: 'place', text: 'Next, the Helm is needed.' },
+  },
   battle: { at: 'place', text: 'Drones! Take the tactical station.' },
   plot: { at: 'asterion', text: 'Choose Asterion as your destination.' },
   home: { at: 'sol', text: 'The job is done. Choose Sol to fly home.' },
@@ -18,7 +22,7 @@ const steps = {
   lower: { at: 'shields', text: 'The signal cannot pass the shields. Lower them.' },
   tune: { at: 'tuner', text: 'Hold lower or higher to keep the white line in the green field.' },
 }
-export const guideTexts = Object.values(steps).map((s) => s.text)
+export const guideTexts = Object.values(steps).flatMap((s) => (s.text ? s : Object.values(s))).map((s) => s.text)
 
 // How many shots are explained before the player is left to fight alone.
 const lessons = 2
@@ -29,7 +33,9 @@ export function advise({ stage, mission, patrolling, shieldsUp, throttle, contac
   if (!seat) return null
   if (here !== seat) {
     if (stage === 'combat') return shots < lessons ? steps.battle : null
-    return stage === 'return' ? null : steps.go
+    // The button is explained on the way to the chair. Later only the next
+    // seat is news.
+    return stage === 'return' ? null : steps.onward[seat] || steps.go
   }
   if (stage === 'depart') return destination === 1 ? steps.engage : steps.plot
   if (stage === 'return') return destination === 0 ? steps.engage : steps.home

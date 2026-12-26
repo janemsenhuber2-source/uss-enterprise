@@ -449,7 +449,8 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
         }
         nav.sit(seat)
         stations.tick(0.05, 30, still, true)
-        const boxes = ['mission', 'console', 'course', 'tray', 'pauseGame', 'seat'].map((id) => [id, box(document.getElementById(id))]).filter(([, r]) => r)
+        document.getElementById('notice').textContent = 'Kapsel an Bord · Ein Umbau kommt dazu'
+        const boxes = ['notice', 'mission', 'console', 'course', 'tray', 'pauseGame', 'seat'].map((id) => [id, box(document.getElementById(id))]).filter(([, r]) => r)
         boxes.forEach(([a, r], i) => {
           if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) faults.push(seat + ': ' + a + ' leaves the screen')
           for (const [b, o] of boxes.slice(i + 1))
@@ -461,6 +462,23 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
       return faults
     })
     assert.deepEqual(faults, [], width + 'x' + height)
+  }
+  // At home the card names the next destination, however small the screen.
+  for (const [width, height] of [[320, 568], [568, 320], [720, 480]]) {
+    await p.setViewportSize({ width, height })
+    const lines = await p.evaluate(() => {
+      const { stations, nav, warp, camera } = window.tour, still = new camera.position.constructor()
+      warp.frame.system = 0
+      return [1, 2, 3, 4].map((mission) => {
+        stations.game.reset()
+        stations.game.resume({ mission })
+        nav.sit('Captain’s chair')
+        stations.tick(0.3, 30, still, true)
+        const card = document.getElementById('mission').getBoundingClientRect()
+        return document.getElementById('brief').getClientRects().length > 0 && card.bottom < document.getElementById('course').getBoundingClientRect().top
+      })
+    })
+    assert.deepEqual(lines, [true, true, true, true], 'The destination is readable at ' + width + 'x' + height)
   }
   await phone.close()
 }
