@@ -203,6 +203,46 @@ for (const [width, height] of [[390, 780], [740, 360], [560, 420], [860, 560], [
   }
 }
 assert.deepEqual(errors, [])
+// On phones no panel covers another, and every control fits a thumb.
+{
+  const phone = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true, locale: 'de-DE' })
+  const p = await phone.newPage()
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto(server.resolvedUrls.local[0] + '?test')
+  await p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 90000 })
+  for (const [width, height] of [[320, 568], [375, 667], [393, 852], [667, 375], [852, 393]]) {
+    await p.setViewportSize({ width, height })
+    const faults = await p.evaluate(() => {
+      const { stations, nav, warp } = window.tour
+      const still = new window.tour.camera.position.constructor()
+      const { state } = stations.game
+      const box = (o) => {
+        const r = o?.getBoundingClientRect()
+        return r?.width && getComputedStyle(o).visibility !== 'hidden' ? r : null
+      }
+      const faults = []
+      for (const [seat, checkpoint] of [['Captain’s chair', 'combat'], ['Tactical', 'combat'], ['Helm', 'approach'], ['Science 01', 'restore'], ['Engineering 01', 'approach']]) {
+        for (const system of [0, 1]) {
+          state.checkpoint = checkpoint
+          warp.frame.system = system
+          stations.tick(0.05, 30, still, true)
+        }
+        nav.sit(seat)
+        stations.tick(0.05, 30, still, true)
+        const boxes = ['mission', 'console', 'course', 'tray', 'pauseGame', 'seat'].map((id) => [id, box(document.getElementById(id))]).filter(([, r]) => r)
+        boxes.forEach(([a, r], i) => {
+          if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) faults.push(seat + ': ' + a + ' leaves the screen')
+          for (const [b, o] of boxes.slice(i + 1))
+            if (Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1) faults.push(seat + ': ' + a + ' covers ' + b)
+        })
+        for (const b of document.querySelectorAll('#tools > button')) if (box(b) && box(b).height < 44) faults.push(seat + ': ' + b.innerText + ' is too small')
+      }
+      return faults
+    })
+    assert.deepEqual(faults, [], width + 'x' + height)
+  }
+  await phone.close()
+}
 await browser.close()
 await server.close()
 console.log('Consoles answer to keys and buttons and fit small screens')

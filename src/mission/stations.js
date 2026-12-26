@@ -157,6 +157,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   })
   function build() {
     tools.replaceChildren()
+    panel.dataset.station = station || ''
     held.clear()
     if (station === 'helm')
       tools.append(hold('Left', 'A', 'KeyA'), hold('Right', 'D', 'KeyD'), press('Slower', 'S', () => game.throttle(-0.25)),

@@ -322,6 +322,15 @@
     flex-direction: column;
   }
 }
+/* The German labels are longer and need the full width a little earlier. */
+@media (max-width: 440px) {
+  :lang(de) .launch {
+    flex-direction: column;
+  }
+  .launch button {
+    white-space: nowrap;
+  }
+}
 @media (min-aspect-ratio: 6/5) and (max-height: 540px) {
   #billing h1 {
     margin: 14px 0 25px;
