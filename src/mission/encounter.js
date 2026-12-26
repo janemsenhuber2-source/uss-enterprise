@@ -124,6 +124,8 @@ export function createEncounter(random = Math.random) {
     wave: 0,
     // Systems cleared since the ship was last disabled.
     streak: 0,
+    // Lost attempts at the current mission.
+    defeats: 0,
     cleared: 0,
     time: 0,
     yaw: 0,
@@ -354,9 +356,12 @@ export function createEncounter(random = Math.random) {
     populate(at)
     if (!state.patrolling && at !== missions[state.mission].site) stage('depart')
   }
+  // The first mission teaches the fight, and every lost attempt at a mission
+  // softens the next one. On patrol nothing is given away.
+  const mercy = () => (state.patrolling ? 1 : (state.mission === 1 ? 0.8 : 1) * 0.85 ** Math.min(3, state.defeats))
   function hurt(blow = 14) {
     lastHit = 0
-    blow *= levels[state.level]
+    blow *= levels[state.level] * mercy()
     const force = blow * (1 - 0.12 * state.refit.plating) * (1.3 - 0.15 * state.power.shields)
     if (state.shieldsUp && state.shield > 0) {
       const spill = Math.max(0, force - state.shield)
@@ -371,6 +376,7 @@ export function createEncounter(random = Math.random) {
   }
   function lose() {
     state.hull = state.left = state.streak = 0
+    state.defeats++
     state.contacts = []
     state.shots = []
     state.selected = null
@@ -431,7 +437,7 @@ export function createEncounter(random = Math.random) {
       // More than three get in each other's way and fire less often.
       d.cool = (3.9 + 2.2 * random()) * Math.max(1, drones().length / 3)
       state.shots.push({ from: { x: d.x, y: d.y, h: d.h }, t: 0, span: range(d) / 4.2 })
-      emit('bolt')
+      emit('bolt', { contact: { ...d } })
     }
   }
   function pulse(dt) {
@@ -763,7 +769,7 @@ export function createEncounter(random = Math.random) {
     },
     next() {
       if (state.stage !== 'complete') return
-      state.time = 0
+      state.time = state.defeats = 0
       // Every mission starts with an even reactor and no standing orders.
       state.power = { engines: 2, shields: 2, weapons: 2 }
       state.orders = { attack: false, scan: false, approach: false }
@@ -795,7 +801,7 @@ export function createEncounter(random = Math.random) {
     reset() {
       Object.assign(state, {
         mission: 1, assault: 0, owed: 0, met: null, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
-        checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, cleared: 0, time: 0, hull: 100, shield: 100,
+        checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0, hull: 100, shield: 100,
         shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0,
       })
       system = HOME

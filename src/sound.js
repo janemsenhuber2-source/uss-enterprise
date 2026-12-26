@@ -299,16 +299,118 @@ const voices = {
 // Measured against the bridge ambience with tests/mission-audio.mjs.
 const lift = {
   radio: 2.8,
-  refit: 1.8, phaser: 3, bolt: 2.4, shield: 1.4, miss: 3.5, alert: 2, raised: 1.8, lowered: 1.8, charged: 2.8, scanned: 2.6, echo: 2.2,
+  refit: 1.8, phaser: 3, bolt: 2.4, shield: 1.4, miss: 3.5, alert: 2, raised: 1.8, lowered: 1.8, charged: 5.6, scanned: 2.6, echo: 2.2,
   vanish: 1.9, reveal: 1.9, exposed: 1.9, lance: 2, broken: 2, struck: 1.5, order: 2.8, power: 2, clear: 2.2, success: 2,
 }
+// Cues and the sound of a fight share one limiter, so a volley, a hit and an
+// explosion in the same moment stay clean. The gain behind it takes back what
+// the browser adds to make up for the limiting.
+let mission
+function missionBus() {
+  if (mission) return mission
+  mission = ctx.createDynamicsCompressor()
+  mission.threshold.value = -9
+  mission.knee.value = 6
+  mission.ratio.value = 12
+  mission.attack.value = 0.002
+  mission.release.value = 0.16
+  mission.connect(gain(0.95, master))
+  return mission
+}
+
+// Under a fight lies a low, slowly beating hum and a pulse that quickens as
+// the hull gives way. While an opponent hides, the pulse makes room for a
+// lonely ping. Beats are booked a little ahead, so slow frames do not matter.
+let battle
+function battleBed() {
+  const out = gain(0, missionBus())
+  const dark = ctx.createBiquadFilter()
+  dark.type = 'lowpass'
+  dark.frequency.value = 190
+  dark.connect(out)
+  const wind = ctx.createBufferSource()
+  wind.buffer = airflow
+  wind.loop = true
+  const band = filter(wind, 'bandpass', 240, 2.2)
+  band.connect(gain(0.1, out))
+  const sources = [wind]
+  for (const [hz, level] of [[55, 0.17], [55.7, 0.17], [82.2, 0.09], [110.6, 0.05]]) {
+    const tone = ctx.createOscillator()
+    tone.type = 'sawtooth'
+    tone.frequency.value = hz
+    tone.connect(gain(level, dark))
+    sources.push(tone)
+  }
+  for (const s of sources) s.start()
+  return { out, dark, sources, beat: ctx.currentTime + 0.4, odd: false, mood: '' }
+}
+function knock(at, from, to, level, seconds, wave = 'sine') {
+  const tone = ctx.createOscillator(),
+    env = gain(0, missionBus())
+  tone.type = wave
+  tone.frequency.setValueAtTime(from, at)
+  tone.frequency.exponentialRampToValueAtTime(to, at + seconds)
+  env.gain.setValueAtTime(0, at)
+  env.gain.linearRampToValueAtTime(level, at + 0.012)
+  env.gain.exponentialRampToValueAtTime(0.0001, at + seconds)
+  tone.connect(env)
+  tone.start(at)
+  tone.stop(at + seconds + 0.02)
+}
+// mood is null outside a fight, otherwise { danger: 0 to 1, hidden, low }.
+export function battleSound(mood, ahead = 0.3) {
+  if (!ctx || !requested || gamePaused || flight || document.hidden) mood = null
+  if (!mood) {
+    if (!battle) return
+    const { out, sources } = battle
+    battle = null
+    out.gain.setTargetAtTime(0, ctx.currentTime, 0.5)
+    for (const s of sources) s.stop(ctx.currentTime + 3)
+    return
+  }
+  battle ||= battleBed()
+  const now = ctx.currentTime,
+    { danger, hidden, low } = mood
+  const key = danger.toFixed(1) + hidden
+  if (key !== battle.mood) {
+    battle.mood = key
+    battle.out.gain.setTargetAtTime(hidden ? 0.15 : 0.12 + 0.08 * danger, now, 0.9)
+    battle.dark.frequency.setTargetAtTime(hidden ? 120 : 170 + 240 * danger, now, 0.9)
+  }
+  // After a pause the missed beats are dropped, not played all at once.
+  if (battle.beat < now) battle.beat = now + 0.05
+  while (battle.beat < now + ahead) {
+    const at = battle.beat
+    battle.odd = !battle.odd
+    if (hidden) {
+      if (battle.odd) {
+        knock(at, 1320, 1290, 0.05, 1.1)
+        knock(at + 0.38, 1320, 1290, 0.017, 0.9)
+      }
+      battle.beat += 1.5
+      continue
+    }
+    knock(at, 96, 41, battle.odd ? 0.12 + 0.03 * danger : 0.08, 0.3)
+    if (low && battle.odd) for (const d of [0, 0.17]) knock(at + d, 740, 735, 0.04, 0.12, 'triangle')
+    battle.beat += 0.86 - 0.3 * danger
+  }
+}
+
 export const cueNames = Object.keys(voices)
-export function missionSound(kind) {
+// side runs from -1, far left, to 1, far right.
+export function missionSound(kind, side = 0) {
   if (!ctx || !requested || gamePaused || flight || document.hidden || !voices[kind]) return
+  let bus = missionBus()
+  if (side && ctx.createStereoPanner) {
+    const pan = ctx.createStereoPanner()
+    pan.pan.value = Math.max(-0.85, Math.min(0.85, side))
+    pan.connect(bus)
+    bus = pan
+  }
   for (const [wave, from, to, level, delay, seconds] of voices[kind]) {
     const at = ctx.currentTime + delay,
       end = at + seconds
-    const out = gain(0, master)
+    const out = gain(0, bus)
     out.gain.setValueAtTime(0, at)
     out.gain.linearRampToValueAtTime(level * (lift[kind] || 1), at + 0.015)
     out.gain.exponentialRampToValueAtTime(0.0001, end)

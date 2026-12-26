@@ -2,7 +2,7 @@ import './stations.css'
 import * as T from 'three'
 import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
-import { missionSound } from '../sound.js'
+import { battleSound, missionSound } from '../sound.js'
 import { arc, blastRange, createEncounter, levels, objective, phaserRange, quirks, refits, surprises } from './encounter.js'
 import { createOutside } from './outside.js'
 import { createJolt } from './jolt.js'
@@ -599,7 +599,9 @@ export function createStations(scene, room, ui, warp, reduced) {
   function react(e) {
     if (e.type === 'refit') save()
     if (e.type === 'stage' && (e.stage === 'depart' || e.stage === 'patrol' || surprises.includes(e.stage))) save()
-    missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type)
+    // The ship fires from its middle. Everything else is heard where it is.
+    const placed = e.contact && (e.type !== 'phaser' || e.destroyed) && e.type !== 'scanned'
+    missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type, placed ? Math.sin(game.angle(e.contact)) : 0)
     if (messages[e.type]) ui.notice(messages[e.type](e))
     if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
     if (e.type === 'struck') outside.lance(e.contact, e.dodged)
@@ -657,6 +659,8 @@ export function createStations(scene, room, ui, warp, reduced) {
       jolt.tick(dt)
       // The lamps take a second to turn, then breathe slowly.
       const red = started && !warp.running && state.stage === 'combat'
+      const { hull, contacts } = state
+      battleSound(red ? { danger: Math.min(1, (100 - hull) / 70), hidden: contacts.some((c) => c.hidden), low: hull <= 35 } : null)
       glow = red ? Math.min(1, glow + dt) : Math.max(0, glow - dt * 0.7)
       light(glow * (reduced ? 0.85 : 0.84 + 0.16 * Math.sin(t * 2.6)))
       const moving = outside.update(game, dt, t, sky, warp.running, reduced)
@@ -666,6 +670,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     },
     reset() {
       started = false
+      battleSound(null)
       held.clear()
       game.reset()
       radio.reset()

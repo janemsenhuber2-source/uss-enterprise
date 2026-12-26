@@ -378,6 +378,18 @@ for (const { text } of Object.values(quirks)) assert(source.includes("'" + text 
   game.update(step, ship)
   assert(game.state.stage === 'combat' && game.state.hull === 100)
 }
+// Lost attempts soften the same mission, never a patrol.
+{
+  const blow = (patrolling, defeats) => {
+    const game = createEncounter(seeded(5))
+    game.resume({ mission: patrolling ? 4 : 2, patrolling })
+    Object.assign(game.state, { checkpoint: 'combat', defeats })
+    const ship = { system: 2, running: false, station: 'tactical' }
+    for (let t = 0; t < 60 && game.state.hull === 100; t += step) game.update(step, ship)
+    return 100 - game.state.hull
+  }
+  assert(blow(false, 2) < blow(false, 0) * 0.75 && blow(true, 2) === blow(true, 0) && blow(true, 0) > 0)
+}
 // A flight after the ending does not replay it.
 {
   const game = createEncounter(seeded(5))

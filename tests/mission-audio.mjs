@@ -40,6 +40,22 @@ const levels = await page.evaluate(async () => {
     offline.resume = offline.suspend = async () => {}
     return offline
   }
+  // Fights: the calm start, a failing hull, a hidden opponent, and the worst
+  // moment, when a volley, a hit and two explosions fall together.
+  const fights = {
+    'fight calm': [{ danger: 0, hidden: false, low: false }, []],
+    'fight low': [{ danger: 1, hidden: false, low: true }, []],
+    'fight hidden': [{ danger: 0.4, hidden: true, low: false }, []],
+    'fight worst': [{ danger: 1, hidden: false, low: true }, ['hull', 'struck', 'destroyed', 'destroyed', 'phaser', 'bolt', 'collapse']],
+  }
+  const beds = {}
+  for (const [name, [mood, cues]] of Object.entries(fights)) {
+    const sound = await import('/src/sound.js?fight=' + encodeURI(name))
+    await sound.setAmbience(true)
+    sound.battleSound(mood, 3)
+    for (const cue of cues) sound.missionSound(cue, 0.5)
+    beds[name] = loudness(await offline.startRendering())
+  }
   const { cueNames } = await import('/src/sound.js')
   const result = {}
   for (const kind of cueNames) {
@@ -52,7 +68,7 @@ const levels = await page.evaluate(async () => {
     const data = await (await fetch('/sound/v03/' + file + '.wav')).arrayBuffer()
     result['original ' + file] = loudness(await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data))
   }
-  return result
+  return Object.assign(result, beds)
 })
 await browser.close()
 await server.close()
@@ -60,6 +76,12 @@ for (const [name, { peak, level }] of Object.entries(levels))
   console.log(name.padEnd(17) + level.toFixed(1).padStart(6) + ' dB, peak ' + peak.toFixed(2))
 for (const [name, { peak, level }] of Object.entries(levels)) {
   if (name.startsWith('original')) continue
+  if (name.startsWith('fight')) {
+    assert(peak < 0.85, name + ' is close to clipping')
+    // Present, but below the cues that tell the player something.
+    if (name !== 'fight worst') assert(level > -36 && level < levels.alert.level + 2, name + ' is out of balance')
+    continue
+  }
   assert(peak < 0.8, name + ' is close to clipping')
   assert(level > -38, name + ' is too quiet')
 }
