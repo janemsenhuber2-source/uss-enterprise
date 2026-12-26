@@ -775,6 +775,7 @@
 }
 #logbook dl {
   display: grid;
+  align-items: center;
   grid-template-columns: 1fr auto;
   gap: 7px 16px;
   margin: 0;
@@ -783,7 +784,37 @@
 #logbook dt {
   color: #c3d3e4;
 }
+#pauseMenu .stop {
+  background: #173a53;
+}
+#pauseMenu .replay {
+  width: 44px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  justify-content: center;
+  background: #1c3548;
+  border: 1px solid #91cde440;
+  border-radius: 9px;
+}
+#pauseMenu .replay:hover {
+  background: #215273;
+}
+.replay::before {
+  content: '';
+  border: solid transparent;
+  border-width: 6px 0 6px 10px;
+  border-left-color: #a5d8ff;
+}
+#pauseMenu #logbook dd span {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
 #logbook dd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   justify-self: end;
   margin: 0;
   font-weight: 600;

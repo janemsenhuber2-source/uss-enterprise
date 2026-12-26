@@ -574,8 +574,61 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
   assert.deepEqual(await drill(), ['drones', 'combat', 1])
   assert(!(await p.locator('#pauseMenu').isVisible()) && (await p.locator('#console').isVisible()))
   await p.evaluate(() => document.getElementById('pauseGame').click())
-  await p.locator('#practice .choice button:visible').last().click()
+  await p.locator('#pauseMenu .stop').click()
   assert.deepEqual(await drill(), [null, 'depart', 1])
+  await p.evaluate(() => document.getElementById('pauseGame').click())
+  await p.locator('#logbook summary').click()
+  assert.equal(await p.locator('.replay:visible').count(), 0, 'Only finished missions can be flown again')
+  await p.locator('#resumeGame').click()
+  // From patrol at another system, a replay starts at Sol and leads back.
+  await p.evaluate(() => {
+    const { stations, warp } = window.tour
+    stations.game.reset()
+    stations.game.resume({ mission: 4, patrolling: true, wave: 2 })
+    // Finishing the first mission is what enters its time.
+    stations.game.replay(1)
+    Object.assign(stations.game.state, { stage: 'return', time: 200 })
+  })
+  await p.evaluate(() => {
+    const { stations, warp, camera } = window.tour, still = new camera.position.constructor()
+    warp.place(1)
+    stations.game.state.contacts = []
+    stations.tick(0.05, 30, still, true)
+    stations.game.state.stage = 'return'
+    warp.place(0)
+    stations.tick(0.05, 30, still, true)
+    stations.game.dismiss()
+    warp.place(3)
+    stations.tick(0.05, 30, still, true)
+  })
+  await p.evaluate(() => document.getElementById('pauseGame').click())
+  assert.equal(await p.locator('.replay:visible').count(), 1)
+  await p.locator('.replay:visible').click()
+  assert.deepEqual(await drill(), [null, 'depart', 1])
+  assert.equal(await p.evaluate(() => window.tour.warp.frame.system), 0)
+  for (const [width, height, size = 0] of [[1000, 660], [1280, 720], [1280, 720, 2], [375, 667], [852, 393]]) {
+    await p.setViewportSize({ width, height })
+    await p.evaluate((size) => document.querySelectorAll('#textSize button')[size].click(), size)
+    for (const stage of ['depart', 'combat', 'complete']) {
+      const clear = await p.evaluate((stage) => {
+        const { stations, camera } = window.tour, { state } = stations.game
+        state.stage = stage
+        state.contacts = stage === 'combat' ? [{ id: 900, kind: 'drone', name: 'Drone A', x: 0, y: 9, h: 0.5, hp: 60, full: 60, scan: 0, slot: 0, cool: 9 }] : []
+        stations.tick(0.3, 30, new camera.position.constructor(), true)
+        const r = document.getElementById('mission').getBoundingClientRect()
+        return ['course', 'tray', 'seat', 'pauseGame'].filter((id) => {
+          const o = document.getElementById(id).getBoundingClientRect()
+          return o.width && Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1
+        })
+      }, stage)
+      assert.deepEqual(clear, [], 'Replay card, ' + stage + ' at ' + width + 'x' + height)
+    }
+  }
+  await p.evaluate(() => document.querySelector('#textSize button').click())
+  assert(await p.locator('#endPractice').isVisible())
+  await p.keyboard.press('u')
+  assert.deepEqual((await drill()).slice(0, 1), [null])
+  assert.deepEqual(await p.evaluate(() => [window.tour.warp.frame.system, window.tour.stations.game.state.patrolling]), [3, true])
   await phone.close()
 }
 // A reload in the middle of a mission brings the player back to the same step,

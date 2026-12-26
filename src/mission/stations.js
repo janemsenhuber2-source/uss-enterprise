@@ -83,7 +83,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     countdown = el('span', { 'aria-hidden': 'true' }),
     place = el('button', { type: 'button', id: 'goStation', onclick: () => go() }, el('span'), key('Q')),
     again = el('button', { type: 'button', id: 'missionAction', onclick: () => proceed() }, el('span'), key('Enter')),
-    quit = el('button', { type: 'button', id: 'endPractice', onclick: () => endPractice() }, el('span', { text: say('End practice') }), key('U'))
+    quit = el('button', { type: 'button', id: 'endPractice', onclick: () => leave() }, el('span'), key('U'))
   const bars = el('div', { id: 'condition' })
   const meters = {}
   for (const [id, label] of [['hull', 'Hull'], ['shield', 'Shields']]) {
@@ -221,6 +221,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     focusView()
   }
   function proceed() {
+    if (state.replay && state.stage === 'complete') return replay(state.mission)
     if (state.drill || state.stage === 'lost') game.retry()
     else if (state.stage === 'complete') game.next()
     focusView()
@@ -240,18 +241,35 @@ export function createStations(scene, room, ui, warp, reduced) {
   }
   const tunes = () => state.stage === 'restore' || state.stage === 'trace'
   const holds = ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight']
-  function practice(kind) {
-    if (warp.running || !game.practice(kind)) return
+  function begin() {
     holding = false
     shots = 0
     damage.reset()
     document.getElementById('resumeGame').click()
+  }
+  function replay(mission) {
+    if (warp.running) return
+    if (state.drill) leave()
+    if (!game.replay(mission)) return
+    begin()
+    warp.place(0)
+    nav.sit(chairs.captain)
+    refresh()
+    focusView()
+  }
+  function practice(kind) {
+    if (warp.running) return
+    if (state.replay) leave()
+    if (!game.practice(kind)) return
+    begin()
     nav.sit(chairs.tactical)
     refresh()
     focusView()
   }
-  function endPractice() {
-    if (!game.dismiss()) return
+  // Back from practice or a replay to where the story waits.
+  function leave() {
+    if (warp.running || !game.dismiss()) return
+    if (warp.frame.system !== game.system) warp.place(game.system)
     damage.reset()
     refresh()
     focusView()
@@ -260,7 +278,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (!playing() || warp.running) return false
     const k = e.code
     if (k === 'KeyU' && !quit.hidden) {
-      if (!e.repeat) endPractice()
+      if (!e.repeat) leave()
       return true
     }
     if (k === 'Enter' && !again.hidden && !e.target.closest?.('button,summary,a')) {
@@ -425,8 +443,9 @@ export function createStations(scene, room, ui, warp, reduced) {
       cover.setAttribute('aria-pressed', String(state.shieldsUp))
     }
     again.hidden = warp.running || !['lost', 'complete', 'drilled'].includes(state.stage)
-    quit.hidden = warp.running || !state.drill
-    write(again.firstChild, say(state.stage === 'drilled' ? 'Practice again' : state.stage === 'lost' ? (state.missed ? 'Repair the ship' : 'Try again') : state.mission < 4 ? 'Next mission' : 'Start patrol'))
+    quit.hidden = warp.running || !(state.drill || state.replay)
+    write(quit.firstChild, say(state.drill ? 'End practice' : 'Back to your story'))
+    write(again.firstChild, say(state.stage === 'drilled' ? 'Practice again' : state.stage === 'complete' && state.replay ? 'Fly it again' : state.stage === 'lost' ? (state.missed ? 'Repair the ship' : 'Try again') : state.mission < 4 ? 'Next mission' : 'Start patrol'))
     bars.hidden = !state.contacts.length && state.hull === 100 && state.stage !== 'lost'
     for (const id of ['hull', 'shield']) {
       const n = Math.max(0, Math.ceil(state[id]))
@@ -723,7 +742,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     rescued: () => 'Pod on board · The engineer brings a refit',
     chain: (e) => 'Chain reaction · ' + e.count + ' ' + say('mines'),
     mined: () => 'Mine hit the ship',
-    dismissed: () => 'Practice over',
+    dismissed: () => 'Back to your story',
     swept: () => (state.drill ? 'Minefield cleared' : 'Minefield cleared · A refit is waiting'),
     grazed: () => 'Minefield passed',
     outrun: () => 'Minefield left behind',
@@ -785,7 +804,11 @@ export function createStations(scene, room, ui, warp, reduced) {
     // An unreadable logbook starts empty.
   }
   const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
-  const entries = [['The buoy at Asterion', 1], ['The Marigold', 2], ['Halden Post', 3], ['The Foundry', 4]].map(([label, mission]) => ({ mission, value: el('dd'), label }))
+  const entries = [['The buoy at Asterion', 1], ['The Marigold', 2], ['Halden Post', 3], ['The Foundry', 4]].map(([label, mission]) => {
+    const value = el('span'),
+      again = el('button', { type: 'button', class: 'replay', 'aria-label': say('Fly again') + ': ' + say(label), title: say('Fly again'), onclick: () => replay(mission) })
+    return { mission, value, label, again, cell: el('dd', {}, value, again) }
+  })
   const longest = el('dd'),
     sectors = el('dd')
   const finale = createFinale(el, () => game.next())
@@ -794,7 +817,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   document.getElementById('pauseNightWatch').before(
     el('details', { id: 'logbook', class: 'fold' }, el('summary', { text: say('Logbook') }),
       retell,
-      el('dl', {}, ...entries.flatMap(({ label, value }) => [el('dt', { text: say(label) }), value]), el('dt', { text: say('Systems cleared in a row') }), longest, el('dt', { text: say('Sectors secured') }), sectors)),
+      el('dl', {}, ...entries.flatMap(({ label, cell }) => [el('dt', { text: say(label) }), cell]), el('dt', { text: say('Systems cleared in a row') }), longest, el('dt', { text: say('Sectors secured') }), sectors)),
   )
   const choice = el('div', { class: 'choice' })
   const gym = el('details', { id: 'practice', class: 'fold' }, el('summary', { text: say('Practice fights') }), choice, el('p', { text: say('Your mission waits. Nothing counts here.') }))
@@ -803,20 +826,25 @@ export function createStations(scene, room, ui, warp, reduced) {
     choice.append(b)
     return { kind, b }
   })
-  const stop = el('button', { type: 'button', text: say('End practice'), onclick: () => { document.getElementById('resumeGame').click(); endPractice() } })
-  choice.append(stop)
+  document.getElementById('logbook').after(gym)
+  const stop = el('button', { type: 'button', class: 'stop', onclick: () => { document.getElementById('resumeGame').click(); leave() } })
+  gym.before(stop)
   // New opponents join the list as the ship meets them.
   new MutationObserver(offer).observe(document.getElementById('pauseMenu'), { attributes: true, attributeFilter: ['open'] })
   function offer() {
     const open = game.drills()
-    stop.hidden = !state.drill
+    stop.hidden = quit.hidden
+    stop.textContent = quit.firstChild.textContent
+    for (const { mission, again } of entries) {
+      again.hidden = !records.times[mission]
+      again.disabled = warp.running || !started
+    }
     for (const { kind, b } of bouts) {
       b.hidden = !open.includes(kind)
       b.disabled = warp.running || !started
     }
   }
   offer()
-  document.getElementById('logbook').after(gym)
   const scale = el('div', { id: 'level', class: 'steps', role: 'group', 'aria-label': say('Difficulty') }, el('span', { text: say('Difficulty') }))
   const steps = Object.keys(levels).map((id) => {
     const b = el('button', { type: 'button', text: say(id[0].toUpperCase() + id.slice(1)), onclick: () => grade(id) })
@@ -879,7 +907,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   }
   grade(wanted)
   function chronicle() {
-    retell.hidden = !!state.drill || !(state.patrolling || (state.mission === 4 && state.stage === 'complete'))
+    retell.hidden = !!state.drill || state.replay || !(state.patrolling || (state.mission === 4 && state.stage === 'complete'))
     for (const { mission, value } of entries) value.textContent = records.times[mission] ? clock(records.times[mission]) : '–'
     longest.textContent = records.streak || '–'
     sectors.textContent = records.rounds || '–'
@@ -974,7 +1002,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       missionSound('success')
       if (state.mission === 1) teach(false)
       finish()
-      if (state.mission === 4) curtain = 3.5
+      if (state.mission === 4 && !state.replay) curtain = 3.5
     }
   }
   build()

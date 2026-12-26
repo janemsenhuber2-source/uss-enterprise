@@ -92,7 +92,7 @@ export function createWarp(ui, reduced, manual) {
     if (!running) target = null
     if (aboard) {
       ui.escape()
-      pointerBack = document.pointerLockElement === view
+      pointerBack = !!nav?.looking
       nav?.unlock()
       ui.enableEntryAudio()
       playAction('sit')
@@ -228,6 +228,7 @@ export function createWarp(ui, reduced, manual) {
   function place(i) {
     if (running || !systems[i]) return
     current = i
+    target = null
     orbit = approachFor(0, i, 0)
     baseBearing = bearing(84, i, 0, true)
     frame = { system: i, bearing: baseBearing }

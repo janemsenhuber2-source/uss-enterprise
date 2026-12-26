@@ -439,6 +439,8 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
   let heldLock = false,
     releasing = false
   function unlock() {
+    // The answer to a request may still be on its way.
+    if (requestingLock) unwanted = true
     if (!locked()) return
     releasing = true
     document.exitPointerLock()
@@ -790,6 +792,9 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
       return restoreLock
     },
     requestLook,
+    get looking() {
+      return locked() || requestingLock
+    },
     unlock,
     // Analog walking and looking, in stick and radian units.
     drive(x, y, lookX = 0, lookY = 0) {

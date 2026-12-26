@@ -810,3 +810,30 @@ assert(fit(1.3, 1920, 950) === 1.3 && fit(1.3, 320, 568, true) === 1 && fit(1.3,
   assert(state.owed === 0 && state.stage === 'patrol')
   for (const { title } of Object.values(drills)) assert(source.includes("'" + title + "'"), 'No German for: ' + title)
 }
+// A finished mission can be flown again with a plain ship. Only its time counts.
+{
+  const game = createEncounter(seeded(22))
+  const { state } = game
+  game.resume({ mission: 4, patrolling: true, secured: [1, 2], refit: { phasers: 3 }, wave: 4 })
+  game.update(step, { system: 5, running: false, station: null })
+  assert(state.stage === 'combat')
+  const before = structuredClone(state),
+    saved = game.progress()
+  assert(game.replay(2) && !game.practice('drones') && game.system === HOME)
+  assert(state.stage === 'depart' && state.mission === 2 && !state.patrolling && !state.refit.phasers && !state.contacts.length)
+  assert.deepEqual(game.progress(), saved, 'A replay is never saved')
+  // Warp belongs to a replay, unlike practice.
+  game.update(step, { system: 0, running: true, station: null })
+  assert(state.replay)
+  game.update(step, { system: missions[2].site, running: false, station: null })
+  assert(state.stage === 'search' && state.contacts.length)
+  state.stage = 'return'
+  game.update(step, { system: HOME, running: false, station: null })
+  assert(state.stage === 'complete' && objective(state).text.includes('Your own story'))
+  game.next()
+  assert(state.stage === 'complete' && state.mission === 2, 'A replay does not lead on')
+  assert(game.dismiss() && game.system === 5)
+  assert.deepEqual(state, before)
+  game.update(step, { system: 5, running: false, station: null })
+  assert(state.stage === 'combat' && state.contacts.length === before.contacts.length, 'The fight goes on')
+}

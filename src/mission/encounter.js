@@ -83,8 +83,10 @@ const short = { station: null, title: 'Mission complete', text: 'The Marigold do
 const dock = { station: 'captain', title: 'Patrol', text: 'The hull is weak. Set a course to Sol for repairs or risk another system.' }
 const drill = { station: 'tactical', title: 'Practice fight', text: 'Raise shields, pick a target and fire. Nothing counts here.' }
 const drilled = { station: null, title: 'Practice won', text: 'Go again, or return to where you left off.' }
-export const objective = ({ stage, drill: kind, mission, patrolling, power, contacts, hull, cargo, secured, missed }) => {
+const replayed = { station: null, title: 'Mission complete', text: 'Your own story waits where you left it.' }
+export const objective = ({ stage, drill: kind, replay, mission, patrolling, power, contacts, hull, cargo, secured, missed }) => {
   if (stage === 'drilled') return drilled
+  if (stage === 'complete' && replay) return replayed
   if (stage === 'lost' && patrolling && missed) return goals.missed
   if (stage === 'patrol' && secured.length === sectorSize) return goals.report
   if (stage === 'patrol' && hull <= 50) return dock
@@ -153,6 +155,13 @@ export const drills = {
 export const feeding = (stage) => stage === 'transfer' || stage === 'liner'
 export const chainRange = 1.05
 const blank = () => ({ times: {}, cargo: null, defeats: 0 })
+// The ship as it leaves the dock for the first time.
+const fresh = () => ({
+  drill: null, replay: false, mission: 1, checkpoint: 'survey', patrolling: false, missed: false, advice: null, ambush: false,
+  assault: 0, owed: 0, met: null, heard: null, favor: null, secured: [], rounds: 0, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0,
+  refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
+  hull: 100, shield: 100, shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3, tale: blank(),
+})
 export function createEncounter(random = Math.random) {
   let events = [],
     clock = 0,
@@ -163,8 +172,9 @@ export function createEncounter(random = Math.random) {
     leaks = 0,
     fight = tally(),
     system = HOME,
-    // The real story, set aside while the crew practices.
-    paused = null
+    // The real story and its system, set aside for practice or a replay.
+    paused = null,
+    berth = HOME
   const state = {
     stage: 'depart',
     level: 'normal',
@@ -207,6 +217,8 @@ export function createEncounter(random = Math.random) {
     cleared: 0,
     // The practice fight that is on, by its name in drills.
     drill: null,
+    // A finished mission is being flown again.
+    replay: false,
     time: 0,
     yaw: 0,
     yawRate: 0,
@@ -1031,9 +1043,14 @@ export function createEncounter(random = Math.random) {
   }
   // The story waits as it is, down to the last contact. Practice borrows the
   // ship with its refits, but nothing that happens there counts.
+  function keep() {
+    if (paused) return
+    paused = structuredClone(state)
+    berth = system
+  }
   function practice(kind) {
-    if (!Object.hasOwn(drills, kind) || !drills[kind].open(paused || state)) return false
-    paused ||= structuredClone(state)
+    if (state.replay || !Object.hasOwn(drills, kind) || !drills[kind].open(paused || state)) return false
+    keep()
     Object.assign(state, {
       drill: kind, patrolling: true, missed: false, ambush: false, advice: null, favor: null, reward: null, call: null,
       contacts: [], shots: [], selected: null, scanning: false, sending: false, orders: { attack: false, scan: false, approach: false },
@@ -1050,8 +1067,21 @@ export function createEncounter(random = Math.random) {
     } else attack(kind === 'gunner' ? 1 : 2, { drones: [], dart: ['dart', 'dart'] }[kind] || [kind])
     return true
   }
+  // Fly a mission again from Sol, for a better time. Everybody starts with the
+  // plain ship, so that times can be compared.
+  function replay(mission) {
+    if (state.drill || !missions[mission]) return false
+    keep()
+    Object.assign(state, fresh(), { mission, checkpoint: missions[mission].first, replay: true })
+    system = HOME
+    populate(HOME)
+    state.stage = 'complete'
+    stage('depart')
+    return true
+  }
   function dismiss() {
     if (!paused) return false
+    system = berth
     // The difficulty may have been changed in the meantime.
     Object.assign(state, paused, { level: state.level })
     paused = null
@@ -1062,7 +1092,7 @@ export function createEncounter(random = Math.random) {
   }
   function update(dt, ship) {
     if (ship.running) {
-      if (dismiss()) state.yaw = 0
+      if (state.drill && dismiss()) state.yaw = 0
       state.scanning = false
       state.shots = []
       state.turn = state.throttle = state.speed = state.yawRate = 0
@@ -1262,7 +1292,11 @@ export function createEncounter(random = Math.random) {
       state.throttle = clamp(Math.round((state.throttle + step) * 4) / 4, 0, 1)
     },
     practice,
+    replay,
     dismiss,
+    get system() {
+      return system
+    },
     retry() {
       if (state.drill) return practice(state.drill)
       if (state.stage !== 'lost') return
@@ -1294,7 +1328,7 @@ export function createEncounter(random = Math.random) {
       return true
     },
     next() {
-      if (state.stage !== 'complete') return
+      if (state.stage !== 'complete' || state.replay) return
       state.time = state.defeats = 0
       // Every mission starts with an even reactor and no standing orders.
       state.power = { engines: 2, shields: 2, weapons: 2 }
@@ -1357,12 +1391,7 @@ export function createEncounter(random = Math.random) {
     drills: () => Object.keys(drills).filter((kind) => drills[kind].open(paused || state)),
     reset() {
       paused = null
-      Object.assign(state, {
-        drill: null,
-        mission: 1, assault: 0, owed: 0, met: null, heard: null, favor: null, secured: [], rounds: 0, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
-        checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0, hull: 100, shield: 100, advice: null,
-        shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3, tale: blank(),
-      })
+      Object.assign(state, fresh())
       system = HOME
       populate(HOME)
       state.stage = 'depart'
