@@ -6,6 +6,7 @@ import { battleSound, missionSound } from '../sound.js'
 import { arc, blastRange, createEncounter, groups, levels, objective, phaserRange, quirks, refits } from './encounter.js'
 import { advise } from './guide.js'
 import { createOutside } from './outside.js'
+import { createFinale } from './finale.js'
 import { createDamage } from './damage.js'
 import { createJolt } from './jolt.js'
 import { createRadio } from './radio.js'
@@ -51,7 +52,8 @@ export function createStations(scene, room, ui, warp, reduced) {
   const radio = createRadio()
   const jolt = createJolt()
   const damage = createDamage(scene, reduced)
-  let flashed = 9,
+  let curtain = 0,
+    flashed = 9,
     holding = false
   const light = createAlarm(room)
   const screens = createScreens()
@@ -673,8 +675,12 @@ export function createStations(scene, room, ui, warp, reduced) {
   const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
   const entries = [['The buoy at Asterion', 1], ['The Marigold', 2], ['Halden Post', 3], ['The Foundry', 4]].map(([label, mission]) => ({ mission, value: el('dd'), label }))
   const longest = el('dd')
+  const finale = createFinale(el, () => game.next())
+  const tell = (fresh) => finale.open(state.tale, state.cleared, clock, fresh)
+  const retell = el('button', { type: 'button', id: 'retell', onclick: () => tell(false) }, el('span', { text: say('Read the ending again') }))
   document.getElementById('pauseNightWatch').before(
     el('details', { id: 'logbook' }, el('summary', { text: say('Logbook') }),
+      retell,
       el('dl', {}, ...entries.flatMap(({ label, value }) => [el('dt', { text: say(label) }), value]), el('dt', { text: say('Systems cleared in a row') }), longest)),
   )
   const scale = el('div', { id: 'level', role: 'group', 'aria-label': say('Difficulty') }, el('span', { text: say('Difficulty') }))
@@ -706,6 +712,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   }
   grade(wanted)
   function chronicle() {
+    retell.hidden = !(state.patrolling || (state.mission === 4 && state.stage === 'complete'))
     for (const { mission, value } of entries) value.textContent = records.times[mission] ? clock(records.times[mission]) : '–'
     longest.textContent = records.streak || '–'
   }
@@ -755,7 +762,10 @@ export function createStations(scene, room, ui, warp, reduced) {
   const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, tripped: 0.25, tide: 0.4 }
   function react(e) {
     if (e.type === 'refit') save()
-    if (e.type === 'stage') save()
+    if (e.type === 'stage') {
+      save()
+      chronicle()
+    }
     // The ship fires from its middle. Everything else is heard where it is.
     const placed = e.contact && (e.type !== 'phaser' || e.destroyed) && e.type !== 'scanned'
     missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type, placed ? Math.sin(game.angle(e.contact)) : 0)
@@ -783,6 +793,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       missionSound('success')
       if (state.mission === 1) teach(false)
       finish()
+      if (state.mission === 4) curtain = 3.5
     }
   }
   build()
@@ -820,6 +831,12 @@ export function createStations(scene, room, ui, warp, reduced) {
       sky.copy(drift)
       jolt.tick(dt)
       flashed += dt
+      // The last page waits until the arrival has settled.
+      if (curtain && !warp.running && (curtain = Math.max(0, curtain - dt)) === 0 && state.stage === 'complete') {
+        nav.unlock()
+        missionSound('finale')
+        tell(true)
+      }
       if (warp.running) damage.reset()
       else if (damage.tick(started ? dt : 0, state.hull, state.stage === 'combat' || state.stage === 'escape', station)) missionSound('spark')
       // The lamps take a second to turn, then breathe slowly.
@@ -837,6 +854,8 @@ export function createStations(scene, room, ui, warp, reduced) {
     },
     reset() {
       started = holding = false
+      curtain = 0
+      finale.close()
       battleSound(null)
       screens.reset()
       shots = 0

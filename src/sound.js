@@ -304,6 +304,7 @@ const voices = {
   beamed: [['sine', 659, 659, 0.07, 0, 0.16], ['sine', 988, 988, 0.07, 0.13, 0.35]],
   slipped: [['triangle', 392, 247, 0.1, 0, 0.35], ['air', 1500, 500, 0.12, 0, 0.3]],
   tide: [['sine', 62, 38, 0.26, 0, 1.3], ['air', 240, 90, 0.2, 0, 1.2]],
+  finale: [[0, 262], [0, 392], [0.5, 349], [0.5, 523], [1, 440], [1, 659], [1.6, 523], [1.6, 784], [1.6, 330]].map(([delay, hz]) => ['triangle', hz, hz, 0.06, delay, delay < 1.6 ? 0.9 : 2.6]),
   success: [['sine', 392, 392, 0.07, 0, 0.3], ['sine', 494, 494, 0.07, 0.2, 0.3], ['sine', 740, 740, 0.07, 0.4, 0.7]],
 }
 // Measured against the bridge ambience with tests/mission-audio.mjs.

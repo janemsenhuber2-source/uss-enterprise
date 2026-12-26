@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createEncounter, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
 import { advise, guideTexts } from '../src/mission/guide.js'
+import { farewells, summary } from '../src/mission/finale.js'
 import { createJolt } from '../src/mission/jolt.js'
 import { createRadio, lines } from '../src/mission/radio.js'
 
@@ -232,6 +233,12 @@ for (let seed = 1; seed <= 40; seed++) {
   ship.station = 'captain'
   game.update(step, ship)
   assert.equal(state.stage, 'complete')
+  // The last page knows the whole voyage, also after a reload.
+  const told = createEncounter()
+  told.resume(JSON.parse(JSON.stringify(game.progress())))
+  assert.deepEqual(told.state.tale, state.tale)
+  assert(Object.keys(state.tale.times).length === 4 && state.tale.cargo >= 2)
+  assert.equal(summary(state.tale, state.cleared, String).length, 5)
   game.next()
   assert(state.stage === 'patrol' && state.patrolling)
   ship.system = 4
@@ -329,6 +336,15 @@ for (const [id, { site, steps }] of Object.entries(missions))
     assert.equal(next.resume(first.progress()), HOME)
     assert(Number(id) < 4 ? next.state.mission === Number(id) + 1 && next.state.stage === 'depart' && !next.state.time : next.state.patrolling)
   }
+// Old saves know only part of the story, and every closing word is in German.
+{
+  const old = createEncounter()
+  old.resume({ mission: 4, patrolling: true, cleared: 9 })
+  assert.deepEqual(summary(old.state.tale, 9, String).map(([label]) => label), ['People rescued', 'Opponents beaten'])
+  const source = await readFile(new URL('../src/language.js', import.meta.url), 'utf8')
+  for (const tale of [{ cargo: 2, defeats: 0 }, { cargo: 3, defeats: 2 }])
+    for (const [, line] of farewells(tale)) assert(source.includes("'" + line + "'"), 'No German for: ' + line)
+}
 // Old saves name no step, and a damaged one never breaks the reactor.
 {
   const game = createEncounter()

@@ -189,6 +189,11 @@ export function setupOpening(inspection) {
     'keydown',
     (event) => {
       if (event.metaKey || event.altKey || event.ctrlKey) return
+      // The last page of the story closes itself and lets no other key through.
+      if (get('finale')?.open) {
+        event.stopImmediatePropagation()
+        return
+      }
       if (!active && event.code === 'Escape') {
         event.stopImmediatePropagation()
         event.preventDefault()

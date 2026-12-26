@@ -86,7 +86,13 @@ export function createGamepad(nav, stations, reduced) {
       const [lx, ly, rx, ry] = [0, 1, 2, 3].map((i) => curve(pad.axes[i] || 0))
       if (pressed.size || lx || ly || rx || ry) use(true)
       const title = !get('opening').hidden && get('experience').inert && !menu.open
-      if (title || menu.open) {
+      const finale = get('finale')
+      if (finale?.open) {
+        hold(new Set())
+        nav.drive(0, 0)
+        if (tapped(1)) get('finaleClose').click()
+        else browse(finale, tapped)
+      } else if (title || menu.open) {
         hold(new Set())
         nav.drive(0, 0)
         if (menu.open && (tapped(9) || tapped(1))) get('resumeGame').click()

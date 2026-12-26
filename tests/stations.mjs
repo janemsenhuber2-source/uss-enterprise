@@ -247,6 +247,41 @@ await page.evaluate(() => {
 })
 assert.equal((await state()).level, 'normal')
 assert.equal(await alarm(), 0, 'The lights are white again after the fight')
+// The story ends on its last page, which names the original and can be reread.
+await page.evaluate(() => {
+  const { game } = window.tour.stations
+  game.reset()
+  game.resume({ mission: 4, checkpoint: 'return', there: true, time: 999, cleared: 21, tale: { times: { 1: 60, 2: 70, 3: 80 }, cargo: 3, defeats: 1 } })
+  window.tour.warp.frame.system = 3
+  window.step(0.1)
+  window.tour.warp.frame.system = 0
+  window.step(1)
+})
+assert(!(await shown('#finale')), 'The arrival comes first')
+await step(3)
+assert(await shown('#finale'))
+assert.deepEqual(await page.locator('#finale dd').allTextContents(), ['17', '3 / 3', '21', '20:09', '1'])
+assert.equal(await page.locator('#finale a').first().getAttribute('href'), 'https://github.com/gameified-films/uss-enterprise')
+for (const [width, height] of [[320, 568], [375, 667], [667, 375], [1000, 640]]) {
+  await page.setViewportSize({ width, height })
+  await page.evaluate(() => Promise.all(document.getElementById('finale').getAnimations().map((o) => o.finished)))
+  assert(await page.evaluate(() => {
+    const o = document.getElementById('finale'), box = o.getBoundingClientRect()
+    return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && o.scrollWidth <= o.clientWidth && document.querySelector('#finale footer').getBoundingClientRect().bottom <= box.bottom
+  }), 'The last page fits ' + width + '×' + height)
+}
+await page.keyboard.press('Escape')
+assert(!(await shown('#finale')) && !(await shown('#pauseMenu')), 'Escape closes only the last page')
+assert(await shown('#missionAction'))
+await page.evaluate(() => window.tour.stations.game.next())
+await step(0.1)
+await page.locator('#pauseGame').click()
+await page.locator('#logbook summary').click()
+await page.locator('#retell').click()
+assert((await shown('#finale')) && !(await shown('#finalePatrol')))
+await page.locator('#finaleClose').click()
+assert(await shown('#pauseMenu'), 'The game stays paused')
+await page.locator('#resumeGame').click()
 // The logbook keeps the best time and ignores a slower one.
 const finish = (time) => page.evaluate((time) => {
   const { state } = window.tour.stations.game

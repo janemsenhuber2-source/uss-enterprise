@@ -108,6 +108,7 @@ export const quirks = {
 }
 // What may turn up once a system is clear.
 export const surprises = ['pod', 'cache', 'storm']
+const blank = () => ({ times: {}, cargo: null, defeats: 0 })
 export function createEncounter(random = Math.random) {
   let events = [],
     clock = 0,
@@ -168,6 +169,8 @@ export function createEncounter(random = Math.random) {
     lock: 0.5,
     group: 0,
     beaming: 0,
+    // What the whole story came to, for the last page.
+    tale: blank(),
     // Containers still on the freighter.
     cargo: 3,
     contacts: [],
@@ -454,6 +457,10 @@ export function createEncounter(random = Math.random) {
     if (at === HOME) {
       state.hull = state.shield = 100
       if (state.stage === 'return') {
+        const { tale, mission } = state
+        tale.times[mission] = state.time
+        tale.defeats += state.defeats
+        if (mission === 2) tale.cargo = state.cargo
         populate(at)
         return stage('complete')
       }
@@ -947,8 +954,8 @@ export function createEncounter(random = Math.random) {
     },
     // Everything a later visit needs to go on from the last step.
     progress() {
-      const { wave, streak, cleared, refit, owed, power, cargo, hull, time, defeats } = state
-      const ship = { wave, streak, cleared, refit, owed }
+      const { wave, streak, cleared, refit, owed, tale, power, cargo, hull, time, defeats } = state
+      const ship = { wave, streak, cleared, refit, owed, tale }
       // A finished mission is over, even if the next one was never opened.
       if (state.stage === 'complete') return { ...ship, mission: Math.min(4, state.mission + 1), patrolling: state.mission === 4 }
       if (state.patrolling) return { ...ship, mission: state.mission, patrolling: true }
@@ -956,7 +963,10 @@ export function createEncounter(random = Math.random) {
     },
     // Pick the story up where progress() left it. Returns the system the ship
     // waits in. Saves from before there were steps begin their mission at Sol.
-    resume({ mission, patrolling, wave = 0, streak = 0, cleared = 0, refit, owed = 0, checkpoint, there, power, cargo, hull, time, defeats }) {
+    resume({ mission, patrolling, wave = 0, streak = 0, cleared = 0, refit, owed = 0, tale, checkpoint, there, power, cargo, hull, time, defeats }) {
+      const whole = (n, most) => clamp(Math.floor(Number(n)) || 0, 0, most)
+      const told = Object.entries(tale?.times || {}).filter(([id, s]) => missions[id] && s > 0)
+      state.tale = { times: Object.fromEntries(told), cargo: Number.isInteger(tale?.cargo) ? whole(tale.cargo, 3) : null, defeats: whole(tale?.defeats, 999) }
       // Refits and progress on patrol stay with the ship.
       Object.assign(state, { wave, streak, cleared, owed, refit: { ...state.refit, ...refit } })
       // A patrol saved before a later mission existed plays that one first.
@@ -972,7 +982,6 @@ export function createEncounter(random = Math.random) {
       events = []
       const plan = missions[mission]
       if (state.patrolling || !plan?.steps.includes(checkpoint)) return HOME
-      const whole = (n, most) => clamp(Math.floor(Number(n)) || 0, 0, most)
       state.checkpoint = checkpoint
       state.time = Math.max(0, Number(time) || 0)
       state.defeats = whole(defeats, 99)
@@ -989,7 +998,7 @@ export function createEncounter(random = Math.random) {
       Object.assign(state, {
         mission: 1, assault: 0, owed: 0, met: null, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
         checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0, hull: 100, shield: 100,
-        shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3,
+        shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3, tale: blank(),
       })
       system = HOME
       populate(HOME)
