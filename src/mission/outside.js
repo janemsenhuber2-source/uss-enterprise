@@ -6,6 +6,7 @@ import { createJet, fire } from './jets.js'
 import { createBarrier } from './barrier.js'
 import { createWards } from './wards.js'
 import { createPhaser } from './phaser.js'
+import { createArrivals } from './arrivals.js'
 import { createHull } from './hull.js'
 import { createSalvo } from './salvo.js'
 import { createSmoke } from './smoke.js'
@@ -241,6 +242,7 @@ export function createOutside(scene) {
   let cutterAge = 9,
     cut = null
   const salvo = createSalvo({ keep, onGlass, clip })
+  const arrivals = createArrivals({ keep, onGlass, clip })
   const deck = createHull({ keep, onGlass, clip })
   const covers = Array.from({ length: 4 }, () => beam('#5fd4ff', 0.16))
 
@@ -344,7 +346,7 @@ export function createOutside(scene) {
   function locate(c, yaw, sky, out) {
     const a = wrap(Math.atan2(c.x, c.y) - yaw) - sky.x
     const r = Math.max(2.4, Math.hypot(c.x, c.y) * scale)
-    return out.set(Math.sin(a) * r, 1.7 + c.h * scale * 0.55 - sky.y * r, -Math.cos(a) * r)
+    return arrivals.shift(c.id, out.set(Math.sin(a) * r, 1.7 + c.h * scale * 0.55 - sky.y * r, -Math.cos(a) * r))
   }
   // An echo is the freighter or ice, but only the scan shows which.
   const skinOf = (c) => skins[c.kind === 'echo' ? (c.real ? 'freighter' : 'ice') : c.look || c.role || c.kind]
@@ -506,13 +508,14 @@ export function createOutside(scene) {
       const furnace = state.contacts.find((c) => c.kind === 'foundry')
       if (furnace) pulse.value = furnace.open ? (reduced ? 1 : 0.85 + 0.25 * Math.sin(t * 9)) : -0.1
       if (state.stage === 'escape') pulse.value = reduced ? 1 : 0.8 + 0.6 * Math.sin(t * (22 - state.left * 0.4))
+      arrivals.begin(state.contacts, dt, hidden, reduced)
       for (let i = 0; i < hulls.length; i++) {
         const c = state.contacts[i],
           echo = c?.kind === 'echo',
           skin = c && skinOf(c),
           mesh = skin ? ships[i] : hulls[i]
         hulls[i].visible = ships[i].visible = false
-        mesh.visible = !!c && !hidden && c.kind !== 'front' && (!echo || (c.real && revealed(c)))
+        mesh.visible = !!c && !hidden && c.kind !== 'front' && (!echo || (c.real && revealed(c))) && arrivals.braking(c.id) >= 0
         if (!mesh.visible) continue
         const hurt = sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
         if (skin) {
@@ -524,7 +527,7 @@ export function createOutside(scene) {
             pace = last?.id === c.id && dt ? Math.hypot(c.x - last.x, c.y - last.y) / dt : 0
           mesh.userData.last = { id: c.id, x: c.x, y: c.y }
           const cold = echo || c.kind === 'liner' || (c.kind === 'freighter' && state.stage !== 'return' && state.stage !== 'complete')
-          burn(mesh, skin, cold ? 0 : c.kind === 'drone' || c.kind === 'ally' ? 0.3 + Math.min(0.6, pace * 0.5) : 0.16, dt, reduced ? 0 : t)
+          burn(mesh, skin, cold ? 0 : c.kind === 'drone' || c.kind === 'ally' ? 0.3 + Math.min(0.6, pace * 0.5 + arrivals.braking(c.id)) : 0.16, dt, reduced ? 0 : t)
           mesh.userData.id = c.id
           u.harm.value = hurt
           // Smoke would give a hidden ship away.
@@ -558,6 +561,7 @@ export function createOutside(scene) {
         else if (echo || c.kind === 'freighter' || c.kind === 'caller') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
         else mesh.rotation.set(spin * 0.13, spin * 0.09, 0.4)
       }
+      arrivals.draw(state.contacts, (c, out) => locate(c, state.yaw, sky, out), hidden)
       smoke.update(state.yaw, sky, dt, hidden, !state.contacts.length && state.stage !== 'combat')
       ice.update(state, dt, t, state.yaw, sky, hidden, reduced)
       const chosen = hidden ? null : (state.stage === 'hail' && state.contacts.find((c) => c.kind === 'caller')) || state.contacts.find((c) => c.id === state.selected)
@@ -574,7 +578,8 @@ export function createOutside(scene) {
       }
       // Thin lines lead from the guardian to everybody it covers.
       const guardian = state.contacts.find((c) => c.role === 'guardian')
-      const wards = guardian ? state.contacts.filter(game.guarded) : []
+      const here = (c) => arrivals.braking(c.id) === 0
+      const wards = guardian && here(guardian) ? state.contacts.filter((c) => game.guarded(c) && here(c)) : []
       for (let i = 0; i < covers.length; i++) {
         covers[i].visible = !!wards[i] && !hidden
         if (!covers[i].visible) continue
