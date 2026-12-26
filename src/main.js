@@ -1,4 +1,4 @@
-import { alarm } from './alarm.js'
+import { alarm, sag } from './alarm.js'
 import './style.css'
 import { createGamepad } from './gamepad.js'
 import { drift } from './inertia.js'
@@ -155,7 +155,7 @@ function start() {
     // sees the same physical camera. Never feed this offset into navigation.
     const { bank = 0, lateral = 0, load = 0, stretch = 0, rumble = 0 } = warp.frame
     // The cached bridge holds the white lights, so red alert draws it afresh.
-    const reuse = cached && !alarm.value && (stationary || (quick && warp.active))
+    const reuse = cached && !alarm.value && !sag.value && (stationary || (quick && warp.active))
     if (nav.aperture !== lastAperture) {
       cached?.invalidate()
       lastAperture = nav.aperture

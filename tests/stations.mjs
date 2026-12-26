@@ -181,6 +181,33 @@ await sit('Helm')
 assert.match(await page.locator('#readout').innerText(), /^Distance 8\.0 km of 26 km\. Turn (left|right)$/)
 await step(2)
 assert.equal(await page.locator('#radio.on b').innerText(), 'Engineering', 'The crew comments on the new scene')
+// Hits show on the bridge. However many land, the light sinks at most once a
+// second and never jumps, and with reduced motion it barely moves.
+const dips = (reduced) => page.evaluate(async (reduced) => {
+  const { createDamage } = await import('/src/mission/damage.js')
+  const { sag } = await import('/src/alarm.js')
+  const root = new window.tour.scene.constructor()
+  const damage = createDamage(root, reduced)
+  let last = 0, rising = false, count = 0, jump = 0, deepest = 0, shown = 0
+  for (let i = 0; i < 500; i++) {
+    if (i % 5 === 0) damage.hit(1, 'helm')
+    damage.tick(0.02, 20, true, 'helm')
+    if (sag.value > last && !rising) count++
+    rising = sag.value > last
+    jump = Math.max(jump, Math.abs(sag.value - last))
+    deepest = Math.max(deepest, sag.value)
+    last = sag.value
+    shown = Math.max(shown, root.children[0].children.filter((m) => m.visible).length)
+  }
+  damage.reset()
+  return { count, jump, deepest, shown, left: sag.value + Number(damage.active) }
+}, reduced)
+{
+  const full = await dips(false), calm = await dips(true)
+  assert(full.count >= 5 && full.count <= 10 && full.jump < 0.15 && full.deepest > 0.9, JSON.stringify(full))
+  assert(calm.count <= 10 && calm.jump < 0.02 && calm.deepest <= 0.3 && calm.shown < full.shown, JSON.stringify(calm))
+  assert(!full.left && !calm.left, 'Repairs clear everything')
+}
 // The difficulty is a choice that lasts beyond the story.
 await page.evaluate(() => document.querySelector('#level button:last-child').click())
 assert.equal((await state()).level, 'hard')

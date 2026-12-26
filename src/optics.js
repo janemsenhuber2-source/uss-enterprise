@@ -1,4 +1,4 @@
-import { alarm } from './alarm.js'
+import { alarm, sag } from './alarm.js'
 import { spill } from './space.js'
 import * as T from 'three'
 
@@ -26,7 +26,7 @@ const fragmentShader = /* glsl */ `
   uniform float span;
   uniform sampler2D tex;
   uniform vec3 albedo, emit, spill;
-  uniform float rough, metalFactor, alpha, floorType, alarm;
+  uniform float rough, metalFactor, alpha, floorType, alarm, sag;
   uniform int mapped;
   float saturate01(float x){return clamp(x,0.,1.);}
   float sq(float x){return x*x;}
@@ -123,6 +123,7 @@ const fragmentShader = /* glsl */ `
       color=mix(color,color*vec3(.4,.15,.16),alarm);
       color+=alarm*vec3(.56,.022,.012)*cove*(base*.8+.03+.3*fresnel*k)*occlusion;
     }
+    color*=1.-.42*sag;
     if(dot(spill,spill)>0.00001){
       vec3 toward=normalize(windowLight);
       float reflected=pow(saturate01(dot(R,toward)),7.);
@@ -157,6 +158,7 @@ export function applyFinishes(root, size = 1) {
         uniforms: {
           spill,
           alarm,
+          sag,
           probe: { value: probe },
           span: { value: size },
           tex: { value: m.map || m.bumpMap || white },

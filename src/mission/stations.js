@@ -6,6 +6,7 @@ import { battleSound, missionSound } from '../sound.js'
 import { arc, blastRange, createEncounter, levels, objective, phaserRange, quirks, refits, surprises } from './encounter.js'
 import { advise } from './guide.js'
 import { createOutside } from './outside.js'
+import { createDamage } from './damage.js'
 import { createJolt } from './jolt.js'
 import { createRadio } from './radio.js'
 import { createScreens } from './screens.js'
@@ -49,6 +50,8 @@ export function createStations(scene, room, ui, warp, reduced) {
   const outside = createOutside(scene)
   const radio = createRadio()
   const jolt = createJolt()
+  const damage = createDamage(scene, reduced)
+  let flashed = 9
   const light = createAlarm(room)
   const screens = createScreens()
   const experience = document.getElementById('experience'),
@@ -600,6 +603,8 @@ export function createStations(scene, room, ui, warp, reduced) {
       pen.stroke()
     }
   }
+  // How badly each event damages the bridge itself.
+  const wounds = { hull: 0.7, battered: 1 }
   const messages = {
     alert: () => 'Red alert · ' + (state.contacts.some((c) => c.kind === 'veil') ? 'Unknown ship' : state.contacts.some((c) => c.kind === 'foundry') ? 'The Foundry' : 'Drones closing in'),
     vanish: () => 'The Veil is out of sight',
@@ -737,7 +742,10 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (e.type === 'pulse') outside.ripple()
     if (e.type === 'weathered') outside.ripple()
     if (e.type === 'shield') outside.ripple()
-    if (e.type === 'hull' || e.type === 'battered') {
+    if (wounds[e.type]) damage.hit(wounds[e.type], station)
+    // The red flash keeps a distance too, however many shots arrive at once.
+    if ((e.type === 'hull' || e.type === 'battered') && flashed > 0.5) {
+      flashed = 0
       alert.classList.remove('hit')
       void alert.offsetWidth
       alert.classList.add('hit')
@@ -783,6 +791,9 @@ export function createStations(scene, room, ui, warp, reduced) {
       if (started && !warp.running && radio.tick(dt)) missionSound('radio')
       sky.copy(drift)
       jolt.tick(dt)
+      flashed += dt
+      if (warp.running) damage.reset()
+      else if (damage.tick(started ? dt : 0, state.hull, state.stage === 'combat' || state.stage === 'escape', station)) missionSound('spark')
       // The lamps take a second to turn, then breathe slowly.
       const red = started && !warp.running && state.stage === 'combat'
       const { hull, contacts } = state
@@ -794,7 +805,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       refresh()
       guide(dt)
       speak()
-      return moving || jolt.active || glow > 0 || Math.abs(state.yawRate) > 0.0005
+      return moving || jolt.active || damage.active || glow > 0 || Math.abs(state.yawRate) > 0.0005
     },
     reset() {
       started = false
@@ -805,6 +816,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       game.reset()
       radio.reset()
       jolt.reset()
+      damage.reset()
       light((glow = 0))
       load()
       command(null)
