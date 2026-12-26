@@ -234,6 +234,9 @@ export function createOutside(scene) {
     return keep(new T.Mesh(ribbon, m), 8)
   }
   const phaser = beam('#4fd8ff', 0.5)
+  const supply = beam('#7dffd0', 0.34)
+  const loot = keep(new T.Mesh(shapes.cache, solid), 6)
+  loot.onBeforeRender = hulls[0].onBeforeRender
   const lance = beam('#c07bff', 1.5)
   const bolts = Array.from({ length: 8 }, () => beam('#ff8a2b', 0.62))
 
@@ -381,7 +384,10 @@ export function createOutside(scene) {
       const { state } = game
       calm.value = Number(!!reduced)
       pulse.value =
-        state.stage === 'return' || state.stage === 'complete' || state.mission === 2 ? 0.65 + 0.35 * Math.sin(t * 3) : 0.04
+        state.stage === 'return' || state.stage === 'complete' ? 0.65 + 0.35 * Math.sin(t * 3) : 0.04
+      // The freighter lives on its emergency lamps until its reactor catches.
+      if (state.mission === 2 && !state.patrolling && state.stage !== 'return' && state.stage !== 'complete')
+        pulse.value = state.stage === 'transfer' ? 0.12 + 0.8 * state.signal : 0.12 + 0.12 * Math.sin(t * 1.6)
       const furnace = state.contacts.find((c) => c.kind === 'foundry')
       if (furnace) pulse.value = furnace.open ? (reduced ? 1 : 0.85 + 0.25 * Math.sin(t * 9)) : -0.1
       if (state.stage === 'escape') pulse.value = reduced ? 1 : 0.8 + 0.6 * Math.sin(t * (22 - state.left * 0.4))
@@ -407,6 +413,24 @@ export function createOutside(scene) {
         else if (c.kind === 'marker') mesh.rotation.set(0, 0, 0)
         else if (c.kind === 'freighter') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
         else mesh.rotation.set(spin * 0.13, spin * 0.09, 0.4)
+      }
+      const thief = state.contacts.find((c) => c.loot)
+      loot.visible = !!thief && !hidden
+      if (loot.visible) {
+        // The container hangs below the drone that took it.
+        locate(thief, state.yaw, sky, loot.position)
+        loot.position.y -= 1.7
+        loot.scale.setScalar(1.05)
+        loot.rotation.set(0.1, reduced ? 0.4 : 0.4 + 0.3 * Math.sin(t * 0.9), 0.08)
+      }
+      const freighter = state.contacts.find((c) => c.kind === 'freighter')
+      supply.visible = !hidden && state.stage === 'transfer' && state.flow > 0.03 && !!freighter
+      if (supply.visible) {
+        const u = supply.material.uniforms
+        u.from.value.set(0, -3.4, -26)
+        locate(freighter, state.yaw, sky, u.to.value)
+        u.power.value = state.flow * (reduced ? 0.8 : 0.75 + 0.25 * Math.sin(t * 13))
+        u.color.value.setRGB(0.3 + 0.7 * state.heat, 1 - 0.55 * state.heat, 0.8 - 0.6 * state.heat)
       }
       const target = game.target()
       bracket.visible = !!target && !hidden && !target.hidden && target.kind !== 'marker' && target.kind !== 'front'

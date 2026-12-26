@@ -143,6 +143,15 @@ export function createStations(scene, room, ui, warp, reduced) {
     scan = hold('Hold to scan', 'Space', 'Space'),
     down = hold('Tune down', 'A', 'KeyA'),
     up = hold('Tune up', 'D', 'KeyD')
+  const send = hold('Hold to send power', 'Space', 'Space')
+  // The line to the freighter: heat to watch, and the reactor to fill.
+  const gauge = (label) => {
+    const fill = el('i')
+    return { fill, row: el('div', {}, el('span', { text: say(label) }), el('div', { class: 'meter' }, fill)) }
+  }
+  const heat = gauge('Heat'),
+    reactor = gauge('Reactor'),
+    feed = el('div', { id: 'feed' }, heat.row, reactor.row)
   const speed = el('output')
   const tuner = el('div', { id: 'tuner' }, el('i', { class: 'carrier' }), el('i', { class: 'needle' })),
     signal = el('div', { id: 'signal' }, el('i'))
@@ -166,7 +175,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       tools.append(hold('Left', 'A', 'KeyA'), hold('Right', 'D', 'KeyD'), press('Slower', 'S', () => game.throttle(-0.25)),
         speed, press('Faster', 'W', () => game.throttle(0.25)), swap())
     if (station === 'tactical') tools.append(fire, shields, swap())
-    if (station === 'engineering') tools.append(grid, shields)
+    if (station === 'engineering') tools.append(grid, feed, send, shields)
     if (station === 'science') tools.append(tuner, signal, down, up, scan, press('Shields', 'X', () => game.shields()))
     name.textContent = say({ helm: 'Helm', tactical: 'Tactical', science: 'Science', engineering: 'Engineering' }[station] || '')
     // Controls that were put away missed any change of key names.
@@ -204,6 +213,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     state.turn = station === 'helm' ? axis : 0
     state.tuneInput = station === 'science' ? axis : 0
     state.scanning = station === 'science' && held.has('Space')
+    state.sending = station === 'engineering' && held.has('Space')
   }
   const tunes = () => state.stage === 'restore' || state.stage === 'trace'
   const holds = ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight']
@@ -252,6 +262,11 @@ export function createStations(scene, room, ui, warp, reduced) {
       if (k === 'KeyS' || k === 'ArrowDown') return once(() => game.throttle(-0.25))
     }
     if (station === 'engineering') {
+      if (k === 'Space' && state.stage === 'transfer') {
+        held.add(k)
+        input()
+        return true
+      }
       const ids = rows.map((r) => r.id)
       if (k === 'BracketRight' || k === 'BracketLeft')
         return once(() => (circuit = ids[(ids.indexOf(circuit) + (k === 'BracketRight' ? 1 : 2)) % 3]))
@@ -366,10 +381,12 @@ export function createStations(scene, room, ui, warp, reduced) {
     const c = game.target()
     const towing = station === 'helm' && state.stage === 'tow'
     const tuning = station === 'science' && tunes()
+    const sending = station === 'engineering' && state.stage === 'transfer'
     write(readout, tuning
       ? state.shieldsUp ? say('Shields block the signal. Lower them first.') : say(state.stage === 'trace' ? 'Signal traced:' : 'Signal restored:') + ' ' + Math.round(state.signal * 100) + '%'
       : towing ? towLine(c)
       : station === 'helm' && state.stage === 'escape' ? flight(c)
+      : sending ? say(state.jam ? 'The line tripped. It is cooling down.' : state.heat > 0.7 ? 'Almost too hot. Let go.' : 'Reactor:') + (state.jam || state.heat > 0.7 ? '' : ' ' + Math.round(state.signal * 100) + '%')
       : station === 'engineering' ? say('Six units of reactor power. Two is normal.') : describe(c))
     list.hidden = station === 'helm' || station === 'engineering' || tuning
     const shown = station === 'tactical' ? state.contacts.filter((o) => ['drone', 'veil', 'foundry'].includes(o.kind)) : state.contacts
@@ -390,7 +407,16 @@ export function createStations(scene, room, ui, warp, reduced) {
     }
     write(shields.firstChild, say(state.shieldsUp ? 'Lower shields' : 'Raise shields'))
     shields.setAttribute('aria-pressed', String(state.shieldsUp))
-    if (station === 'engineering')
+    if (station === 'engineering') {
+      grid.hidden = shields.hidden = sending
+      feed.hidden = send.hidden = !sending
+      if (sending) {
+        heat.fill.style.transform = 'scaleX(' + state.heat + ')'
+        reactor.fill.style.transform = 'scaleX(' + state.signal + ')'
+        heat.row.classList.toggle('hot', state.heat > 0.7 || state.jam > 0)
+        send.disabled = state.jam > 0
+        write(send.firstChild, say(state.jam ? 'Cooling down' : 'Hold to send power'))
+      }
       for (const r of rows) {
         const n = state.power[r.id]
         r.row.classList.toggle('chosen', r.id === circuit)
@@ -399,6 +425,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         r.less.disabled = n === 0
         r.more.disabled = n === 4
       }
+    } else shields.hidden = false
     if (station === 'helm') write(speed, Math.round(state.throttle * 100) + '%')
     if (station === 'science') {
       tuner.hidden = signal.hidden = !tuning
@@ -588,6 +615,11 @@ export function createStations(scene, room, ui, warp, reduced) {
     parts: () => 'Spare parts · Hull repaired',
     weathered: () => 'Plasma front passed · Shields charged',
     battered: (e) => (e.blast ? 'Caught in the blast' : 'Plasma front passed · Hull damaged'),
+    stolen: () => 'Container taken · Stop the thief',
+    recovered: () => 'Container recovered',
+    away: () => 'The thief got away',
+    tripped: () => 'Line tripped · Let it cool',
+    restarted: () => 'The Marigold has power',
     pulse: () => 'Pulse · Opponents stunned',
     hatch: () => 'Hatch open · Fire into it',
     collapse: () => (state.patrolling ? 'The Foundry is beaten' : 'Core failing · Get clear'),
@@ -687,7 +719,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     document.getElementById('mainMenu').click()
   }
   // How hard each event shakes the bridge.
-  const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9 }
+  const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, tripped: 0.25 }
   function react(e) {
     if (e.type === 'refit') save()
     if (e.type === 'stage' && (e.stage === 'depart' || e.stage === 'patrol' || surprises.includes(e.stage))) save()
@@ -756,7 +788,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       const { hull, contacts } = state
       battleSound(red ? { danger: Math.min(1, (100 - hull) / 70), hidden: contacts.some((c) => c.hidden), low: hull <= 35 } : null)
       glow = red ? Math.min(1, glow + dt) : Math.max(0, glow - dt * 0.7)
-      screens.update(game, red || (started && !warp.running && state.stage === 'escape'), dt)
+      screens.update(game, red || (started && !warp.running && (state.stage === 'escape' || state.stage === 'transfer')), dt)
       light(glow * (reduced ? 0.85 : 0.84 + 0.16 * Math.sin(t * 2.6)))
       const moving = outside.update(game, dt, t, sky, warp.running, reduced)
       refresh()

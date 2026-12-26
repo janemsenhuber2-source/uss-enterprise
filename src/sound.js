@@ -294,6 +294,11 @@ const voices = {
   order: [['sine', 520, 700, 0.05, 0, 0.12]],
   power: [['sine', 240, 330, 0.07, 0, 0.16]],
   clear: [['sine', 440, 440, 0.07, 0, 0.2], ['sine', 660, 660, 0.07, 0.18, 0.4]],
+  stolen: [['triangle', 220, 330, 0.12, 0, 0.18], ['triangle', 220, 330, 0.12, 0.24, 0.3]],
+  recovered: [['sine', 392, 523, 0.09, 0, 0.18], ['sine', 659, 659, 0.08, 0.18, 0.4]],
+  away: [['triangle', 330, 196, 0.1, 0, 0.6]],
+  tripped: [['air', 1800, 200, 0.26, 0, 0.35], ['triangle', 160, 70, 0.16, 0, 0.5]],
+  restarted: [['sine', 55, 110, 0.2, 0, 1.6], ['triangle', 110, 220, 0.09, 0.2, 1.4], ['sine', 440, 660, 0.06, 0.9, 0.7]],
   success: [['sine', 392, 392, 0.07, 0, 0.3], ['sine', 494, 494, 0.07, 0.2, 0.3], ['sine', 740, 740, 0.07, 0.4, 0.7]],
 }
 // Measured against the bridge ambience with tests/mission-audio.mjs.

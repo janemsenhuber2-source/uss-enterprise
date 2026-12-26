@@ -128,6 +128,30 @@ for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
   assert(!(await shown('#refits')))
 }
 await page.setViewportSize({ width: 1000, height: 640 })
+// Power flows to the freighter while Space is held, and stops with it.
+await page.evaluate(() => {
+  const { game } = window.tour.stations
+  game.reset()
+  game.resume({ mission: 2 })
+  game.state.checkpoint = 'transfer'
+  window.tour.warp.frame.system = 2
+  window.step(0.1)
+  window.sit('Engineering 01')
+})
+assert((await shown('#feed')) && !(await shown('#power')))
+await page.keyboard.down(' ')
+await step(2)
+await page.keyboard.up(' ')
+s = await state()
+assert(s.signal > 0.1 && s.heat > 0.4 && !s.sending, 'Power flows')
+await step(2)
+assert((await state()).heat < 0.05, 'The line cools')
+await page.evaluate(() => window.tour.stations.game.state.signal = 0.999)
+await page.keyboard.down(' ')
+await step(0.5)
+await page.keyboard.up(' ')
+assert.equal((await state()).stage, 'return')
+assert((await shown('#power')) && !(await shown('#feed')))
 // The Foundry shows when it can be hit, and the helm how far the blast reaches.
 await page.evaluate(() => {
   const { game } = window.tour.stations
@@ -243,8 +267,9 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
         return r?.width && getComputedStyle(o).visibility !== 'hidden' ? r : null
       }
       const faults = []
-      for (const [seat, checkpoint] of [['Captain’s chair', 'combat'], ['Tactical', 'combat'], ['Helm', 'approach'], ['Science 01', 'restore'], ['Engineering 01', 'approach']]) {
-        for (const system of [0, 1]) {
+      for (const [seat, checkpoint, mission = 1] of [['Captain’s chair', 'combat'], ['Tactical', 'combat'], ['Helm', 'approach'], ['Science 01', 'restore'], ['Engineering 01', 'approach'], ['Engineering 01', 'transfer', 2]]) {
+        state.mission = mission
+        for (const system of [0, mission]) {
           state.checkpoint = checkpoint
           warp.frame.system = system
           stations.tick(0.05, 30, still, true)
@@ -259,6 +284,7 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
         })
         for (const b of document.querySelectorAll('#tools > button')) if (box(b) && box(b).height < 44) faults.push(seat + ': ' + b.innerText + ' is too small')
       }
+      state.mission = 1
       return faults
     })
     assert.deepEqual(faults, [], width + 'x' + height)

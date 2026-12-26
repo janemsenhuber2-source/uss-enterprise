@@ -224,6 +224,35 @@
   width: 3px;
   background: #fff;
 }
+#feed {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 9px;
+  padding: 5px 0;
+}
+#feed > div {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+#feed .meter {
+  height: 14px;
+  border-radius: 5px;
+}
+#feed .meter i {
+  background: #6bd5ff;
+}
+#feed > :first-child .meter {
+  background: linear-gradient(90deg, #3f5d7180 70%, #ff7d5259 70%);
+}
+#feed > :first-child .meter i {
+  background: #ffc46b;
+}
+#feed > .hot .meter i {
+  background: #ff7d52;
+}
 #interface:has(.sheet:not([hidden])) #console {
   display: none;
 }
@@ -685,7 +714,8 @@
     min-height: 44px;
     padding: 0 6px;
   }
-  #tools > :is(#tuner, #signal, #power) {
+  #tools > :is(#tuner, #signal, #power, #feed),
+  [data-station='engineering'] #tools > .hold {
     grid-column: 1 / -1;
   }
   #contacts button {

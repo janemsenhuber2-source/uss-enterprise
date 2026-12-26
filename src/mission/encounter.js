@@ -6,7 +6,8 @@ export const HOME = 0,
 export const arc = 0.42,
   phaserRange = 10,
   holdRange = 1.5,
-  blastRange = 26
+  blastRange = 26,
+  thiefRange = 13
 const maxTurn = 0.34,
   maxSpeed = 0.9,
   recharge = 2.4
@@ -26,6 +27,7 @@ const goals = {
   restore: { station: 'science', title: 'Restore the signal', text: 'Lower the shields. Keep the tuner on the drifting carrier signal.' },
   search: { station: 'science', title: 'Find the Marigold', text: 'The ice throws false echoes. Scan the contacts until one answers as a freighter.' },
   power: { station: 'engineering', title: 'Cover the Marigold', text: 'Raise the shields and set their power to 4 to stretch them around the freighter.' },
+  transfer: { station: 'engineering', title: 'Start their reactor', text: 'Send power across in bursts. Let go before the line overheats.' },
   observe: { station: 'science', title: 'Scan Halden Post', text: 'Something is feeding on the station. Hold the scan to find out what.' },
   tow: { station: 'helm', title: 'Tow the station clear', text: 'Turn to the marker and give full thrust. The line needs engine power 3 or more.' },
   trace: { station: 'science', title: 'Trace the signal', text: 'Lower the shields. Keep the tuner on the signal that steers the drones.' },
@@ -44,7 +46,7 @@ const goals = {
   },
   2: {
     depart: { station: 'captain', title: 'Answer the distress call', text: 'The freighter Marigold lost power near an ice moon. Set a course to Neris.' },
-    combat: { station: 'tactical', title: 'Protect the Marigold', text: 'Drones want the cargo. Hold them off while the freighter restarts its reactor.' },
+    combat: { station: 'tactical', title: 'Protect the Marigold', text: 'Drones want the cargo. Hold them off until it is safe to restart the freighter.' },
     approach: { station: 'helm', title: 'Reach the freighter', text: 'Turn toward the Marigold and close to 1.5 km. The ship brakes by itself.' },
     return: { station: 'captain', title: 'See them home', text: 'The Marigold has power and is under way. Set a course to Sol.' },
     complete: { station: null, title: 'Mission complete', text: 'The Marigold docked safely. A research station needs help next.' },
@@ -65,10 +67,14 @@ const goals = {
 }
 const sweep = { station: 'tactical', title: 'Clear the system', text: 'Drones ahead. Raise shields, pick a target and fire.' }
 const trail = { station: 'science', title: 'Find its trail', text: 'The Veil is hiding. Select it and hold the scan to pull it back into view.' }
+const theft = { station: 'tactical', title: 'Stop the thief', text: 'It is getting away with a container. Shoot it down before it is out of reach.' }
+const short = { station: null, title: 'Mission complete', text: 'The Marigold docked safely, one container short. A research station needs help next.' }
 const dock = { station: 'captain', title: 'Patrol', text: 'The hull is weak. Set a course to Sol for repairs or risk another system.' }
-export const objective = ({ stage, mission, patrolling, power, contacts, hull }) => {
+export const objective = ({ stage, mission, patrolling, power, contacts, hull, cargo }) => {
   if (stage === 'patrol' && hull <= 50) return dock
   if (stage === 'combat' && contacts.some((c) => c.hidden)) return trail
+  if (stage === 'combat' && contacts.some((c) => c.loot)) return theft
+  if (stage === 'complete' && mission === 2 && cargo < 3) return short
   if (patrolling && stage === 'combat') return contacts.some((c) => c.kind === 'foundry') ? goals[4].combat : sweep
   if (stage === 'tow' && power.engines < 3) return { ...goals.tow, station: 'engineering' }
   return goals[stage] || goals[mission][stage]
@@ -142,6 +148,14 @@ export function createEncounter(random = Math.random) {
     tuneInput: 0,
     carrier: 0.5,
     signal: 0,
+    // The power line to the freighter: how much flows, how hot it is, and how
+    // many seconds it stays shut after it tripped.
+    sending: false,
+    flow: 0,
+    heat: 0,
+    jam: 0,
+    // Containers still on the freighter.
+    cargo: 3,
     contacts: [],
     shots: [],
     selected: null,
@@ -178,6 +192,42 @@ export function createEncounter(random = Math.random) {
     state.selected = drones()[0].id
     stage('combat')
     emit('alert')
+  }
+  // One of the second group only wants the cargo. It never fires and is
+  // lightly built, so going after it is worth the time.
+  function steal() {
+    add('drone', 'Cargo thief', state.yaw - 0.5, 12, 0.5, { hp: 30, thief: true, loot: false, grip: 0 })
+  }
+  function rob(d, dt) {
+    const prey = goal()
+    const wide = Math.atan2(d.x, d.y)
+    if (d.loot) {
+      // The way out leads around the ship and across its bow.
+      const bow = wrap(state.yaw + 0.4 * Math.sin(clock * 0.3) - wide)
+      Object.assign(d, polar(wide + clamp(bow, -0.4, 0.4) * dt, range(d) + 0.3 * dt))
+      if (range(d) < thiefRange) return
+      state.contacts = state.contacts.filter((o) => o !== d)
+      if (state.selected === d.id) state.selected = null
+      emit('away')
+      return regroup()
+    }
+    const dx = prey.x - d.x,
+      dy = prey.y - d.y,
+      gap = Math.hypot(dx, dy) || 1
+    if (gap > 0.75) {
+      const step = Math.min(gap - 0.7, 0.85 * dt)
+      d.x += (dx / gap) * step
+      d.y += (dy / gap) * step
+      d.h += (prey.h + 0.35 - d.h) * Math.min(1, dt)
+      return
+    }
+    d.grip += dt / 6
+    if (d.grip < 1) return
+    d.loot = true
+    state.cargo--
+    // The others keep close to it at first and hold their fire.
+    for (const o of drones()) if (!o.thief) o.cool += 7
+    emit('stolen', { contact: { ...d } })
   }
   // A Veil fights in turns: in the open for a while, then out of sight.
   function stalk() {
@@ -227,7 +277,7 @@ export function createEncounter(random = Math.random) {
     state.shots = []
     state.selected = null
     state.scanning = false
-    state.signal = state.left = 0
+    state.signal = state.left = state.flow = state.heat = state.jam = 0
     state.ambush = false
     beat = 0
     state.speed = state.throttle = state.turn = state.yawRate = state.yaw = 0
@@ -324,12 +374,14 @@ export function createEncounter(random = Math.random) {
   }
   function neris(plan) {
     if (state.checkpoint === 'search') {
+      state.cargo = 3
       const real = Math.floor(random() * 4)
       for (let i = 0; i < 4; i++)
         add('echo', 'Echo ' + (i + 1), [-0.55, -0.15, 0.25, 0.6][i], 8 + ((i * 5) % 4), 0.3 + 0.15 * i, { real: i === real })
       state.selected = state.contacts[0].id
       return stage('search')
     }
+    if (state.checkpoint !== 'transfer' && state.checkpoint !== 'return') state.cargo = 3
     const near = state.checkpoint !== 'approach'
     state.selected = add('freighter', 'Marigold', near ? 0.3 : 0.6, near ? holdRange : 8, 0.35, { scan: 1 }).id
     if (state.checkpoint === 'combat') attack(plan.waves[0])
@@ -420,6 +472,11 @@ export function createEncounter(random = Math.random) {
         produce(d, dt)
         continue
       }
+      if (d.thief) {
+        rob(d, dt)
+        if (state.stage !== 'combat') return
+        continue
+      }
       const goal = polar(
         state.yaw + d.slot + 0.3 * Math.sin(clock * 0.37 + i * 2.1),
         4.9 + 1.4 * Math.sin(clock * 0.29 + i * 1.3),
@@ -484,6 +541,7 @@ export function createEncounter(random = Math.random) {
       stage('return')
       return
     }
+    if (state.stage === 'transfer') return feed(dt, station)
     const manned = station === 'science'
     if (!(manned ? state.scanning : state.orders.scan) || !c || c.scan >= 1) return
     c.scan = Math.min(1, c.scan + ((manned ? dt : dt * 0.5 * (1 + 0.25 * state.refit.crew)) / (hostile(c) ? 2.2 : c.kind === 'echo' ? 3 : 4.5)) * (state.shieldsUp ? 0.6 : 1) * quirk('scan'))
@@ -530,6 +588,25 @@ export function createEncounter(random = Math.random) {
       state.checkpoint = 'combat'
       attack(missions[1].waves[0])
     }
+  }
+  // Power flows better the longer it runs, and heats the line faster too.
+  function feed(dt, station) {
+    state.jam = Math.max(0, state.jam - dt)
+    const on = station === 'engineering' && state.sending && !state.jam
+    state.flow += ((on ? 1 : 0) - state.flow) * (1 - Math.exp((on ? -1.3 : -5) * dt))
+    state.heat = clamp(state.heat + (on ? 0.1 + 0.32 * state.flow : -0.34) * dt, 0, 1)
+    if (on) state.signal = Math.min(1, state.signal + (state.flow * dt) / 8)
+    if (state.heat >= 1) {
+      state.jam = 3.5
+      state.flow = 0
+      state.signal = Math.max(0, state.signal - 0.15)
+      return emit('tripped')
+    }
+    if (state.signal < 1) return
+    state.flow = 0
+    state.checkpoint = 'return'
+    emit('restarted')
+    stage('return')
   }
   function steer(dt, station) {
     let turn = station === 'helm' ? state.turn : 0
@@ -629,8 +706,10 @@ export function createEncounter(random = Math.random) {
   function crewFire(dt, station) {
     if (station === 'tactical' || !state.orders.attack || state.stage !== 'combat') return
     // They leave the Foundry alone until its hatch opens.
-    const pick = target()
-    if (!pick || !hostile(pick) || pick.open === false || drones().some((d) => d.open && d !== pick))
+    const pick = target(),
+      thief = drones().find((d) => d.loot)
+    if (thief) state.selected = thief.id
+    else if (!pick || !hostile(pick) || pick.open === false || drones().some((d) => d.open && d !== pick))
       state.selected = (drones().find((d) => d.open) || drones().find((d) => d.kind !== 'foundry') || drones()[0])?.id ?? null
     // They take a moment longer over each shot than a player would.
     aim = solution() === 'Ready' ? aim + dt : 0
@@ -663,6 +742,10 @@ export function createEncounter(random = Math.random) {
     if (!destroyed) return true
     state.contacts = state.contacts.filter((o) => o !== c)
     state.cleared++
+    if (c.loot) {
+      state.cargo++
+      emit('recovered')
+    }
     if (c.kind === 'foundry') {
       emit('collapse', { contacts: drones().map((d) => ({ ...d })) })
       if (!state.patrolling) {
@@ -671,15 +754,21 @@ export function createEncounter(random = Math.random) {
       }
       state.contacts = []
     }
+    regroup()
+    return true
+  }
+  // After an opponent is gone: the next one, the next group, or the next task.
+  function regroup() {
     const left = drones()
-    state.selected = left[0]?.id ?? null
-    if (left.length) return true
+    if (!left.some((d) => d.id === state.selected)) state.selected = left[0]?.id ?? null
+    if (left.length) return
     const next = state.patrolling ? 0 : missions[state.mission].waves[++state.assault]
     if (next) {
       // The lull before the second group is long enough to recover a little.
       state.shield = Math.min(100, state.shield + 50)
       attack(next)
-      return true
+      if (state.mission === 2) steal()
+      return
     }
     emit('clear')
     if (state.patrolling) {
@@ -693,16 +782,16 @@ export function createEncounter(random = Math.random) {
         if (random() < 0.7) {
           const next = surprises.filter((kind) => kind !== state.met)
           surprise(next[Math.floor(random() * next.length)])
-          return true
+          return
         }
       }
       stage('patrol')
     } else {
-      state.checkpoint = state.mission === 2 ? 'return' : 'approach'
+      state.checkpoint = state.mission === 2 ? 'transfer' : 'approach'
       state.selected = goal()?.id ?? null
+      state.signal = 0
       stage(state.checkpoint)
     }
-    return true
   }
   return {
     state,
@@ -802,7 +891,7 @@ export function createEncounter(random = Math.random) {
       Object.assign(state, {
         mission: 1, assault: 0, owed: 0, met: null, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
         checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0, hull: 100, shield: 100,
-        shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0,
+        shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3,
       })
       system = HOME
       populate(HOME)

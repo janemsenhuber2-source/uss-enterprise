@@ -53,14 +53,14 @@ export function createScreens() {
     const step = w / n
     for (let i = 0; i < n; i++) box(c, x + i * step, y, step - 3, h, i / n < value ? color : '#17374a')
   }
-  function ground(c, x, y, w, h, title) {
+  function ground(c, x, y, w, h, title, calm = false) {
     const g = c.createLinearGradient(0, y, 0, y + h)
-    g.addColorStop(0, '#2a0d12')
+    g.addColorStop(0, calm ? '#0c2a3d' : '#2a0d12')
     g.addColorStop(0.3, '#0b1624')
     g.addColorStop(1, ink)
     box(c, x, y, w, h, g)
-    box(c, x, y, w, 44, '#8f2018')
-    box(c, x, y + 44, w, 3, red)
+    box(c, x, y, w, 44, calm ? '#1c5b85' : '#8f2018')
+    box(c, x, y + 44, w, 3, calm ? cyan : red)
     text(c, title, x + 22, y + 23, 25)
   }
   const mark = (c, x, y, r, kind, color) => {
@@ -81,7 +81,7 @@ export function createScreens() {
       Y = 237,
       R = 168,
       far = state.stage === 'escape' ? blastRange : 14
-    ground(c, 0, 0, 1024, 512, say(state.stage === 'escape' ? 'Outrun the blast' : 'Red alert').toUpperCase())
+    ground(c, 0, 0, 1024, 512, say({ escape: 'Outrun the blast', transfer: 'Marigold' }[state.stage] || 'Red alert').toUpperCase(), state.stage === 'transfer')
     c.save()
     c.translate(X, Y)
     for (const f of [0.25, 0.5, 0.75, 1]) ring(c, 0, 0, R * f, f === 1 ? ice : dim, f === 1 ? 3 : 1.5)
@@ -140,7 +140,7 @@ export function createScreens() {
   }
   function ship({ state }) {
     const { c } = square
-    ground(c, 0, 0, 696, 480, say('Ship').toUpperCase())
+    ground(c, 0, 0, 696, 480, say('Ship').toUpperCase(), state.stage === 'transfer')
     const X = 212,
       Y = 262
     // The shield is a ring of cells around the hull. They go out one by one.
@@ -159,6 +159,22 @@ export function createScreens() {
       text(c, say(id[0].toUpperCase() + id.slice(1)), 436, y, 28, ice)
       for (let n = 0; n < 4; n++) box(c, 436 + n * 58, y + 26, 50, 46, n < state.power[id] ? cyan : '#17374a')
     })
+  }
+  // The power line to the freighter: how hot it is and how far the reactor got.
+  function line({ state }) {
+    const { c } = square
+    c.save()
+    c.translate(0, 480)
+    ground(c, 0, 0, 696, 480, say('Power line').toUpperCase(), true)
+    const hot = state.heat > 0.7 || state.jam > 0
+    ;[['Reactor', state.signal, cyan], ['Heat', state.heat, hot ? red : '#ffc46b']].forEach(([label, value, color], i) => {
+      const y = 104 + i * 162
+      text(c, say(label), 40, y, 38, ice)
+      text(c, Math.round(value * 100) + '%', 656, y, 58, color, 'right')
+      gauge(c, 40, y + 42, 616, 44, 28, value, color)
+    })
+    text(c, say(state.jam ? 'Cooling down' : hot ? 'Let go' : state.flow > 0.05 ? 'Power is flowing' : 'Ready').toUpperCase(), 348, 428, 40, hot ? red : '#7dffd0', 'center', 616)
+    c.restore()
   }
   function aim(game) {
     const { c } = square,
@@ -206,7 +222,8 @@ export function createScreens() {
       age = 0
       chart(game)
       ship(game)
-      aim(game)
+      if (game.state.stage === 'transfer') line(game)
+      else aim(game)
       wide.map.needsUpdate = square.map.needsUpdate = true
     },
     reset() {

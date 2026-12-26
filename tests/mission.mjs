@@ -23,7 +23,8 @@ let wins = 0,
   retries = 0,
   retries3 = 0,
   retries4 = 0,
-  spare = 99
+  spare = 99,
+  saved = [0, 0]
 const blows = []
 const hunts = []
 for (let seed = 1; seed <= 40; seed++) {
@@ -93,14 +94,28 @@ for (let seed = 1; seed <= 40; seed++) {
   assert.equal(state.stage, 'combat')
   ship.station = 'tactical'
   let tries = 0
-  run(game, ship, () => state.stage === 'return', 900, () => {
+  run(game, ship, () => state.stage === 'transfer', 900, () => {
     if (state.stage === 'lost') {
       tries++
       game.retry()
     }
+    // Every second player goes after the thief, the others ignore it.
+    const thief = state.contacts.find((c) => c.loot)
+    if (seed % 2 && thief) game.choose(thief.id)
     game.fire()
   })
   retries += tries
+  assert(state.cargo === 3 || state.cargo === 2)
+  if (state.cargo === 3) saved[seed % 2]++
+  // Short bursts start the reactor. A careless hand trips the line.
+  ship.station = 'engineering'
+  if (seed % 2) {
+    state.sending = true
+    run(game, ship, () => state.jam > 0, 8)
+    assert(state.signal < 0.5 && game.drain().some((e) => e.type === 'tripped'))
+  }
+  const fed = run(game, ship, () => state.stage === 'return', 60, () => (state.sending = state.heat < (state.sending ? 0.85 : 0.2)))
+  assert(fed > 12 && fed < 45, 'Reactor took ' + fed)
   ship.system = HOME
   ship.station = 'captain'
   game.update(step, ship)
@@ -211,6 +226,7 @@ for (let seed = 1; seed <= 40; seed++) {
 }
 console.log('Mission won in ' + wins + ' of 40 plain runs, average hull ' + Math.round(hulls / wins))
 assert(retries <= 12, 'The second fight should be fair too')
+assert(saved[1] >= 18 && saved[0] <= 5, 'Containers saved: ' + saved)
 console.log('Second mission needed ' + retries + ' retries')
 console.log('The Veil took ' + Math.round(hunts.reduce((a, b) => a + b) / hunts.length) + ' s on average, ' + retries3 + ' retries')
 console.log('The Foundry took ' + Math.round(blows.reduce((a, b) => a + b) / blows.length) + ' s on average, ' + retries4 + ' retries, escape with ' + spare.toFixed(1) + ' s to spare')

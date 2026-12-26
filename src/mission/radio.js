@@ -13,6 +13,7 @@ const story = {
     approach: ['Marigold', 'We see your lights. Please hurry, it is freezing in here.'],
     power: ['Marigold', 'All six of us are well. But something followed you in.'],
     combat: ['Engineering', 'The shields reach around both ships. It is a tight fit.'],
+    transfer: ['Marigold', 'Quiet at last. Our reactor needs a push to start. Can you spare some power?'],
     return: ['Marigold', 'Reactor is up. We owe you a crate of oranges.'],
   },
   3: {
@@ -38,6 +39,10 @@ const moments = {
   rescued: ['Escape pod', 'Thank you! Now show me your engine room. I have ideas.'],
   battered: ['Engineering', 'Everything is still attached. More or less.'],
   broken: ['Tactical', 'That spoiled its shot.'],
+  stolen: ['Marigold', 'Hey! That is our cargo!'],
+  recovered: ['Marigold', 'You got it back! We could kiss you.'],
+  away: ['Marigold', 'It is gone. Better a container than one of us.'],
+  tripped: ['Engineering', 'The line tripped. Shorter bursts, please.'],
   vanish: ['Science', 'I lost it. Give me a moment with the scanner.'],
 }
 const ambush = ['Tactical', 'It was bait!'],
