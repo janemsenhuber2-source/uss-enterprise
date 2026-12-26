@@ -1,4 +1,5 @@
 // Plays the first mission and a patrol without a browser.
+import { adviceTexts, counsel, tally } from '../src/mission/advice.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { objective, createEncounter, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
@@ -648,6 +649,52 @@ for (const { text } of Object.values(quirks)) assert(source.includes("'" + text 
   ship.system = 5
   game.update(step, ship)
   assert(game.state.stage === 'combat' && game.state.hull === 100)
+}
+// After a defeat the advice fits the mistake, and it turns the fight around.
+{
+  const fight = (seed, habits) => {
+    const game = createEncounter(seeded(seed)), { state } = game
+    game.resume({ mission: 4, patrolling: true, wave: 7 })
+    const ship = { system: 5, running: false, station: 'tactical' }
+    let waited = 0
+    game.update(step, ship)
+    for (let t = 0; t < 400 && state.stage === 'combat'; t += step) {
+      if (state.shieldsUp === !!habits.bare) game.shields()
+      state.throttle = habits.blind ? 0 : 1
+      const [first] = state.contacts
+      const c = state.contacts.find((o) => o.role === 'guardian') || state.contacts.find((o) => o.id === state.selected) || first
+      game.choose(c.id)
+      state.scanning = !habits.blind && c.scan < 1
+      ship.station = state.scanning ? 'science' : 'tactical'
+      game.update(step, ship)
+      if (!state.scanning && game.solution() === 'Ready' && (waited += step) > (habits.slow || 0.8)) {
+        waited = 0
+        game.fire()
+      }
+    }
+    return state.stage === 'lost' ? state.advice : 'won'
+  }
+  for (const [habits, advice] of [[{ bare: true, blind: true }, 'shields'], [{ slow: 9, blind: true }, 'fire']]) {
+    const seeds = [3, 8, 21, 34, 55]
+    const heard = seeds.map((seed) => fight(seed, habits))
+    assert(heard.filter((a) => a === advice).length >= 4, heard.join())
+    assert(seeds.map((seed) => fight(seed, {})).filter((a) => a === 'won').length >= 4)
+  }
+  const calm = { stage: 'combat', level: 'normal', power: { shields: 2 } }
+  const after = (change, state = {}, last) => counsel({ ...tally(), time: 60, way: 40, shots: 6, ...change }, { ...calm, ...state }, last)
+  assert.equal(after({}, { stage: 'escape' }), 'blast')
+  assert.equal(after({ gripped: 9 }), 'crane')
+  assert.equal(after({ lances: 2 }), 'lance')
+  assert.equal(after({ softened: 3 }), 'guardian')
+  assert.equal(after({ slag: 2 }), 'slag')
+  assert.equal(after({ blind: 5 }), 'scan')
+  assert.equal(after({ way: 5 }), 'move')
+  assert.equal(after({}, { power: { shields: 1 } }), 'power')
+  assert.equal(after({}), 'level')
+  assert.equal(after({}, { level: 'relaxed' }), null)
+  assert.equal(after({ slag: 2, way: 5 }, {}, 'slag'), 'move', 'No advice comes twice in a row')
+  assert.equal(after({ slag: 2 }, { level: 'relaxed' }, 'slag'), 'slag', 'unless nothing else fits')
+  for (const words of Object.values(adviceTexts)) assert(source.includes("'" + words + "'"), 'No German for: ' + words)
 }
 // Lost attempts soften the same mission, never a patrol.
 {

@@ -6,6 +6,7 @@ import { battleSound, missionSound, sampleVolume, setVolume } from '../sound.js'
 import { feeding, arc, blastRange, createEncounter, groups, levels, objective, phaserRange, quirks, refits, sectorSize } from './encounter.js'
 import { calls, favors } from './calls.js'
 import { advise } from './guide.js'
+import { adviceTexts } from './advice.js'
 import { createOutside } from './outside.js'
 import { createFinale } from './finale.js'
 import { createDamage } from './damage.js'
@@ -382,7 +383,9 @@ export function createStations(scene, room, ui, warp, reduced) {
       : state.stage === 'complete'
       ? say(goal.text) + ' ' + say('Time') + ' ' + clock(state.time)
       : state.stage === 'patrol' && state.cleared && state.hull > 50 && state.secured.length < sectorSize ? say('Systems secured:') + ' ' + state.secured.length + ' ' + say('of') + ' ' + sectorSize + '. ' + say('Set a course to the next one.')
+        : state.stage === 'lost' && state.advice ? say(state.missed ? 'They got away.' : 'The hull gave way.') + ' ' + say(adviceTexts[state.advice])
         : say(goal.text))
+    card.classList.toggle('fallen', state.stage === 'lost')
     const wanted = goal.station
     place.hidden = !wanted || here === wanted || warp.running
     if (!place.hidden) write(place.firstChild, say('Go to') + ' ' + say(places[wanted]))

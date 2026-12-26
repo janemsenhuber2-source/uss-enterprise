@@ -1,6 +1,7 @@
 // Rules for the stations, the contacts outside and the first mission.
 // This module knows nothing about the DOM or Three.js, so tests can play it
 // from start to finish. Distances are in kilometers, angles in radians.
+import { counsel, tally } from './advice.js'
 import { calls, favors } from './calls.js'
 
 export const HOME = 0,
@@ -147,6 +148,7 @@ export function createEncounter(random = Math.random) {
     aim = 0,
     beat = 0,
     leaks = 0,
+    fight = tally(),
     system = HOME
   const state = {
     stage: 'depart',
@@ -181,6 +183,8 @@ export function createEncounter(random = Math.random) {
     rounds: 0,
     // The last fight was an extra one, in a system that is already secure.
     missed: false,
+    // What would have helped in the last lost fight, by its name.
+    advice: null,
     // Systems cleared since the ship was last disabled.
     streak: 0,
     // Lost attempts at the current mission.
@@ -234,6 +238,7 @@ export function createEncounter(random = Math.random) {
 
   function stage(next) {
     if (state.stage === next) return
+    if (next === 'combat' || next === 'mines') fight = tally()
     state.stage = next
     emit('stage', { stage: next })
   }
@@ -360,6 +365,7 @@ export function createEncounter(random = Math.random) {
     emit('splash', { contact: { ...d }, dodged })
     if (dodged) return
     // It burns through the shields and always reaches the hull.
+    fight.slag++
     state.hull -= 14 * levels[state.level] * mercy()
     hurt(26)
   }
@@ -734,6 +740,7 @@ export function createEncounter(random = Math.random) {
     if (state.hull <= 0) lose()
   }
   function lose() {
+    state.advice = counsel(fight, state, state.advice)
     state.hull = state.left = state.streak = 0
     state.defeats++
     state.missed = state.secured.includes(system)
@@ -767,7 +774,10 @@ export function createEncounter(random = Math.random) {
     const dodged = random() < 0.5 * Math.min(1.2, state.speed / maxSpeed)
     emit('struck', { contact: { ...d }, dodged })
     if (dodged) emit('miss')
-    else hurt(30)
+    else {
+      fight.lances++
+      hurt(30)
+    }
   }
   function flyDrones(dt) {
     for (const d of drones()) {
@@ -1020,6 +1030,7 @@ export function createEncounter(random = Math.random) {
       clock += h
       lastHit += h
       if (state.stage !== 'complete' && state.stage !== 'patrol') state.time += h
+      watch(h)
       steer(h, ship.station)
       wait(h)
       scan(h, ship.station)
@@ -1038,6 +1049,13 @@ export function createEncounter(random = Math.random) {
         attack(missions[2].waves[0])
       }
     }
+  }
+  function watch(dt) {
+    fight.time += dt
+    fight.way += state.speed * dt
+    if (!state.shieldsUp) fight.bare += dt
+    if (!state.scanning && solution() === 'Ready') fight.ready += dt
+    if (held() && state.power.engines < 4) fight.gripped += dt
   }
   function crewFire(dt, station) {
     if (station === 'tactical' || !state.orders.attack || (state.stage !== 'combat' && state.stage !== 'mines')) return
@@ -1071,6 +1089,9 @@ export function createEncounter(random = Math.random) {
     state.charge = 0
     // A scanned drone gives up its weak point and falls in two hits.
     const cover = guarded(c)
+    fight.shots++
+    if (c.scan < 1) fight.blind++
+    if (cover) fight.softened++
     c.hp -= (c.scan >= 1 ? 30 : 15) * (cover ? 0.5 : 1) * (1 + 0.15 * state.refit.phasers) * quirk('damage')
     const destroyed = c.hp <= 0
     if (c.lance > 0) {
@@ -1279,7 +1300,7 @@ export function createEncounter(random = Math.random) {
     reset() {
       Object.assign(state, {
         mission: 1, assault: 0, owed: 0, met: null, heard: null, favor: null, secured: [], rounds: 0, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
-        checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0, hull: 100, shield: 100,
+        checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0, hull: 100, shield: 100, advice: null,
         shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3, tale: blank(),
       })
       system = HOME

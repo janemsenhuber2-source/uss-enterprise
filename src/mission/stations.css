@@ -802,6 +802,29 @@
   border-color: #7fd4ff;
   background: #1f4c6b;
 }
+/* After a defeat the advice is shown in every window. */
+#mission.fallen p:has(> #brief) {
+  display: block !important;
+}
+@media (max-width: 700px), (max-height: 700px) {
+  #mission.fallen #condition {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .captain #mission.fallen {
+    width: min(440px, calc(100% - 170px));
+  }
+}
+@media (max-height: 360px) {
+  .captain #mission.fallen > :first-child {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .captain #mission.fallen strong {
+    display: none;
+  }
+}
 #mixer {
   display: grid;
   gap: 8px;

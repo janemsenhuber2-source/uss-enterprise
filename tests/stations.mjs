@@ -167,7 +167,17 @@ await page.setViewportSize({ width: 1000, height: 640 })
   await sit('Tactical')
   await lock(false)
   await sit('Helm')
+  // A browser that refuses to lock again so soon is asked once more.
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.requestPointerLock = function () {
+      delete HTMLCanvasElement.prototype.requestPointerLock
+      return Promise.reject(new Error('Too soon'))
+    }
+  })
   await page.keyboard.press('e')
+  await page.waitForTimeout(100)
+  assert(!(await page.evaluate(() => !!document.pointerLockElement)))
+  await page.keyboard.press('w')
   await lock(true)
   await sit('Captain’s chair')
   await lock(false)
@@ -517,6 +527,27 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
       })
     })
     assert.deepEqual(lines, [true, true, true, true], 'The destination is readable at ' + width + 'x' + height)
+    const advice = await p.evaluate(() => {
+      const { stations, nav, warp, camera } = window.tour, { game } = stations, still = new camera.position.constructor()
+      return ['Captain’s chair', 'Tactical', 'Engineering 01'].map((seat) => {
+        game.reset()
+        warp.frame.system = 0
+        stations.tick(0.05, 30, still, true)
+        game.resume({ mission: 1, checkpoint: 'combat', there: true })
+        warp.frame.system = 1
+        stations.tick(0.05, 30, still, true)
+        nav.sit(seat)
+        Object.assign(game.state, { stage: 'lost', hull: 0, contacts: [], selected: null, advice: 'fire' })
+        stations.tick(0.3, 30, still, true)
+        const r = document.getElementById('mission').getBoundingClientRect()
+        const clear = ['console', 'course', 'tray', 'seat', 'pauseGame'].every((id) => {
+          const o = document.getElementById(id).getBoundingClientRect()
+          return !o.width || Math.min(r.right, o.right) - Math.max(r.left, o.left) <= 1 || Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) <= 1
+        })
+        return clear && document.getElementById('brief').getClientRects().length > 0 && document.getElementById('brief').textContent.includes('Phaser')
+      })
+    })
+    assert.deepEqual(advice, [true, true, true], 'Advice after a defeat is readable at ' + width + 'x' + height)
   }
   await phone.close()
 }

@@ -257,7 +257,7 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
     seated = null
     warp.command(false)
     stations.command(null)
-    if (lent) requestLook()
+    if (lent) requestLook(true)
     lent = false
     current = -1
     walking = true
@@ -402,16 +402,21 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
   // first gameplay gesture, without swallowing its normal action.
   let firstLook = true,
     waitingForGesture = false,
-    requestingLock = false
+    requestingLock = false,
+    returning = false
   const locked = () => document.pointerLockElement === canvas
   function fallback() {
     if (!requestingLock) return
     requestingLock = false
-    ui.notice('Drag to look around')
+    // A browser may refuse to lock again so soon. The next key asks once more.
+    waitingForGesture = returning
+    if (!returning) ui.notice('Drag to look around')
+    returning = false
   }
-  function requestLook() {
+  function requestLook(back = false) {
     waitingForGesture = false
     if (requestingLock || locked()) return
+    returning = back === true
     requestingLock = true
     unwanted = false
     if (!canvas.requestPointerLock) return fallback()
