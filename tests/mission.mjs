@@ -7,6 +7,7 @@ import { objective, createEncounter, drills, reading, HOME, SITE, holdRange, mis
 import { calls, favors } from '../src/mission/calls.js'
 import { advise, guideTexts } from '../src/mission/guide.js'
 import { farewells, summary } from '../src/mission/finale.js'
+import { createShapes } from '../src/mission/shapes.js'
 import { createJolt } from '../src/mission/jolt.js'
 import { createRadio, lines } from '../src/mission/radio.js'
 
@@ -675,6 +676,17 @@ for (const { text } of Object.values(quirks)) assert(source.includes("'" + text 
     }
     run(game, ship, () => state.stage !== 'combat', 90, beat)
     assert(!friend() && state.favor === null && game.drain().some((e) => e.type === 'parted'))
+  }
+  // Every caller has a ship of its own to show in the window.
+  {
+    const shapes = createShapes(), looks = new Set()
+    for (let seed = 1; seed < 60; seed++) {
+      const game = createEncounter(seeded(seed * 7919))
+      game.resume({ mission: 4, patrolling: true, wave: 1 })
+      game.surprise('hail')
+      for (const c of game.state.contacts) looks.add(c.look || c.kind)
+    }
+    assert(looks.size === 7 && [...looks].every((look) => shapes[look]), [...looks].join())
   }
   // A promise that still waits is not replaced by another one.
   for (let seed = 1; seed < 60; seed++) {

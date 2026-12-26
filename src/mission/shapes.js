@@ -506,10 +506,169 @@ export function createField(count = 70) {
   return mergeGeometries(list)
 }
 
+// An engine that points aft, with a glowing throat.
+function engine(list, x, y, z, size, color, glow = '#9fd8ff') {
+  list.push(
+    part(turned([[0.02, 1.1], [0.3, 0.95], [0.42, 0.5], [0.44, -0.6], [0.34, -0.95], [0.38, -1.1], [0.22, -0.95]], 24), color, (g) => g.rotateX(ahead).scale(size, size, size).translate(x, y, z), { plate: 0.22 }),
+    part(new T.CircleGeometry(0.28 * size, 20), glow, (g) => g.rotateY(Math.PI).translate(x, y, z - 0.98 * size), lit),
+  )
+}
+// The Osprey: a round belly full of goods, a tall fan to catch starlight and
+// lanterns that say the shop is open.
+function trader() {
+  const plum = '#6b3a52',
+    brass = '#b98f45',
+    cream = '#cdbf9f',
+    dark = '#36323a',
+    list = []
+  list.push(
+    part(turned([[0.02, 3.1], [0.4, 2.95], [0.86, 2.3], [1.24, 1.2], [1.36, 0], [1.26, -1.3], [0.9, -2.3], [0.5, -2.7], [0.02, -2.75]], 40), plum, (g) => g.rotateX(ahead).scale(1, 0.84, 1), { plate: 0.4 }),
+    part(box(1.1, 0.5, 1.5), cream, at(0, 1.12, 1.1), { plate: 0.26 }),
+    part(box(1.3, 0.1, 1.7), brass, at(0, 1.42, 1.05), { plate: 0.2 }),
+    part(tube(0.06, 0.09, 2.5, 10), brass, at(0, 2.2, -0.9)),
+    part(box(0.36, 0.3, 0.5), dark, at(0, 1.15, -0.9), { plate: 0.16 }),
+    part(ball(0.12), '#ff5140', at(0, 3.5, -0.9), beacon),
+  )
+  for (const z of [1.5, 0, -1.5]) list.push(part(ring(z ? 1.25 : 1.38, 0.06), brass, (g) => g.scale(1, 0.84, 1).translate(0, 0, z), { plate: 0.2 }))
+  for (let i = -1; i < 2; i++) list.push(part(box(0.24, 0.2, 0.05), '#ffe2a0', at(i * 0.34, 1.16, 1.87), lit))
+  // The fan: seven narrow blades around the top of the mast.
+  for (let i = -3; i < 4; i++)
+    list.push(
+      part(box(0.3, 2.1, 0.03), i % 2 ? '#27466e' : '#2f5688', (g) => g.translate(0, 1.45, 0).rotateZ(i * 0.27).translate(0, 1.9, -0.9), { plate: 0.13 }),
+      part(box(0.035, 2.3, 0.07), brass, (g) => g.translate(0, 1.3, 0).rotateZ(i * 0.27 + 0.135).translate(0, 1.9, -0.92)),
+    )
+  // Bales and crates hang along both sides, no two alike.
+  const goods = ['#8f5a2b', '#3d6b5c', '#a8893f', '#7a4a3a', '#54627a', '#96683a']
+  for (let i = 0; i < 6; i++) {
+    const x = i % 2 ? 1 : -1,
+      z = 1.05 - Math.floor(i / 2) * 1.05
+    list.push(part(i % 3 ? box(0.62, 0.66, 0.8) : tube(0.36, 0.36, 0.86, 18).rotateX(ahead), goods[i], (g) => g.rotateZ(x * 0.12).translate(x * 1.52, -0.3, z), { plate: 0.24 }))
+    list.push(part(box(0.05, 0.9, 0.06), dark, at(x * 1.4, 0.05, z)))
+    list.push(part(ball(0.1), '#ffc766', at(x * 1.42, 0.52, z - 0.5), lit))
+  }
+  for (const x of [-0.8, 0.8]) engine(list, x, -0.15, -2.5, 0.95, brass, '#ffb36b')
+  clad(list, 71, 12, 1.12, -1.9, 0.6, [dark, plum, brass], 0.2)
+  return list
+}
+// The Linnet: a tug with a docking collar and a flat bed of hull plates.
+function tender(blue = '#2d5c86', white = '#ccd2d6') {
+  const dark = '#3a4048',
+    orange = '#c9722e',
+    list = []
+  list.push(
+    part(box(1.9, 1.3, 1.8), white, at(0, 0.3, 2.5), { plate: 0.36 }),
+    part(box(1.94, 0.3, 1.84), blue, at(0, 0.02, 2.5), { plate: 0.3 }),
+    part(box(1.3, 0.55, 1), white, at(0, 1.2, 2.35), { plate: 0.26 }),
+    part(tube(0.6, 0.68, 0.5, 30), dark, (g) => g.rotateX(ahead).translate(0, 0.1, 3.6), { plate: 0.2 }),
+    part(ring(0.62, 0.09), orange, at(0, 0.1, 3.86), { plate: 0.16 }),
+    part(new T.CircleGeometry(0.42, 26), '#8fd6ff', at(0, 0.1, 3.87), beacon),
+    part(box(2.3, 0.26, 4), dark, at(0, -0.3, -0.4), { plate: 0.3 }),
+    part(box(2.1, 0.9, 1.1), white, at(0, 0.1, -2.8), { plate: 0.3 }),
+    part(box(2.14, 0.24, 1.14), blue, at(0, 0.1, -2.8), { plate: 0.3 }),
+    part(tube(0.03, 0.03, 0.9, 6), dark, at(0.45, 1.85, 2.1)),
+    part(ball(0.1), '#ff5140', at(0.45, 2.32, 2.1), beacon),
+  )
+  for (let i = -1; i < 2; i++) list.push(part(box(0.32, 0.24, 0.05), '#ffe2a0', at(i * 0.4, 1.24, 2.87), lit))
+  for (const x of [-1, 1]) {
+    engine(list, x * 0.7, 0.05, -3.3, 1, dark)
+    // Posts keep the load in place.
+    for (const z of [1.2, -0.4, -2]) list.push(part(box(0.1, 1.1, 0.12), orange, at(x * 1.12, 0.3, z)))
+    for (let i = 0; i < 6; i++) list.push(part(box(0.05, 0.08, 0.2), '#ffcf7a', at(x * 1.16, -0.3, 1.2 - i * 0.62), lit))
+  }
+  return list
+}
+function supply() {
+  const list = tender()
+  for (let i = 0; i < 7; i++) list.push(part(box(1.85 - (i % 3) * 0.1, 0.09, 2.7 - (i % 2) * 0.2), i % 2 ? '#8e979e' : '#a5adb2', at(((i % 3) - 1) * 0.05, -0.08 + i * 0.13, -0.4), { plate: 0.5 }))
+  for (const z of [0.4, -1.2]) list.push(part(box(2.05, 0.06, 0.12), '#c9722e', at(0, 0.8, z)))
+  return list
+}
+// The false one wears the same paint, badly. A tarpaulin hides the bed, and
+// folded cutters and an amber eye look out from under it.
+function impostor() {
+  const rust = '#7a3d24',
+    bone = '#a39880',
+    dark = '#26262b',
+    list = tender('#33556f', '#b3b3a8')
+  list.push(
+    part(tube(1.05, 1.05, 2.9, 7), '#5a5648', (g) => g.rotateX(ahead).scale(1, 0.75, 1).translate(0, 0.28, -0.45), { plate: 0.7 }),
+    part(ball(0.2), '#ffa531', at(0.62, 0.35, 1.06), lit),
+    part(box(0.9, 0.5, 0.04), rust, at(-0.45, 0.35, 3.41), { plate: 0.2 }),
+    part(box(0.04, 0.7, 0.9), rust, at(0.96, 0.45, 2.3), { plate: 0.2 }),
+    part(box(0.04, 0.5, 0.7), rust, at(-0.96, 0.6, 2.7), { plate: 0.2 }),
+    part(box(0.8, 0.04, 0.6), rust, at(0.1, 1.49, 2.4), { plate: 0.2 }),
+  )
+  for (const x of [-1, 1])
+    list.push(
+      part(ball(0.26), dark, at(x * 1.2, 0.2, -1.4)),
+      part(box(0.2, 0.22, 2.2), bone, (g) => g.rotateX(0.1).translate(x * 1.32, 0.2, -0.3), { plate: 0.2 }),
+      part(new T.ConeGeometry(0.13, 1, 4), '#c8ccd0', (g) => g.rotateX(ahead - 0.12).translate(x * 1.26, 0.18, 1.2)),
+      part(new T.ConeGeometry(0.13, 0.9, 4), '#c8ccd0', (g) => g.rotateX(ahead + 0.16).translate(x * 1.44, 0.06, 1.15)),
+    )
+  clad(list, 83, 9, 0.95, -1.8, 0.7, [rust, dark, bone], 0.24)
+  return list
+}
+// The Avocet: a white hull inside a ring of wards, every window lit.
+function hospital() {
+  const white = '#d5d8d6',
+    green = '#3f8f78',
+    dark = '#4a525a',
+    list = []
+  list.push(
+    part(turned([[0.02, 4.4], [0.36, 4.2], [0.66, 3.5], [0.8, 2.5], [0.8, -2.4], [0.66, -3.2], [0.4, -3.6], [0.02, -3.65]], 40), white, (g) => g.rotateX(ahead), { plate: 0.36 }),
+    part(turned([[0.82, 0.3], [0.84, 0.25], [0.84, -0.25], [0.82, -0.3]], 40), green, (g) => g.rotateX(ahead).translate(0, 0, 2.2), { plate: 0.3 }),
+    part(turned([[0.82, 0.16], [0.84, 0.12], [0.84, -0.12], [0.82, -0.16]], 40), green, (g) => g.rotateX(ahead).translate(0, 0, -1.9), { plate: 0.3 }),
+    part(turned([[2.05, 0.42], [2.5, 0.42], [2.58, 0.32], [2.58, -0.32], [2.5, -0.42], [2.05, -0.42], [2.05, 0.42]], 64), white, (g) => g.rotateX(ahead).translate(0, 0, 0.2), { plate: 0.34 }),
+    part(turned([[2.59, 0.1], [2.61, 0.08], [2.61, -0.08], [2.59, -0.1]], 64), green, (g) => g.rotateX(ahead).translate(0, 0, 0.2)),
+    part(ball(0.4), '#7fb6c9', (g) => g.scale(1, 0.7, 1.5).translate(0, 0.52, 3), { plate: 0.14 }),
+    part(tube(0.03, 0.03, 0.9, 6), dark, at(0, 1.2, -2.6)),
+    part(ball(0.12), '#8fffd8', at(0, 1.7, -2.6), beacon),
+  )
+  for (let i = 0; i < 4; i++) {
+    list.push(part(tube(0.17, 0.17, 1.4, 14), dark, (g) => g.translate(0, 1.4, 0.2).rotateZ((i * Math.PI) / 2 + Math.PI / 4), { plate: 0.18 }))
+    list.push(part(ball(0.13), '#8fffd8', (g) => g.translate(0, 2.62, 0.2).rotateZ((i * Math.PI) / 2 + Math.PI / 4), beacon))
+  }
+  for (let i = 0; i < 40; i++) list.push(part(box(0.2, 0.14, 0.05), '#ffe9bd', (g) => g.translate(0, 2.3, 0.64).rotateZ((i * Math.PI) / 20 + 0.08), lit))
+  for (const x of [-1, 1]) {
+    for (let i = 0; i < 12; i++) if (i < 4 || i > 6) list.push(part(box(0.05, 0.12, 0.2), '#ffe9bd', at(x * 0.8, 0.12, 2.9 - i * 0.44), lit))
+    list.push(part(box(0.9, 0.14, 0.7), dark, at(x * 0.9, -0.1, -2.7), { plate: 0.2 }))
+    engine(list, x * 1.4, -0.1, -2.8, 0.95, white)
+  }
+  return list
+}
+// Convoy Heron: four small ships that keep close together.
+function convoy() {
+  const list = []
+  const place = (parts, x, y, z, size) => {
+    for (const g of parts) list.push(g.scale(size, size, size).translate(x, y, z))
+  }
+  const boat = (hull, trim, long) => {
+    const parts = [
+      part(turned([[0.02, 1.9], [0.3, 1.7], [0.62, 0.9], [0.7, 0], [0.66, -1.2], [0.4, -1.6], [0.02, -1.62]], 26), hull, (g) => g.rotateX(ahead).scale(1, 0.8, long), { plate: 0.34 }),
+      part(box(0.6, 0.36, 0.8), trim, at(0, 0.62, 0.35 * long), { plate: 0.24 }),
+      part(box(0.4, 0.14, 0.05), '#ffe2a0', at(0, 0.66, 0.35 * long + 0.42), lit),
+      part(box(2.1, 0.09, 0.7), trim, at(0, -0.05, -0.8 * long), { plate: 0.24 }),
+      part(ball(0.1), '#ff5140', at(-1.05, 0, -0.8 * long), beacon),
+      part(ball(0.1), '#7dffb0', at(1.05, 0, -0.8 * long), beacon),
+    ]
+    for (const x of [-0.42, 0.42]) engine(parts, x, -0.1, -1.55 * long, 0.62, trim)
+    for (let i = 0; i < 4; i++) for (const x of [-1, 1]) parts.push(part(box(0.05, 0.1, 0.14), '#ffe2a0', at(x * 0.68, 0.1, 0.5 - i * 0.36), lit))
+    return parts
+  }
+  // The largest one leads, with tanks on its back.
+  const lead = boat('#5b6f86', '#c2a04e', 1.5)
+  for (const z of [-0.5, -1.5]) lead.push(part(tube(0.4, 0.4, 0.9, 20), '#a9552f', (g) => g.rotateX(ahead).translate(0, 0.72, z), { plate: 0.24 }))
+  place(lead, 0, 0.5, 2.1, 1.05)
+  place(boat('#4f7a5e', '#c9c3b4', 1), -2.6, -0.7, 0.2, 0.95)
+  place(boat('#8d5a3a', '#b9b2a0', 1.1), 2.5, -0.2, -0.7, 0.9)
+  place(boat('#7a7f86', '#3f6f8f', 0.95), 0.1, 1.4, -3, 0.85)
+  return list
+}
+
 export function createShapes() {
   // The one that changed sides has washed off its rust.
   const ally = () => drone('#2f6f6c', '#d6d2c2', '#7dffd0')
-  const shapes = Object.fromEntries(Object.entries({ drone, ally, buoy, freighter, veil, post, pod, cache, foundry, slag, mine, liner, dart, guardian, gunner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
+  const shapes = Object.fromEntries(Object.entries({ drone, ally, trader, supply, impostor, hospital, convoy, buoy, freighter, veil, post, pod, cache, foundry, slag, mine, liner, dart, guardian, gunner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
   shapes.core = shapes.foundry
   shapes.caller = shapes.freighter
   // An unscanned echo is only a glint until science knows what it is.

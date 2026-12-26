@@ -187,7 +187,7 @@ export function createOutside(scene) {
   }
   const shapes = createShapes()
   const weather = createWeather(root, onGlass, clip, solid)
-  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1, mine: 0.62, liner: 0.6, caller: 0.55, ally: 0.85 }
+  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1, mine: 0.62, liner: 0.6, caller: 0.74, ally: 0.85 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
   // The material is shared, so each hull sets its own damage as it is drawn.
   const sturdy = new Set(['drone', 'veil', 'foundry'])
@@ -376,7 +376,7 @@ export function createOutside(scene) {
   function travel(state, dt, t, sky, reduced) {
     const { c } = trip
     trip.t += dt
-    mover.geometry = shapes[c.kind]
+    mover.geometry = shapes[c.look || c.kind]
     mover.userData.harm = 0
     if (trip.aboard) {
       const k = Math.min(1, trip.t / 2.4)
@@ -475,7 +475,7 @@ export function createOutside(scene) {
           c = state.contacts[i]
         mesh.visible = !!c && !hidden && c.kind !== 'front'
         if (!mesh.visible) continue
-        mesh.geometry = shapes[c.role || c.kind]
+        mesh.geometry = shapes[c.look || c.role || c.kind]
         mesh.material = c.kind === 'veil' ? cloak : solid
         if (c.kind === 'veil') fade.value = c.fade
         mesh.scale.setScalar(size[c.kind])

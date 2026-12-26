@@ -615,7 +615,7 @@ export function createEncounter(random = Math.random) {
     if (state.call === 'distress' || state.call === 'probe') return
     const wreck = state.call === 'signal'
     const kind = { signal: 'wreck', deserter: 'ally' }[state.call] || 'caller'
-    state.selected = add(kind, calls[state.call].from, state.yaw + 0.25, wreck ? 5 : 4, 0.55, { fake: state.call === 'trap' }).id
+    state.selected = add(kind, calls[state.call].from, state.yaw + 0.25, wreck ? 5 : 4, 0.55, { fake: state.call === 'trap', look: kind === 'caller' ? (state.call === 'trap' ? 'impostor' : state.call) : undefined }).id
   }
   const affordable = (i) => state.hull > (calls[state.call]?.answers[i]?.costs ?? 0) + 5
   function answer(i) {
