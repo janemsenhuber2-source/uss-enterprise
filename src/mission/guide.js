@@ -30,6 +30,9 @@ export const guideTexts = Object.values(steps).flatMap((s) => (s.text ? s : Obje
 
 // How many shots are explained before the player is left to fight alone.
 const lessons = 2
+// Whoever keeps firing has read the offer to dodge and does not want it. Then
+// it stops covering the window.
+const offers = 2
 // here is the station or 'captain', off is the angle to the buoy.
 export function advise({ stage, mission, patrolling, shieldsUp, throttle, contacts, selected }, { here, destination, solution, off, shots, dodges, threat, running }) {
   if (mission !== 1 || patrolling || running) return null
@@ -49,7 +52,7 @@ export function advise({ stage, mission, patrolling, shieldsUp, throttle, contac
   if (stage === 'survey') return contacts.find((c) => c.id === selected)?.kind === 'buoy' ? steps.scan : steps.buoy
   if (stage === 'combat') {
     if (!shieldsUp) return steps.shields
-    if (shots >= lessons) return dodges ? null : steps.swap
+    if (shots >= lessons) return dodges || shots >= lessons + offers ? null : steps.swap
     return solution === 'Ready' ? steps.fire : steps.wait
   }
   if (stage === 'restore') return shieldsUp ? steps.lower : steps.tune

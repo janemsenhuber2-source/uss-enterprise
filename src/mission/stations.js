@@ -432,7 +432,10 @@ export function createStations(scene, room, ui, warp, reduced) {
   }
   function flight(core) {
     const off = game.angle(core)
-    const advice = Math.abs(off) < 1.6 ? (off > 0 ? 'Turn left' : 'Turn right') : state.throttle < 1 ? 'Give full thrust' : 'Keep going.'
+    const left = off > 0,
+      advice = Math.abs(off) < 1.6 ? (left ? 'Turn left' : 'Turn right')
+        : state.throttle < 1 ? 'Give full thrust'
+          : Math.abs(off) < 2.4 ? (left ? 'Keep turning left' : 'Keep turning right') : 'Keep going.'
     return say('Distance') + ' ' + km(game.range(core)) + ' ' + say('of') + ' ' + blastRange + ' km. ' + say(advice)
   }
   // Rewriting the same text would lay the page out again on every frame.

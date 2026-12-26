@@ -210,6 +210,10 @@ for (let seed = 1; seed <= 40; seed++) {
   assert.equal(objective(state).title, 'Scan the Foundry')
   // The hatch is the only way in. Drones are fair game while it is shut.
   const foundry = state.contacts[0]
+  // An open hatch calls to Tactical, but not away from a scan that has begun.
+  const goal = (change) => objective({ ...state, contacts: [{ ...foundry, ...change }] })
+  assert(goal({ open: true }).station === 'tactical' && goal({ open: true, scan: 0.3 }).station === 'science')
+  assert(goal({ open: true, scan: 0.3, hp: foundry.full - 1 }).station === 'tactical' && goal({ open: true, scan: 1 }).station === 'tactical')
   assert(foundry.kind === 'foundry' && !foundry.open && game.solution() === 'Hatch closed' && !game.fire())
   game.shields()
   ship.station = 'tactical'
@@ -230,10 +234,12 @@ for (let seed = 1; seed <= 40; seed++) {
   assert(state.contacts.length === 1 && state.contacts[0].kind === 'core')
   if (seed % 4 === 0) {
     // Staying put is fatal, but only costs another try.
-    run(game, ship, () => state.stage === 'lost', 43)
+    run(game, ship, () => state.stage === 'lost', 61)
     game.retry()
     assert(state.stage === 'escape' && state.hull === 100)
   }
+  // Every defeat buys a little time, except for those who want it hard.
+  assert(Math.abs(state.left - 48 - 4 * Math.min(3, state.defeats)) < 0.1)
   // Even normal engine power is enough for a pilot who reacts.
   while (state.power.engines > 2) game.setPower('engines', -1)
   ship.station = 'helm'
@@ -872,6 +878,7 @@ for (const text of guideTexts) assert(source.includes("'" + text + "'"), 'No Ger
   const later = (view) => asks({ stage: 'combat', shieldsUp: true }, { shots: 2, ...view })
   assert(later({ here: 'tactical' }) === 'swap' && later({ here: 'helm' }) === 'evade' && later({ here: 'helm', dodges: 1 }) === 'swap')
   assert(!later({ here: 'tactical', dodges: 1 }) && !later({ here: 'helm', dodges: 2 }) && !later({ here: 'science' }))
+  assert(later({ here: 'tactical', shots: 3 }) === 'swap' && !later({ here: 'tactical', shots: 4 }) && later({ here: 'helm', shots: 6 }) === 'evade')
   assert(asks({ stage: 'approach' }, { here: 'helm', off: -1 }) === 'left' && !asks({ stage: 'approach', throttle: 0.5 }, { here: 'helm' }))
   assert(!asks({ mission: 2 }) && !asks({ patrolling: true }) && !asks({}, { running: true }))
 }

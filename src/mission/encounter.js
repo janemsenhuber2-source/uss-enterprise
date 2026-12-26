@@ -77,6 +77,7 @@ const goals = {
 const sweep = { station: 'tactical', title: 'Clear the system', text: 'Drones ahead. Raise shields, pick a target and fire.' }
 const trail = { station: 'science', title: 'Find its trail', text: 'The Veil is hiding. Select it and hold the scan to pull it back into view.' }
 const survey = { station: 'science', title: 'Scan the Foundry', text: 'Its hatch is shut. Use the time: once it is scanned, every hit counts double.' }
+const begun = { ...survey, text: 'Finish the scan. After that every hit counts double.' }
 const caught = { station: 'engineering', title: 'Tear loose', text: 'Its crane holds the ship and drains the phasers. Set the engines to power 4 until it lets go.' }
 const theft = { station: 'tactical', title: 'Stop the thief', text: 'It is getting away with a container. Shoot it down before it is out of reach.' }
 const short = { station: null, title: 'Mission complete', text: 'The Marigold docked safely, one container short. A research station needs help next.' }
@@ -93,7 +94,10 @@ export const objective = ({ stage, drill: kind, replay, mission, patrolling, pow
   if (stage === 'combat' && contacts.some((c) => c.hidden)) return trail
   if (stage === 'combat' && contacts.some((c) => c.loot)) return theft
   if (stage === 'combat' && contacts.some((c) => c.grab)) return caught
-  if (stage === 'combat' && contacts.some((c) => c.kind === 'foundry' && c.scan < 1 && !c.open && c.hp === c.full)) return survey
+  // Nobody is called away from a scan that has begun, unless shots landed.
+  const foundry = stage === 'combat' && contacts.find((c) => c.kind === 'foundry' && c.scan < 1 && c.hp === c.full)
+  if (foundry && !foundry.open) return survey
+  if (foundry && foundry.scan > 0) return begun
   if (stage === 'complete' && mission === 2 && cargo < 3) return short
   if (patrolling && stage === 'combat') return contacts.some((c) => c.kind === 'foundry') ? goals[4].combat : kind ? drill : sweep
   if (stage === 'tow' && power.engines < 3) return { ...goals.tow, station: 'engineering' }
@@ -509,7 +513,8 @@ export function createEncounter(random = Math.random) {
     const core = add('core', 'Foundry', 0, 1, 0.55, { scan: 1 })
     Object.assign(core, foundry ? { x: foundry.x, y: foundry.y, h: foundry.h } : polar(state.yaw + 0.2, 7))
     state.selected = core.id
-    state.left = 42
+    // Enough for a pilot who follows the readout word by word.
+    state.left = state.level === 'hard' ? 42 : 48 + 4 * Math.min(3, state.defeats)
     state.checkpoint = 'escape'
     stage('escape')
   }
@@ -1328,7 +1333,7 @@ export function createEncounter(random = Math.random) {
   function assist() {
     if (state.drill || state.level === 'hard') return
     if (!state.patrolling && state.mission !== 4) return
-    if (fight.time < (fight.help || (state.patrolling ? 16 : 45))) return
+    if (fight.time < (fight.help || (state.patrolling ? 16 : Math.max(15, 45 - 15 * state.defeats)))) return
     const unknown = drones().filter((d) => d.scan < 1 && (state.patrolling || d.kind === 'foundry') && d.kind !== 'slag' && !d.hidden)
     const c = unknown.find((d) => d.kind === 'foundry') || unknown.find((d) => d.role === 'guardian') || unknown.find((d) => d.id === state.selected) || unknown[0]
     if (!c) return

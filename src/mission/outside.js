@@ -523,7 +523,7 @@ export function createOutside(scene) {
         hulls[i].visible = ships[i].visible = false
         mesh.visible = !!c && !hidden && c.kind !== 'front' && (!echo || (c.real && revealed(c))) && arrivals.braking(c.id) >= 0
         if (!mesh.visible) continue
-        const hurt = c.kind === 'core' ? 0.55 + 0.45 * (1 - state.left / 42) : sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
+        const hurt = c.kind === 'core' ? 0.55 + 0.45 * Math.max(0, 1 - state.left / 42) : sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
         if (skin) {
           const u = mesh.material.uniforms
           fleet.dress(mesh, skin)
