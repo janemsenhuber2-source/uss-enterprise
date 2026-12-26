@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { span } from '../layout.js'
 import { wrap } from './encounter.js'
+import { createShapes } from './shapes.js'
 
 // Contacts live in their own space beyond the bow, ten units per kilometer.
 // The painted sky is a pane of glass, so every vertex is pulled along its
@@ -23,157 +23,24 @@ const onGlass = /* glsl */ `
     pane=vec2(q.x/${(3.88 * span).toFixed(4)},(q.y-1.692)/1.29);
     return projectionMatrix*viewMatrix*vec4(q,1.);
   }
+  // The pane is curved, and a large face would cut across that curve and hide
+  // the smaller parts in front of it. So a hull lies on the flat plane that
+  // touches the pane at the middle of the ship.
+  vec4 flatGlass(vec3 p,vec3 middle){
+    vec4 usual=glass(p);
+    vec3 ray=p-cameraPosition, aim=middle-cameraPosition;
+    if(ray.z>-.5||aim.z>-.5) return usual;
+    float bend=${(0.49 / (3.94 * span) ** 2).toFixed(6)};
+    float rest=${(-5.19 * span).toFixed(4)};
+    float x0=clamp(cameraPosition.x+aim.x*(rest-cameraPosition.z)/aim.z,${(-3.94 * span).toFixed(4)},${(3.94 * span).toFixed(4)});
+    float slope=2.*bend*x0;
+    float base=rest+bend*x0*x0+.03+.05/(1.+length(ray)*.05);
+    float k=(base+slope*(cameraPosition.x-x0)-cameraPosition.z)/(ray.z-slope*ray.x);
+    if(k<=0.) return usual;
+    return projectionMatrix*viewMatrix*vec4(cameraPosition+ray*k,1.);
+  }
 `
 const clip = 'if(max(abs(pane.x),abs(pane.y))>1.) discard;'
-
-function part(geometry, color, glow = 0, place = () => {}) {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry
-  place(g)
-  g.computeVertexNormals()
-  const c = new T.Color(color)
-  const n = g.attributes.position.count
-  const tint = new Float32Array(n * 4)
-  for (let i = 0; i < n; i++) tint.set([c.r, c.g, c.b, glow], i * 4)
-  g.setAttribute('tint', new T.BufferAttribute(tint, 4))
-  g.deleteAttribute('uv')
-  return g
-}
-const box = (w, h, d) => new T.BoxGeometry(w, h, d)
-
-// A lopsided salvage craft: a cargo drum, a cutting arm and one offset engine.
-function droneShape() {
-  const rust = '#8d4a2c',
-    bone = '#b9ab8c',
-    dark = '#2c2a2e'
-  return mergeGeometries([
-    part(new T.CylinderGeometry(1, 1.15, 2.6, 7), rust, 0, (g) => g.rotateX(Math.PI / 2)),
-    part(new T.CylinderGeometry(1.22, 1.22, 0.34, 7), bone, 0, (g) => g.rotateX(Math.PI / 2).translate(0, 0, 0.4)),
-    part(new T.SphereGeometry(0.5, 8, 6), '#ffb13d', 1, (g) => g.translate(0, 0.25, 1.3)),
-    part(box(3.2, 0.3, 0.7), dark, 0, (g) => g.rotateZ(0.32).translate(1.7, 0.6, -0.2)),
-    part(new T.ConeGeometry(0.42, 2.8, 5), bone, 0, (g) => g.rotateX(Math.PI / 2).translate(3.1, 1.05, 0.9)),
-    part(box(1.9, 0.26, 0.5), dark, 0, (g) => g.rotateZ(-0.4).translate(-1.5, 0.4, -0.4)),
-    part(new T.CylinderGeometry(0.62, 0.46, 1.9, 9), rust, 0, (g) => g.rotateX(Math.PI / 2).translate(-2.4, 0.8, -0.5)),
-    part(new T.CylinderGeometry(0.4, 0.4, 0.12, 9), '#ff7a35', 1, (g) => g.rotateX(Math.PI / 2).translate(-2.4, 0.8, 0.5)),
-    part(box(0.2, 1.7, 1.1), bone, 0, (g) => g.rotateZ(0.2).translate(0.2, -1.5, -0.4)),
-  ])
-}
-// The buoy hangs a lantern in an open ring, with three long sail panels.
-function buoyShape() {
-  const list = [
-    part(new T.OctahedronGeometry(0.85), '#d9dde0'),
-    part(new T.TorusGeometry(2, 0.13, 6, 28), '#8b98a4'),
-    part(new T.CylinderGeometry(0.07, 0.07, 4.4, 6), '#b8c2ca'),
-    part(new T.SphereGeometry(0.24, 8, 6), '#7dffd0', 2, (g) => g.translate(0, 2.3, 0)),
-    part(new T.SphereGeometry(0.24, 8, 6), '#7dffd0', 2, (g) => g.translate(0, -2.3, 0)),
-  ]
-  for (let i = 0; i < 3; i++)
-    list.push(
-      part(box(0.95, 2.7, 0.08), '#28577d', 0, (g) => g.translate(0, 3.6, 0).rotateZ((i * Math.PI * 2) / 3 + 0.5)),
-      part(box(0.1, 1.7, 0.12), '#b8c2ca', 0, (g) => g.translate(0, 1.6, 0).rotateZ((i * Math.PI * 2) / 3 + 0.5)),
-    )
-  return mergeGeometries(list)
-}
-// A stubby freighter: a cab in front of mismatched cargo drums on one keel.
-function freighterShape() {
-  const list = [
-    part(box(0.5, 0.4, 7.4), '#5b6068'),
-    part(box(1.9, 1.5, 1.5), '#c9b26a', 0, (g) => g.translate(0, 0.5, 4)),
-    part(box(1.5, 0.3, 0.1), '#ffe9b0', 1, (g) => g.translate(0, 0.8, 4.78)),
-    part(new T.SphereGeometry(0.16, 6, 5), '#ff5140', 2, (g) => g.translate(0, 1.5, 4)),
-    part(box(2.6, 0.9, 1), '#4a4f57', 0, (g) => g.translate(0, 0, -3.8)),
-  ]
-  for (const x of [-0.85, 0.85])
-    list.push(part(new T.CylinderGeometry(0.36, 0.48, 0.9, 10), '#7e8790', 0, (g) => g.rotateX(Math.PI / 2).translate(x, 0, -4.6)))
-  const paint = ['#3f7f79', '#b5653a', '#8a8f94', '#3f7f79', '#c9b26a', '#b5653a']
-  for (let i = 0; i < 6; i++)
-    list.push(part(new T.CylinderGeometry(0.78, 0.78, 1.75, 10), paint[i], 0, (g) =>
-      g.rotateX(Math.PI / 2).translate(i % 2 ? 1 : -1, i % 3 ? 0.35 : 0.15, 2.1 - 2 * Math.floor(i / 2))))
-  return mergeGeometries(list)
-}
-// The Veil is one thin crescent around a lit slit, with uneven trailing quills.
-function veilShape() {
-  const outline = new T.Shape()
-  outline.moveTo(-5.2, -1.6)
-  outline.quadraticCurveTo(-3.4, 2.3, 0.4, 2.5)
-  outline.quadraticCurveTo(3.9, 2.1, 4.4, -0.7)
-  outline.quadraticCurveTo(2.4, 0.9, 0.2, 0.9)
-  outline.quadraticCurveTo(-2.7, 0.8, -5.2, -1.6)
-  const list = [
-    part(new T.ExtrudeGeometry(outline, { depth: 0.34, bevelEnabled: true, bevelSize: 0.22, bevelThickness: 0.2, bevelSegments: 2, curveSegments: 14 }), '#4b4168', 0,
-      (g) => g.translate(0, -1, 0).rotateX(0.35)),
-    part(box(1.9, 0.16, 0.2), '#d9a6ff', 1, (g) => g.rotateZ(0.05).translate(0.2, 0.55, 0.85)),
-    part(new T.SphereGeometry(0.42, 10, 7), '#f3e3ff', 1, (g) => g.translate(0.2, -0.35, 0.55)),
-  ]
-  for (const [x, length, lean] of [[-3.6, 2.6, 0.5], [-1.9, 3.6, 0.22], [1.6, 3.1, -0.16], [3.2, 1.9, -0.42]])
-    list.push(part(new T.ConeGeometry(0.17, length, 5), '#7f73a3', 0, (g) => g.rotateX(Math.PI).translate(0, -length / 2, 0).rotateZ(lean).translate(x, -0.3, 0)))
-  return mergeGeometries(list)
-}
-// Halden Post: labs strung along a mast, no two of the same size.
-function postShape() {
-  const list = [
-    part(new T.CylinderGeometry(0.16, 0.16, 8.6, 8), '#8d97a0'),
-    part(new T.CylinderGeometry(1.5, 1.25, 0.8, 16), '#c7ccd0', 0, (g) => g.translate(0, 1.6, 0)),
-    part(new T.CylinderGeometry(1.53, 1.53, 0.14, 16), '#ffd98a', 1, (g) => g.translate(0, 1.7, 0)),
-    part(new T.CylinderGeometry(0.8, 0.95, 1.3, 12), '#6f8794', 0, (g) => g.translate(0, 0.1, 0)),
-    part(new T.CylinderGeometry(2, 2, 0.3, 20), '#a9564a', 0, (g) => g.translate(0, -1.3, 0)),
-    part(new T.CylinderGeometry(1.1, 0.5, 1, 12), '#c7ccd0', 0, (g) => g.translate(0, -2, 0)),
-    part(new T.SphereGeometry(0.2, 8, 6), '#7dffd0', 2, (g) => g.translate(0, 4.4, 0)),
-    part(new T.ConeGeometry(0.9, 0.5, 14, 1, true), '#d8dde0', 0, (g) => g.rotateX(-1.1).translate(0.5, 3.2, 0.5)),
-  ]
-  for (const side of [-1, 1])
-    list.push(part(box(2.7, 0.07, 1), '#3b4f7a', 0, (g) => g.rotateX(0.4).translate(side * 2.6, 0.2, 0)))
-  return mergeGeometries(list)
-}
-// The Foundry: a smelter drum with a split hatch, one tall flue, a crane and
-// a tail of ore bins. The furnace behind the hatch lights up when it opens.
-function foundryShape() {
-  const iron = '#4c4a4d',
-    rust = '#8d4a2c',
-    bone = '#b9ab8c'
-  const list = [
-    part(new T.CylinderGeometry(2.3, 2.7, 3.4, 9, 1, true), iron, 0, (g) => g.rotateX(Math.PI / 2)),
-    part(new T.TorusGeometry(2.05, 0.34, 6, 9), bone, 0, (g) => g.translate(0, 0, 1.75)),
-    part(new T.CircleGeometry(2.4, 9), '#ff8a35', 2, (g) => g.translate(0, 0, 0.2)),
-    part(new T.CylinderGeometry(0.5, 0.75, 4.6, 7), rust, 0, (g) => g.rotateZ(-0.14).translate(-1.5, 3.4, -0.5)),
-    part(new T.CylinderGeometry(0.56, 0.56, 0.2, 7), '#ff8a35', 2, (g) => g.rotateZ(-0.14).translate(-1.19, 5.7, -0.5)),
-    part(box(4.4, 0.36, 0.5), bone, 0, (g) => g.rotateZ(0.22).translate(4, 1.5, 0.3)),
-    part(box(0.3, 1.9, 0.3), iron, 0, (g) => g.translate(6, 1.1, 0.3)),
-    part(box(1, 0.5, 0.8), rust, 0, (g) => g.translate(6, 0.1, 0.3)),
-    part(box(1.1, 0.22, 0.1), '#ffdf94', 1, (g) => g.translate(0.4, 2.1, 2.4)),
-    part(box(5.2, 0.5, 0.6), iron, 0, (g) => g.rotateZ(-0.08).translate(-4.4, -0.7, -0.6)),
-  ]
-  for (const side of [-1, 1])
-    list.push(part(box(0.5, 3.4, 0.3), rust, 0, (g) => g.rotateZ(side * 0.3).translate(side * 1.55, 0, 2.3)))
-  for (const [x, y, s, paint] of [[-3.4, -1.7, 1.5, rust], [-5.1, -1.5, 1.2, bone], [-6.5, -1.2, 1, rust], [-4.4, 0.4, 0.9, iron]])
-    list.push(part(box(s, s, s * 1.2), paint, 0, (g) => g.rotateY(0.2).translate(x, y, -0.6)))
-  return mergeGeometries(list)
-}
-// A pod with a stubby nose, one window and a folded drag sail.
-function podShape() {
-  return mergeGeometries([
-    part(new T.CylinderGeometry(0.5, 0.95, 1.7, 9), '#e0d6c3'),
-    part(new T.CylinderGeometry(0.98, 0.98, 0.3, 9), '#c2512f', 0, (g) => g.translate(0, -0.7, 0)),
-    part(new T.SphereGeometry(0.5, 9, 6), '#e0d6c3', 0, (g) => g.translate(0, 0.85, 0)),
-    part(new T.CircleGeometry(0.24, 12), '#ffdf94', 1, (g) => g.rotateX(-0.27).translate(0, 0.2, 0.76)),
-    part(box(1.9, 0.06, 0.7), '#c2512f', 0, (g) => g.rotateZ(0.35).translate(1.4, -0.5, 0)),
-    part(new T.SphereGeometry(0.13, 6, 5), '#ff5140', 2, (g) => g.translate(0, 1.42, 0)),
-  ])
-}
-// A strapped container with one corner torn open.
-function cacheShape() {
-  const list = [part(box(2.3, 1.5, 1.5), '#6d7f62'), part(box(0.7, 0.6, 0.6), '#2a2d2b', 0, (g) => g.rotateZ(0.5).translate(1.1, 0.7, 0.5))]
-  for (const x of [-0.7, 0.35]) list.push(part(box(0.16, 1.6, 1.6), '#d0c08a', 0, (g) => g.translate(x, 0, 0)))
-  list.push(part(box(0.3, 0.12, 0.05), '#ffd257', 1, (g) => g.translate(-0.15, 0.3, 0.78)))
-  return mergeGeometries(list)
-}
-function wreckShape() {
-  return mergeGeometries([
-    part(box(2.2, 0.2, 1.4), '#59636d', 0, (g) => g.rotateX(0.5)),
-    part(box(0.3, 2.6, 0.3), '#7e8890', 0, (g) => g.rotateZ(0.7).translate(1.4, 0.4, 0.3)),
-    part(new T.IcosahedronGeometry(0.6), '#4a4644', 0, (g) => g.translate(-1.7, 0.7, -0.4)),
-    part(new T.TetrahedronGeometry(0.7), '#6f5a48', 0, (g) => g.translate(0.2, -1.3, 0.8)),
-  ])
-}
 
 export function createOutside(scene) {
   const root = new T.Group()
@@ -183,25 +50,75 @@ export function createOutside(scene) {
   const solid = new T.ShaderMaterial({
     uniforms: { pulse },
     vertexShader: `
-      attribute vec4 tint;
-      varying vec4 paint; varying vec3 n, toEye;
+      attribute vec4 tint; attribute vec2 hull;
+      varying vec4 paint; varying vec2 build; varying vec3 n, toEye, shape, face;
       ${onGlass}
       void main(){
         vec3 p=(modelMatrix*vec4(position,1.)).xyz;
-        paint=tint; n=mat3(modelMatrix)*normal; toEye=cameraPosition-p;
-        gl_Position=glass(p);
+        paint=tint; build=hull; shape=position; face=normal;
+        n=mat3(modelMatrix)*normal; toEye=cameraPosition-p;
+        gl_Position=flatGlass(p,modelMatrix[3].xyz);
       }`,
     fragmentShader: `
       uniform float pulse;
-      varying vec4 paint; varying vec3 n, toEye; varying vec2 pane;
+      varying vec4 paint; varying vec2 build; varying vec3 n, toEye, shape, face; varying vec2 pane;
+      float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); }
+      float soft(vec2 p){
+        vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+      }
+      // Seams between plates, faded out before they get thinner than a pixel.
+      float seam(vec2 f,vec2 w,float wide){
+        vec2 d=min(f,1.-f);
+        vec2 s=smoothstep(vec2(0.),wide+w*1.2,d);
+        return min(s.x,s.y);
+      }
       void main(){
         ${clip}
-        vec3 N=normalize(n);
-        float key=max(0.,dot(N,normalize(vec3(-.62,.64,.46))));
-        float rim=pow(1.-abs(dot(N,normalize(toEye))),3.);
-        vec3 c=paint.rgb*(.1+1.25*key)+vec3(.16,.27,.38)*rim*.5;
-        float glow=paint.a>1.5?pulse:paint.a;
-        c=mix(c,paint.rgb*(.25+2.2*glow),step(.5,paint.a));
+        vec3 N=normalize(n), V=normalize(toEye);
+        if(dot(N,V)<0.) N=-N;
+        float ndv=max(0.,dot(N,V));
+        vec3 c;
+        if(paint.a>.5){
+          float glow=paint.a>1.5?pulse:paint.a;
+          c=paint.rgb*max(.02,.25+1.9*glow)*(.55+.6*ndv)+vec3(1.,.93,.82)*max(0.,glow)*pow(ndv,5.)*.55;
+          if(build.y>0.){
+            // A furnace: white at the heart, red and mottled toward its wall.
+            float r=length(shape.xy)/build.y;
+            float heat=(1.-.85*smoothstep(.05,1.,r))*(.65+.6*soft(shape.xy*2.3+pulse*3.))*max(.05,.1+glow);
+            c=vec3(1.7,.42,.09)*heat+vec3(1.,.75,.4)*pow(heat,3.)*.5;
+          }
+        }else{
+          // Flat plates in the coordinates of the ship, from its nearest side.
+          vec3 a=abs(face);
+          vec2 q=a.x>a.y&&a.x>a.z?shape.zy:a.y>a.z?shape.xz:shape.xy;
+          vec2 u=q/build.x;
+          vec2 w=fwidth(q/build.x);
+          float near=1.-smoothstep(.22,.8,max(w.x,w.y));
+          u=u*.62+.31;
+          vec2 cell=floor(u);
+          float id=hash(cell);
+          float line=seam(fract(u),w,.018);
+          if(id>.45) line=min(line,.5+.5*seam(fract(u*(id>.72?vec2(2.,1.):vec2(1.,3.))),w*3.,.03));
+          float wear=soft(q*1.7+7.)*.6+soft(q*6.3)*.4;
+          vec3 base=paint.rgb*mix(1.,(.88+.2*id)*(.66+.34*line),near);
+          base*=.62+.62*wear;
+          float gloss=mix(.35,.15+.7*hash(cell+17.),near)*(.4+.8*wear);
+          vec3 L=normalize(vec3(-.62,.56,.55)), back=normalize(vec3(.66,.24,-.71));
+          float key=max(0.,dot(N,L));
+          vec3 H=normalize(L+V);
+          float sheen=pow(max(0.,dot(N,H)),14.+70.*gloss)*gloss*(1.+2.*gloss);
+          float edge=pow(1.-ndv,4.);
+          vec3 sky=mix(vec3(.012,.02,.04),vec3(.05,.085,.15),N.y*.5+.5);
+          c=base*(sky*1.7+vec3(1.62,1.5,1.34)*key)+vec3(1.,.93,.82)*sheen*step(.001,key)*.8;
+          c+=(base*.7+.05)*vec3(.24,.44,.82)*max(0.,dot(N,back))*.9;
+          c+=vec3(.12,.22,.36)*edge*.55;
+          if(build.y>0.&&hash(floor(u*vec2(4.,2.))+31.)<build.y&&abs(face.y)<.75&&near>.05){
+            vec2 f=abs(fract(u*vec2(4.,2.))-.5);
+            float pane2=(1.-smoothstep(.2,.2+w.x*3.+.03,f.x))*(1.-smoothstep(.16,.16+w.y*2.+.03,f.y));
+            c=mix(c,vec3(1.,.8,.48)*(.75+.7*hash(floor(u*vec2(4.,2.)))),pane2*near);
+          }
+        }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
@@ -230,11 +147,7 @@ export function createOutside(scene) {
     root.add(mesh)
     return mesh
   }
-  const shapes = { drone: droneShape(), buoy: buoyShape(), wreck: wreckShape(), freighter: freighterShape(), veil: veilShape(), post: postShape(), pod: podShape(), cache: cacheShape(), foundry: foundryShape() }
-  shapes.core = shapes.foundry
-  // An unscanned echo is only a glint until science knows what it is.
-  shapes.marker = part(new T.TorusGeometry(2.2, 0.1, 5, 32), '#7dffd0', 1)
-  shapes.echo = part(new T.OctahedronGeometry(0.5), '#9fdcff', 1)
+  const shapes = createShapes()
   const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
 

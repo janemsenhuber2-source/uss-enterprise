@@ -290,7 +290,7 @@ export function createEncounter(random = Math.random) {
     if (state.left) return
     if (state.stage === 'escape') {
       state.hull = 0
-      emit('battered')
+      emit('battered', { blast: true })
       return lose()
     }
     if (state.stage === 'pod') return settle('pod', 'toolate')
@@ -341,9 +341,14 @@ export function createEncounter(random = Math.random) {
         return stage('complete')
       }
     }
-    if (state.stage === 'complete') return populate(at)
-    if (state.stage === 'return') {
+    // A disabled ship is towed clear and repaired before it flies on.
+    if (state.stage === 'lost') {
+      state.hull = state.shield = 100
+      state.charge = 1
+    }
+    if (state.stage === 'complete' || state.stage === 'return') {
       state.contacts = []
+      state.selected = null
       return
     }
     populate(at)
@@ -436,7 +441,10 @@ export function createEncounter(random = Math.random) {
     if (state.shieldsUp) state.shield = Math.max(0, state.shield - 12)
     for (const d of drones()) {
       if (d.kind === 'drone') d.cool += 2.5
-      else if (d.lance > 0) d.lance = 0
+      else if (d.kind === 'veil') {
+        d.lance = 0
+        d.wait = Math.max(d.wait, 2.5)
+      }
     }
     emit('pulse')
   }

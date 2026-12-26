@@ -141,7 +141,7 @@ const de = {
   'Time left:': 'Noch', 'Escape pod': 'Rettungskapsel', 'Sealed container': 'Versiegelter Container', 'Plasma front': 'Plasmafront',
   'Sealed from outside. The scan will tell.': 'Von außen versiegelt. Der Scan zeigt mehr.', 'Empty.': 'Leer.', 'One person on board, awake.': 'Eine Person an Bord, bei Bewusstsein.', 'Charged plasma, wider than any detour.': 'Geladenes Plasma, zu breit für jeden Umweg.',
   'Pod on board': 'Kapsel an Bord', 'The engineer brings a refit': 'Ein Umbau kommt dazu', 'Another ship picked up the pod': 'Ein anderes Schiff hat die Kapsel geborgen', 'Spare parts': 'Ersatzteile', 'Hull repaired': 'Hülle repariert',
-  'Plasma front passed': 'Plasmafront vorbei', 'Shields charged': 'Schilde geladen', 'Hull damaged': 'Hülle beschädigt',
+  'Caught in the blast': 'Von der Explosion erfasst', 'Plasma front passed': 'Plasmafront vorbei', 'Shields charged': 'Schilde geladen', 'Hull damaged': 'Hülle beschädigt',
   'Choose a refit': 'Wähle einen Umbau', 'Refit installed': 'Umbau fertig', 'Phasers': 'Phaser', 'Crew': 'Crew', 'Hit 15% harder': 'Treffen 15 % härter', 'Take 12% less damage': 'Schlucken 12 % mehr Schaden', 'Work 25% faster': 'Arbeitet 25 % schneller',
   'Patrol': 'Patrouille', 'Set a course to any system beyond Sol and clear it of drones.': 'Setz Kurs auf ein System außerhalb von Sol und räume dort mit den Drohnen auf.',
   'Ship disabled': 'Schiff außer Gefecht', 'The hull gave way. Take another run at it.': 'Die Hülle hat nachgegeben. Versuch es noch einmal.',

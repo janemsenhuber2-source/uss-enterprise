@@ -1,0 +1,316 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+
+// Every ship outside is one merged geometry. Each part carries its color, how
+// it glows (0 matte, 1 steady, 2 with the pulse of the scene), the size of its
+// hull plates and how many of them have lit windows.
+function part(geometry, color, place = () => {}, { glow = 0, plate = 0.5, windows = 0 } = {}) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry
+  place(g)
+  const c = new T.Color(color)
+  const n = g.attributes.position.count
+  const tint = new Float32Array(n * 4),
+    hull = new Float32Array(n * 2)
+  for (let i = 0; i < n; i++) {
+    tint.set([c.r, c.g, c.b, glow], i * 4)
+    hull.set([plate, windows], i * 2)
+  }
+  g.setAttribute('tint', new T.BufferAttribute(tint, 4))
+  g.setAttribute('hull', new T.BufferAttribute(hull, 2))
+  g.deleteAttribute('uv')
+  return g
+}
+const lit = { glow: 1 },
+  beacon = { glow: 2 }
+const box = (w, h, d) => new T.BoxGeometry(w, h, d)
+const tube = (top, bottom, length, sides = 28, open = false) => new T.CylinderGeometry(top, bottom, length, sides, 1, open)
+const ball = (r) => new T.SphereGeometry(r, 18, 12)
+const ring = (r, thick, sides = 40) => new T.TorusGeometry(r, thick, 8, sides)
+const at = (x, y, z) => (g) => g.translate(x, y, z)
+const ahead = Math.PI / 2
+// Turned profiles, from [radius, height] pairs, standing along y.
+const turned = (points, sides = 30) => new T.LatheGeometry(points.map(([r, y]) => new T.Vector2(r, y)), sides)
+function seeded(n) {
+  return () => ((n = (n * 16807) % 2147483647) - 1) / 2147483646
+}
+// A pipe that bends through the given points.
+const pipe = (r, ...points) => new T.TubeGeometry(new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))), 14, r, 7)
+// Hatches, tanks and housings bolted around a drum that lies along z.
+function clad(list, seed, count, radius, from, to, colors, size = 0.3) {
+  const random = seeded(seed)
+  for (let i = 0; i < count; i++) {
+    const turn = random() * Math.PI * 2,
+      z = from + (to - from) * random(),
+      w = size * (0.5 + random()),
+      l = size * (0.6 + 1.5 * random()),
+      h = size * (0.25 + 0.45 * random())
+    const shape = random() < 0.3 ? tube(w * 0.4, w * 0.4, l, 10).rotateX(ahead) : box(w, h, l)
+    list.push(part(shape, colors[i % colors.length], (g) => g.translate(0, radius + h * 0.3, z).rotateZ(turn), { plate: 0.2 }))
+  }
+}
+
+// A lopsided salvage craft: a cargo drum, a cutting arm and one offset engine.
+function drone() {
+  const rust = '#7a3d24',
+    bone = '#a39880',
+    dark = '#26262b',
+    list = []
+  list.push(
+    part(turned([[0.01, -1.55], [0.8, -1.5], [1.12, -1.1], [1.15, 0.9], [0.98, 1.18], [0.72, 1.24], [0.68, 1.05]]), rust, (g) => g.rotateX(ahead), { plate: 0.42 }),
+    part(ring(1.17, 0.09), bone, at(0, 0, 0.42), { plate: 0.25 }),
+    part(ring(1.17, 0.09), bone, at(0, 0, -0.75), { plate: 0.25 }),
+    // The eye sits deep in its socket behind three guard bars.
+    part(tube(0.72, 0.66, 0.36, 24, true), dark, (g) => g.rotateX(ahead).translate(0, 0, 1.08)),
+    part(ball(0.52), '#ffa531', at(0, 0, 0.92), lit),
+    part(tube(0.42, 0.42, 1.7), bone, (g) => g.rotateX(ahead).translate(-0.5, 1.1, -0.2), { plate: 0.3 }),
+  )
+  for (const turn of [0.2, 2.3, 4.4])
+    list.push(part(box(0.09, 0.8, 0.1), dark, (g) => g.translate(0, 0.42, 1.34).rotateZ(turn)))
+  // The arm: shoulder, two beams, a piston, and a pair of cutting jaws.
+  list.push(
+    part(ball(0.4), dark, at(1.15, 0.45, 0)),
+    part(box(1.5, 0.3, 0.34), bone, (g) => g.rotateZ(0.5).translate(1.85, 0.85, 0), { plate: 0.24 }),
+    part(tube(0.24, 0.24, 0.5, 16), dark, (g) => g.rotateX(ahead).translate(2.5, 1.2, 0)),
+    part(box(0.26, 0.26, 1.7), bone, (g) => g.rotateX(0.18).translate(2.5, 1.05, 0.85), { plate: 0.24 }),
+    part(tube(0.07, 0.07, 1.4, 8), '#c8ccd0', (g) => g.rotateZ(-1.0).translate(1.85, 1.2, 0.14)),
+    part(new T.ConeGeometry(0.17, 1.1, 4), '#c8ccd0', (g) => g.rotateX(ahead - 0.14).translate(2.34, 0.92, 2.1)),
+    part(new T.ConeGeometry(0.17, 0.9, 4), '#c8ccd0', (g) => g.rotateX(ahead + 0.2).translate(2.68, 0.82, 2)),
+    part(ball(0.09), '#ff5a2a', at(2.5, 1.2, 1.72), lit),
+  )
+  // The engine hangs on an outrigger, balanced by nothing at all.
+  list.push(
+    part(box(1.5, 0.22, 0.42), dark, (g) => g.rotateZ(-0.36).translate(-1.6, 0.45, -0.3)),
+    part(pipe(0.06, [-0.9, 0.7, 0.2], [-1.5, 1, 0.1], [-2.2, 1.1, -0.2]), '#b06a3a'),
+    part(turned([[0.36, -1], [0.62, -0.8], [0.64, 0.25], [0.5, 0.7], [0.42, 0.72], [0.4, 0.5]], 24), rust, (g) => g.rotateX(ahead).translate(-2.45, 0.85, -0.4), { plate: 0.3 }),
+    part(tube(0.4, 0.4, 0.06, 24), '#ff6d28', (g) => g.rotateX(ahead).translate(-2.45, 0.85, 0.16), lit),
+    part(box(0.12, 1.5, 0.9), bone, (g) => g.rotateZ(0.2).translate(0.25, -1.7, -0.4), { plate: 0.3 }),
+    part(box(0.5, 0.12, 1.1), rust, (g) => g.rotateZ(0.2).translate(0.4, -2.42, -0.4), { plate: 0.3 }),
+  )
+  clad(list, 11, 15, 1.12, -1, 0.75, [dark, bone, rust], 0.3)
+  return list
+}
+// The buoy hangs a lantern in an open ring, with three long sail panels.
+function buoy() {
+  const pale = '#c9ced2',
+    grey = '#737f8a'
+  const list = [
+    part(new T.OctahedronGeometry(0.78), pale, () => {}, { plate: 0.3 }),
+    part(ring(0.62, 0.07), grey, (g) => g.rotateX(ahead)),
+    part(ring(2, 0.11, 72), grey, () => {}, { plate: 0.3 }),
+    part(ring(2, 0.045, 72), pale, at(0, 0, 0.17)),
+    part(ring(2, 0.045, 72), pale, at(0, 0, -0.17)),
+    part(tube(0.06, 0.06, 4.4, 10), pale),
+    part(ball(0.2), '#7dffd0', at(0, 2.32, 0), beacon),
+    part(ball(0.2), '#7dffd0', at(0, -2.32, 0), beacon),
+    part(tube(0.24, 0.3, 0.24, 16), grey, at(0, 2.08, 0)),
+    part(tube(0.3, 0.24, 0.24, 16), grey, at(0, -2.08, 0)),
+    // The dish that lost its aim.
+    part(turned([[0.02, 0], [0.3, 0.05], [0.55, 0.2], [0.68, 0.4]]), pale, (g) => g.rotateX(1.2).translate(0.2, 0.1, 0.75), { plate: 0.25 }),
+    part(tube(0.02, 0.02, 0.6, 6), grey, (g) => g.rotateX(1.2).translate(0.2, 0, 1.0)),
+  ]
+  for (let i = 0; i < 3; i++) {
+    const turn = (i * Math.PI * 2) / 3 + 0.5
+    const swing = (x, y, z) => (g) => g.translate(x, y, z).rotateZ(turn)
+    list.push(part(box(0.12, 1.5, 0.12), pale, swing(0, 1.4, 0)), part(tube(0.1, 0.1, 1, 12), grey, (g) => g.rotateZ(ahead).translate(0, 2.2, 0).rotateZ(turn)))
+    for (let j = 0; j < 4; j++) list.push(part(box(0.96, 0.62, 0.05), '#1d4a78', swing(0, 2.62 + j * 0.68, 0), { plate: 0.16 }))
+    for (const x of [-0.5, 0.5]) list.push(part(box(0.04, 2.8, 0.08), pale, swing(x, 3.6, 0)))
+  }
+  for (let i = 0; i < 9; i++) {
+    const turn = (i / 9) * Math.PI * 2
+    list.push(part(box(0.3, 0.2, 0.44), i % 3 ? grey : pale, (g) => g.translate(0, 2.02, 0).rotateZ(turn), { plate: 0.2 }))
+  }
+  return list
+}
+// A stubby freighter: a cab in front of mismatched cargo drums on one keel.
+function freighter() {
+  const keel = '#4c5159',
+    grey = '#6d757d',
+    list = []
+  list.push(
+    part(box(0.5, 0.36, 7.4), keel, () => {}, { plate: 0.3 }),
+    part(box(1.9, 1.15, 1.5), '#b59a50', at(0, 0.4, 4), { plate: 0.34 }),
+    part(box(1.5, 0.42, 1.15), '#d0c7ae', at(0, 1.15, 3.85), { plate: 0.3 }),
+    part(box(1.94, 0.12, 1.54), keel, at(0, 0.02, 4)),
+    part(box(0.95, 0.5, 0.5), grey, at(0, 0.1, 4.95), { plate: 0.22 }),
+    part(tube(0.03, 0.03, 0.9, 6), grey, at(-0.5, 1.7, 3.6)),
+    part(tube(0.03, 0.03, 0.6, 6), grey, at(0.4, 1.6, 3.5)),
+    part(ball(0.12), '#ff5140', at(-0.5, 2.15, 3.6), beacon),
+    part(box(2.5, 0.8, 1), keel, at(0, 0, -3.8), { plate: 0.28 }),
+    part(box(1.4, 0.5, 0.8), grey, at(0, 0.6, -3.8), { plate: 0.22 }),
+  )
+  for (let i = -2; i < 3; i++) list.push(part(box(0.3, 0.26, 0.06), '#ffe2a0', at(i * 0.34, 0.62, 4.77), lit))
+  for (const x of [-0.85, 0.85]) {
+    list.push(part(turned([[0.3, 0.5], [0.42, 0.3], [0.36, 0], [0.5, -0.5], [0.44, -0.5], [0.3, -0.1]], 22), grey, (g) => g.rotateX(ahead).translate(x, 0, -4.5), { plate: 0.2 }))
+    list.push(part(box(0.1, 0.1, 7), grey, at(x * 0.4, -0.24, -0.1)))
+    list.push(part(pipe(0.05, [x, 0.3, 3.2], [x * 2.05, 0.2, 1.4], [x * 2.05, 0.2, -1.6], [x, 0.2, -3.3]), '#a8743c'))
+  }
+  const paint = ['#2f6661', '#94502c', '#747a80', '#35706a', '#b09a55', '#8f4c2b']
+  for (let i = 0; i < 6; i++) {
+    const x = i % 2 ? 1 : -1,
+      y = i % 3 ? 0.35 : 0.15,
+      z = 2.1 - 2 * Math.floor(i / 2)
+    list.push(part(turned([[0.02, -0.9], [0.5, -0.88], [0.74, -0.76], [0.78, -0.6], [0.78, 0.6], [0.74, 0.76], [0.5, 0.88], [0.02, 0.9]]), paint[i], (g) => g.rotateX(ahead).translate(x, y, z), { plate: 0.36 }))
+    for (const dz of [-0.45, 0.45]) list.push(part(ring(0.79, 0.045, 30), keel, at(x, y, z + dz)))
+    list.push(part(box(0.24, 0.12, 0.5), grey, at(x, y + 0.82, z), { plate: 0.15 }))
+  }
+  return list
+}
+// The Veil is one thin crescent around a lit slit, with uneven trailing quills.
+function veil() {
+  const skin = '#352c50',
+    list = []
+  const crescent = (s, depth, z, color, options) => {
+    const o = new T.Shape()
+    o.moveTo(-5.2 * s, -1.6 * s)
+    o.quadraticCurveTo(-3.4 * s, 2.3 * s, 0.4 * s, 2.5 * s)
+    o.quadraticCurveTo(3.9 * s, 2.1 * s, 4.4 * s, -0.7 * s)
+    o.quadraticCurveTo(2.4 * s, 0.9, 0.2 * s, 0.9)
+    o.quadraticCurveTo(-2.7 * s, 0.8, -5.2 * s, -1.6 * s)
+    return part(new T.ExtrudeGeometry(o, { depth, bevelEnabled: true, bevelSize: 0.16, bevelThickness: 0.2, bevelSegments: 4, curveSegments: 26 }), color, (g) => g.translate(0, -1, z).rotateX(0.35), options)
+  }
+  list.push(
+    crescent(1, 0.2, 0, skin, { plate: 0.55 }),
+    crescent(0.82, 0.24, 0.24, '#463a69', { plate: 0.34 }),
+    // The slit follows the hull and ends in a bright lens.
+    part(pipe(0.05, [-2.6, 0.62, 0.93], [-1.2, 1.12, 1.08], [0.3, 1.24, 1.12], [1.9, 1.02, 1.04], [2.9, 0.5, 0.9]), '#c184ff', () => {}, lit),
+    part(tube(0.52, 0.62, 0.5), '#221b38', (g) => g.rotateX(ahead).translate(0.2, 0.5, 0.75), { plate: 0.2 }),
+    part(ring(0.5, 0.06), '#8d7bb8', at(0.2, 0.5, 1)),
+    part(ball(0.34), '#d8b4ff', at(0.2, 0.5, 0.9), lit),
+  )
+  for (const [x, y, length, lean] of [[-4.1, -1, 1.7, 0.62], [-3.4, -0.5, 2.9, 0.48], [-2.2, -0.15, 3.9, 0.24], [-1.1, 0, 2.1, 0.1], [1.4, 0, 3.3, -0.12], [2.4, -0.15, 2.3, -0.28], [3.4, -0.5, 1.6, -0.46]]) {
+    list.push(part(new T.ConeGeometry(0.12, length, 9), '#6a5f8c', (g) => g.rotateX(Math.PI).translate(0, -length / 2, 0).rotateZ(lean).translate(x, y, 0.1), { plate: 0.3 }))
+    list.push(part(ball(0.19), skin, at(x, y, 0.1)))
+  }
+  return list
+}
+// Halden Post: labs strung along a mast, no two of the same size.
+function post() {
+  const pale = '#b9bfc3',
+    slate = '#5b717e',
+    dark = '#4a525a'
+  const list = [
+    part(tube(0.13, 0.13, 8.6, 14), dark, () => {}, { plate: 0.25 }),
+    part(turned([[0.2, 1], [1.1, 1.12], [1.42, 1.3], [1.5, 1.5], [1.5, 1.82], [1.36, 2], [0.7, 2.14], [0.2, 2.16]], 44), pale, () => {}, { plate: 0.26, windows: 0.5 }),
+    part(turned([[0.3, -0.62], [0.88, -0.55], [0.92, 0.5], [0.72, 0.78], [0.3, 0.8]], 34), slate, () => {}, { plate: 0.26, windows: 0.3 }),
+    part(turned([[0.4, -1.5], [1.9, -1.46], [2, -1.36], [2, -1.22], [1.86, -1.14], [0.4, -1.08]], 56), '#84443a', () => {}, { plate: 0.32, windows: 0.24 }),
+    part(turned([[0.12, -2.7], [0.34, -2.62], [0.6, -2.3], [1.04, -1.62], [0.9, -1.5]], 34), pale, () => {}, { plate: 0.28, windows: 0.2 }),
+    part(ball(0.13), '#7dffd0', at(0, 4.36, 0), beacon),
+    part(ball(0.1), '#ff5140', at(0, -4.34, 0), beacon),
+    part(turned([[0.02, 0], [0.34, 0.05], [0.62, 0.2], [0.78, 0.42]]), '#c9ced2', (g) => g.rotateX(1.15).translate(0.35, 3.1, 0.35), { plate: 0.25 }),
+    part(tube(0.02, 0.02, 0.55, 6), dark, (g) => g.rotateX(1.15).translate(0.35, 3, 0.62)),
+    part(tube(0.42, 0.42, 1.1, 24), slate, (g) => g.rotateZ(ahead).translate(1.35, 0.15, 0.2), { plate: 0.2, windows: 0.4 }),
+    part(ring(0.44, 0.05), pale, (g) => g.rotateY(ahead).translate(1.9, 0.15, 0.2)),
+  ]
+  for (const side of [-1, 1]) {
+    list.push(part(box(1.5, 0.08, 0.08), dark, at(side * 1.6, 2.75, 0)))
+    for (let i = 0; i < 4; i++)
+      list.push(part(box(0.56, 0.04, 1.3), '#22406e', (g) => g.rotateX(0.55).translate(side * (1.15 + i * 0.62), 2.75, 0), { plate: 0.15 }))
+  }
+  for (let i = 0; i < 8; i++) {
+    const turn = (i / 8) * Math.PI * 2
+    list.push(part(box(0.16, 0.24, 0.4), i % 3 ? pale : dark, (g) => g.translate(0, -1.05, 1.2).rotateY(turn), { plate: 0.14 }))
+  }
+  return list
+}
+// A pod with a stubby nose, one window and a folded drag sail.
+function pod() {
+  const shell = '#cfc4ae',
+    red = '#a3401f',
+    dark = '#3b3a3c'
+  const list = [
+    part(turned([[0.02, -1.02], [0.7, -0.98], [0.96, -0.78], [0.97, -0.5], [0.8, 0.2], [0.56, 0.8], [0.3, 1.1], [0.02, 1.2]], 36), shell, () => {}, { plate: 0.28 }),
+    part(turned([[0.99, -0.82], [1.01, -0.76], [1.0, -0.56], [0.97, -0.5]], 36), red, () => {}, { plate: 0.24 }),
+    part(turned([[0.5, -1.32], [0.4, -1.1], [0.3, -0.95]], 24), dark, () => {}, { plate: 0.2 }),
+    part(ring(0.3, 0.06, 28), dark, (g) => g.rotateX(-0.32).translate(0, 0.22, 0.79)),
+    part(new T.CircleGeometry(0.28, 24), '#ffd98a', (g) => g.rotateX(-0.32).translate(0, 0.22, 0.8), lit),
+    part(ball(0.1), '#ff5140', at(0, 1.27, 0), beacon),
+    part(box(0.3, 0.12, 0.2), dark, (g) => g.rotateZ(0.35).translate(0.95, -0.55, 0)),
+  ]
+  for (let i = 0; i < 4; i++) list.push(part(box(0.44, 0.035, 0.66), red, (g) => g.rotateX(i % 2 ? 0.22 : -0.22).translate(1.2 + i * 0.4, 0, 0).rotateZ(0.35).translate(0, -0.95, 0), { plate: 0.2 }))
+  for (const turn of [0.9, 2.5, 4.4]) list.push(part(tube(0.09, 0.13, 0.3, 12), dark, (g) => g.translate(0, -0.95, 0.72).rotateY(turn)))
+  return list
+}
+// A strapped container with one corner torn open.
+function cache() {
+  const shell = '#55664c',
+    strap = '#a3946a',
+    dark = '#232624'
+  const list = [
+    part(box(2.3, 1.42, 1.42), shell, () => {}, { plate: 0.34 }),
+    part(box(0.66, 0.6, 0.6), dark, (g) => g.rotateZ(0.5).translate(1.06, 0.62, 0.5), { plate: 0.16 }),
+    part(box(0.4, 0.05, 0.5), shell, (g) => g.rotateZ(0.9).translate(1.4, 1, 0.45), { plate: 0.2 }),
+    part(box(0.3, 0.1, 0.05), '#ffc93f', at(-0.15, 0.3, 0.76), lit),
+    part(box(0.5, 0.34, 0.08), dark, at(-0.15, 0.24, 0.72), { plate: 0.14 }),
+  ]
+  for (const x of [-0.7, 0.35]) list.push(part(box(0.13, 1.5, 1.5), strap, at(x, 0, 0), { plate: 0.2 }), part(box(0.24, 0.2, 0.12), dark, at(x, 0.1, 0.76)))
+  for (const x of [-1.12, 1.12]) for (const y of [-0.68, 0.68]) for (const z of [-0.68, 0.68]) if (x < 0 || y < 0 || z < 0) list.push(part(box(0.2, 0.2, 0.2), strap, at(x, y, z), { plate: 0.1 }))
+  return list
+}
+// The Foundry: a smelter drum with a split hatch, one tall flue, a crane and
+// a tail of ore bins. The furnace behind the hatch lights up when it opens.
+function foundry() {
+  const iron = '#3b3a3e',
+    rust = '#70391f',
+    bone = '#978b70',
+    list = []
+  list.push(
+    part(turned([[2.05, 1.5], [2.3, 1.62], [2.34, 1.3], [2.42, 0.4], [2.62, 0.2], [2.7, -1.2], [2.4, -1.7], [1.2, -1.95]], 44), iron, (g) => g.rotateX(ahead), { plate: 0.42, windows: 0.08 }),
+    part(ring(2.12, 0.24, 48), bone, at(0, 0, 1.62), { plate: 0.26 }),
+    part(tube(2.02, 1.7, 1.5, 40, true), '#5a2a16', (g) => g.rotateX(ahead).translate(0, 0, 0.9), { plate: 0.3 }),
+    part(new T.CircleGeometry(2, 36), '#ff7a28', at(0, 0, 0.2), { glow: 2, windows: 2 }),
+    // The flue leans a little and is tied down with bands.
+    part(turned([[0.78, 0], [0.62, 0.5], [0.52, 3.7], [0.6, 3.8], [0.6, 4.05], [0.46, 4.05], [0.44, 3.6]], 26), rust, (g) => g.rotateZ(-0.14).translate(-1.7, 1.7, -0.5), { plate: 0.36 }),
+    part(tube(0.44, 0.44, 0.05, 22), '#ff7a28', (g) => g.translate(0, 3.96, 0).rotateZ(-0.14).translate(-1.7, 1.7, -0.5), beacon),
+    part(box(1.1, 0.16, 0.1), '#ffd98a', at(0.4, 2.02, 1.9), lit),
+    part(box(1.3, 0.34, 0.2), iron, at(0.4, 2.02, 1.78), { plate: 0.16 }),
+    part(box(5.2, 0.34, 0.4), iron, (g) => g.rotateZ(-0.08).translate(-4.4, -0.7, -0.6), { plate: 0.3 }),
+    part(box(5.2, 0.12, 0.12), bone, (g) => g.rotateZ(-0.08).translate(-4.4, -0.36, -0.35)),
+    part(pipe(0.12, [-1.4, 1.9, 0.8], [-2.6, 1.7, 0.7], [-3, 0.3, 0.2], [-2.4, -0.7, 0]), '#8a5a34'),
+    part(pipe(0.09, [1, 2.2, 0.5], [2, 2.3, 0.4], [2.7, 1.4, 0.1], [2.6, 0.2, -0.2]), '#8a5a34'),
+  )
+  for (const y of [1.2, 2.5]) list.push(part(ring(0.62 - y * 0.03, 0.07, 26), bone, (g) => g.rotateX(ahead).translate(0, y, 0).rotateZ(-0.14).translate(-1.7, 1.7, -0.5)))
+  // Two hatch leaves, each with ribs, folded back against the ring.
+  for (const side of [-1, 1]) {
+    list.push(part(box(0.56, 3.3, 0.22), rust, (g) => g.rotateZ(side * 0.3).translate(side * 1.6, 0, 2.05), { plate: 0.34 }))
+    for (let i = -2; i < 3; i++) list.push(part(box(0.62, 0.1, 0.12), bone, (g) => g.translate(0, i * 0.62, 0.14).rotateZ(side * 0.3).translate(side * 1.6, 0, 2.05)))
+  }
+  // A lattice crane carries a grab.
+  const crane = (g) => g.rotateZ(0.22).translate(4.1, 1.55, 0.3)
+  for (const y of [-0.2, 0.2]) list.push(part(box(4.4, 0.08, 0.1), bone, (g) => crane(g.translate(0, y, 0))))
+  for (let i = 0; i < 9; i++) list.push(part(box(0.07, 0.6, 0.07), bone, (g) => crane(g.rotateZ(i % 2 ? 0.75 : -0.75).translate(-1.95 + i * 0.48, 0, 0))))
+  list.push(
+    part(tube(0.03, 0.03, 1.5, 6), iron, at(6.1, 1.2, 0.3)),
+    part(box(0.7, 0.3, 0.6), rust, at(6.1, 0.4, 0.3), { plate: 0.2 }),
+    part(box(0.12, 0.6, 0.5), iron, (g) => g.rotateZ(0.35).translate(5.82, 0.05, 0.3)),
+    part(box(0.12, 0.6, 0.5), iron, (g) => g.rotateZ(-0.35).translate(6.38, 0.05, 0.3)),
+    part(ball(0.1), '#ff5a2a', at(6.2, 2.15, 0.3), lit),
+  )
+  for (const [x, y, s, paint] of [[-3.4, -1.65, 1.5, rust], [-5.1, -1.42, 1.2, bone], [-6.5, -1.15, 1, rust], [-4.4, 0.35, 0.9, iron]]) {
+    list.push(part(box(s, s, s * 1.2), paint, (g) => g.rotateY(0.2).translate(x, y, -0.6), { plate: 0.32 }))
+    for (const dy of [-0.3, 0.3]) list.push(part(box(s * 1.05, 0.1, s * 1.26), iron, (g) => g.rotateY(0.2).translate(x, y + dy * s, -0.6)))
+  }
+  clad(list, 5, 34, 2.55, -1.3, 0.3, [iron, bone, rust], 0.5)
+  return list
+}
+function wreck() {
+  const plate = '#4b545d',
+    list = [
+      part(box(2.2, 0.12, 1.4), plate, (g) => g.rotateX(0.5), { plate: 0.3 }),
+      part(box(1.3, 0.1, 1), '#343a41', (g) => g.rotateX(0.62).translate(0.2, 0.14, 0.05), { plate: 0.2 }),
+      part(new T.IcosahedronGeometry(0.55, 1), '#3c3836', (g) => g.scale(1.2, 0.8, 1).translate(-1.7, 0.7, -0.4), { plate: 0.3 }),
+      part(new T.TetrahedronGeometry(0.5, 1), '#5d4a3a', at(0.2, -1.3, 0.8), { plate: 0.2 }),
+      part(pipe(0.07, [0.6, 0.1, 0.3], [1.2, 0.6, 0.4], [1.3, 1.3, 0.1], [2, 1.7, 0.3]), '#8a5a34'),
+    ]
+  for (const x of [-0.12, 0.12]) list.push(part(box(0.08, 2.6, 0.1), '#6b747c', (g) => g.translate(x, 0, 0).rotateZ(0.7).translate(1.4, 0.4, 0.3)))
+  for (let i = 0; i < 6; i++) list.push(part(box(0.3, 0.06, 0.08), '#6b747c', (g) => g.rotateZ(i % 2 ? 0.6 : -0.6).translate(0, -1.1 + i * 0.44, 0).rotateZ(0.7).translate(1.4, 0.4, 0.3)))
+  return list
+}
+
+export function createShapes() {
+  const shapes = Object.fromEntries(Object.entries({ drone, buoy, freighter, veil, post, pod, cache, foundry, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
+  shapes.core = shapes.foundry
+  // An unscanned echo is only a glint until science knows what it is.
+  shapes.echo = part(new T.OctahedronGeometry(0.5), '#9fdcff', () => {}, lit)
+  shapes.marker = part(ring(2.2, 0.1), '#7dffd0', () => {}, lit)
+  return shapes
+}

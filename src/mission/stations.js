@@ -499,7 +499,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     toolate: () => 'Another ship picked up the pod',
     parts: () => 'Spare parts · Hull repaired',
     weathered: () => 'Plasma front passed · Shields charged',
-    battered: () => 'Plasma front passed · Hull damaged',
+    battered: (e) => (e.blast ? 'Caught in the blast' : 'Plasma front passed · Hull damaged'),
     pulse: () => 'Pulse · Opponents stunned',
     hatch: () => 'Hatch open · Fire into it',
     collapse: () => (state.patrolling ? 'The Foundry is beaten' : 'Core failing · Get clear'),

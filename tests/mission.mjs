@@ -366,6 +366,41 @@ function duel(mission, patrolling, at) {
 }
 assert(duel(4, true, 6) === 1 && duel(4, true, 5) === 0 && duel(1, false, 6) === 0)
 for (const { text } of Object.values(quirks)) assert(source.includes("'" + text + "'"), 'No German for: ' + text)
+// A disabled ship that warps elsewhere arrives repaired, not at its last breath.
+{
+  const game = createEncounter(seeded(5))
+  game.resume({ mission: 4, patrolling: true })
+  const ship = { system: 2, running: false, station: 'captain' }
+  game.update(step, ship)
+  for (let t = 0; t < 400 && game.state.stage !== 'lost'; t += step) game.update(step, ship)
+  assert(game.state.stage === 'lost')
+  ship.system = 5
+  game.update(step, ship)
+  assert(game.state.stage === 'combat' && game.state.hull === 100)
+}
+// A flight after the ending does not replay it.
+{
+  const game = createEncounter(seeded(5))
+  Object.assign(game.state, { stage: 'complete', checkpoint: 'return' })
+  game.update(step, { system: 1, running: false, station: null })
+  assert(game.state.stage === 'complete' && !game.state.contacts.length)
+}
+// The pulse of the star interrupts a Veil, which has to line up its shot anew.
+{
+  const game = createEncounter(seeded(5))
+  game.resume({ mission: 4, patrolling: true, wave: 2 })
+  const ship = { system: 6, running: false, station: 'tactical' }
+  let pulsed = false
+  for (let t = 0; t < 200 && !pulsed && game.state.stage !== 'lost'; t += step) {
+    const veil = game.state.contacts.find((c) => c.kind === 'veil')
+    if (veil) Object.assign(veil, { hidden: false, phase: 9, lance: 0.5, wait: 0 })
+    game.state.hull = 100
+    game.update(step, ship)
+    pulsed = game.drain().some((e) => e.type === 'pulse')
+    if (pulsed) assert(veil.lance === 0 && veil.wait >= 2, 'A pulse stuns the Veil')
+  }
+  assert(pulsed)
+}
 // A hit shakes the bridge briefly, within limits, and comes to rest.
 const jolt = createJolt(seeded(9))
 let far = 0
