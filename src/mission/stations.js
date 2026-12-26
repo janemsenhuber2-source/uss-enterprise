@@ -4,6 +4,7 @@ import { german, keyName, t as say } from '../language.js'
 import { missionSound } from '../sound.js'
 import { arc, blastRange, createEncounter, objective, phaserRange, refits, surprises } from './encounter.js'
 import { createOutside } from './outside.js'
+import { createRadio } from './radio.js'
 
 const seats = [
   [/^Helm$/, 'helm'],
@@ -42,6 +43,7 @@ export function createStations(scene, ui, warp, reduced) {
   const game = createEncounter()
   const { state } = game
   const outside = createOutside(scene)
+  const radio = createRadio()
   const experience = document.getElementById('experience'),
     view = document.getElementById('view'),
     screen = document.getElementById('interface')
@@ -88,7 +90,10 @@ export function createStations(scene, ui, warp, reduced) {
   const cover = press('Shields', 'X', () => game.shields())
   orders.append(cover)
   const heading = el('div', { role: 'status', 'aria-live': 'polite' }, title, text)
-  const card = el('section', { id: 'mission', 'aria-label': 'Mission' }, heading, bars, orders, yard, place, again)
+  const speaker = el('b'),
+    speech = el('span'),
+    caption = el('p', { id: 'radio', role: 'status', 'aria-live': 'polite' }, speaker, speech)
+  const card = el('section', { id: 'mission', 'aria-label': 'Mission' }, heading, bars, orders, yard, place, again, caption)
   screen.append(card)
   const alert = el('div', { id: 'alert', 'aria-hidden': 'true' })
   view.after(alert)
@@ -382,6 +387,30 @@ export function createStations(scene, ui, warp, reduced) {
     }
     drawScope()
   }
+  // The caption hangs below the card, or beside it where a panel needs that
+  // space. On a screen with room for neither it stays away.
+  function speak() {
+    const line = started && !warp.running ? radio.line : null
+    caption.classList.toggle('on', !!line)
+    if (!line) return
+    if (speech.dataset.line !== line[1]) {
+      speech.dataset.line = line[1]
+      speaker.textContent = say(line[0])
+      speech.textContent = say(line[1])
+    }
+    const others = [panel, document.getElementById('course'), document.getElementById('tray'), document.getElementById('pauseGame')]
+    const fits = () => {
+      const box = caption.getBoundingClientRect()
+      return box.left >= 8 && box.bottom <= innerHeight - 8 && !others.some((other) => {
+        const o = other.getBoundingClientRect()
+        return o.width && box.bottom > o.top - 6 && box.top < o.bottom && box.right > o.left && box.left < o.right
+      })
+    }
+    caption.classList.remove('beside')
+    if (fits()) return
+    caption.classList.add('beside')
+    caption.classList.toggle('on', fits())
+  }
   function drawScope() {
     const r = 118
     pen.setTransform(1, 0, 0, 1, 0, 0)
@@ -564,16 +593,22 @@ export function createStations(scene, ui, warp, reduced) {
         state.yaw = 0
       }
       game.update(started ? dt : 0, { system: warp.frame.system, running: warp.running, station })
-      for (const e of game.drain()) react(e)
+      for (const e of game.drain()) {
+        react(e)
+        radio.hear(e, state)
+      }
+      if (started && !warp.running && radio.tick(dt)) missionSound('radio')
       sky.copy(drift)
       const moving = outside.update(game, dt, t, sky, warp.running, reduced)
       refresh()
+      speak()
       return moving || Math.abs(state.yawRate) > 0.0005
     },
     reset() {
       started = false
       held.clear()
       game.reset()
+      radio.reset()
       load()
       command(null)
       refresh()

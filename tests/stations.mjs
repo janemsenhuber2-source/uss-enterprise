@@ -137,6 +137,8 @@ await page.evaluate(() => {
 })
 await sit('Helm')
 assert.match(await page.locator('#readout').innerText(), /^Distance 8\.0 km of 26 km\. Turn (left|right)$/)
+await step(2)
+assert.equal(await page.locator('#radio.on b').innerText(), 'Engineering', 'The crew comments on the new scene')
 // The logbook keeps the best time and ignores a slower one.
 const finish = (time) => page.evaluate((time) => {
   const { state } = window.tour.stations.game

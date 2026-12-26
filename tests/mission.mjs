@@ -1,6 +1,8 @@
 // Plays the first mission and a patrol without a browser.
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { createEncounter, HOME, SITE, holdRange } from '../src/mission/encounter.js'
+import { createRadio, lines } from '../src/mission/radio.js'
 
 function seeded(n) {
   return () => ((n = (n * 16807) % 2147483647) - 1) / 2147483646
@@ -336,4 +338,20 @@ for (let leg = 0; leg < 10; leg++) {
 assert(defeats ? long.state.streak < 10 : long.state.streak === 10, 'A defeat ends the run')
 console.log('Ten patrol legs, ' + defeats + ' defeats')
 assert(defeats <= 10)
+// Lines on the radio are translated, take turns and give way to a new scene.
+const source = await readFile(new URL('../src/language.js', import.meta.url), 'utf8')
+for (const [who, line] of lines) assert(source.includes("'" + line + "'") && (source.includes("'" + who + "'") || who === 'Marigold' || who === 'Halden Post'), 'No German for: ' + line)
+const radio = createRadio(),
+  scene = { mission: 1, stage: 'survey', patrolling: false, hull: 100, contacts: [] }
+radio.hear({ type: 'stage', stage: 'survey' }, scene)
+assert(!radio.tick(1) && radio.tick(0.5) && radio.line[0] === 'Science')
+radio.hear({ type: 'broken' }, scene)
+assert(!radio.tick(2) && radio.line[1].startsWith('Kestrel'), 'Small talk never interrupts')
+radio.hear({ type: 'stage', stage: 'combat' }, scene)
+assert(!radio.line && radio.tick(1.5) && radio.line[0] === 'Tactical')
+scene.hull = 30
+radio.hear({ type: 'hull' }, scene)
+assert(radio.tick(1) && radio.line[0] === 'Engineering')
+radio.hear({ type: 'hull' }, scene)
+assert(!radio.tick(6) && !radio.line, 'The hull warning comes once a fight')
 console.log('Retreat, defeat, retry and reset hold')

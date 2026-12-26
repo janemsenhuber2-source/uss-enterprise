@@ -288,6 +288,7 @@ const voices = {
   hatch: [['triangle', 110, 165, 0.14, 0, 0.5], ['air', 420, 900, 0.12, 0, 0.6]],
   collapse: [['air', 700, 50, 0.42, 0, 2.2], ['sine', 98, 30, 0.26, 0, 1.8], ['triangle', 494, 392, 0.09, 1.3, 0.5], ['triangle', 494, 392, 0.09, 2, 0.5]],
   escaped: [['air', 260, 45, 0.45, 0, 2.6], ['sine', 60, 28, 0.3, 0, 2.2]],
+  radio: [['air', 2600, 1900, 0.13, 0, 0.12], ['sine', 1240, 1240, 0.045, 0.07, 0.09]],
   refit: [['sine', 300, 300, 0.08, 0, 0.14], ['sine', 450, 450, 0.08, 0.12, 0.26]],
   order: [['sine', 520, 700, 0.05, 0, 0.12]],
   power: [['sine', 240, 330, 0.07, 0, 0.16]],
@@ -296,6 +297,7 @@ const voices = {
 }
 // Measured against the bridge ambience with tests/mission-audio.mjs.
 const lift = {
+  radio: 2.8,
   refit: 1.8, phaser: 3, bolt: 2.4, shield: 1.4, miss: 3.5, alert: 2, raised: 1.8, lowered: 1.8, charged: 2.8, scanned: 2.6, echo: 2.2,
   vanish: 1.9, reveal: 1.9, exposed: 1.9, lance: 2, broken: 2, struck: 1.5, order: 2.8, power: 2, clear: 2.2, success: 2,
 }

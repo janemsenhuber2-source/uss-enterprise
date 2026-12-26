@@ -575,3 +575,36 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+#mission #radio {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 9px 14px 10px;
+  color: #e9f5ff;
+  background: #091a2be6;
+  border-left: 3px solid #7fd4ff;
+  border-radius: 4px 12px 12px 4px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s;
+}
+#mission #radio.beside {
+  top: 64px;
+  left: auto;
+  right: calc(100% + 10px);
+  width: 270px;
+}
+#mission #radio.on {
+  opacity: 1;
+  visibility: visible;
+}
+#radio b {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #9adcff;
+}
