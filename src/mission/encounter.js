@@ -132,8 +132,13 @@ export const reading = (c) => (c.kind === 'echo' && c.real ? readings.still : re
 // An evasive maneuver: how long it lasts, and the rest the thrusters need.
 export const evasion = { span: 1.5, rest: 8 }
 export const clearGain = 0.4
-// How hard a hit lands. Everything else stays the same on every level.
+// How hard a hit lands, and how long opponents wait between two attacks.
 export const levels = { relaxed: 0.6, normal: 1, hard: 1.3 }
+const waits = { relaxed: 1, normal: 1, hard: 0.65 }
+const growth = { relaxed: 0.3, normal: 0.5, hard: 1 }
+// By the second round the ship has its refits. From then on every round brings
+// opponents that are a little sturdier and quicker, up to the sixth.
+export const veteran = (rounds) => Math.min(5, rounds)
 // On patrol every system bends the rules of a fight in its own way, by its
 // number in src/course.js. Factors that are not named stay at 1.
 export const quirks = {
@@ -297,6 +302,8 @@ export function createEncounter(random = Math.random) {
   const hostile = (c) => c.kind === 'drone' || c.kind === 'veil' || c.kind === 'foundry' || c.kind === 'slag' || c.kind === 'mine'
   const drones = () => state.contacts.filter(hostile)
 
+  const seasoned = () => (state.patrolling && !state.drill ? veteran(state.rounds) * growth[state.level] : 0)
+  const haste = () => waits[state.level] * (1 - 0.06 * seasoned())
   function stage(next) {
     if (state.stage === next) return
     if (next === 'combat' || next === 'mines') fight = tally()
@@ -305,6 +312,7 @@ export function createEncounter(random = Math.random) {
   }
   function add(kind, name, bearing, distance, h, extra = {}) {
     const contact = { id: ++serial, kind, name, ...polar(bearing, distance), h, scan: 0, hp: 60, ...extra }
+    if (['drone', 'veil', 'foundry'].includes(kind)) contact.hp *= 1 + 0.12 * seasoned()
     contact.full = contact.hp
     state.contacts.push(contact)
     return contact
@@ -832,7 +840,7 @@ export function createEncounter(random = Math.random) {
     d.lance += dt / 2
     if (d.lance < 1) return
     d.lance = 0
-    d.wait = 4
+    d.wait = 4 * haste()
     const dodged = state.evade > 0 || random() < 0.5 * Math.min(1.2, state.speed / maxSpeed)
     emit('struck', { contact: { ...d }, dodged })
     if (dodged) emit(state.evade ? 'evaded' : 'miss')
@@ -875,7 +883,9 @@ export function createEncounter(random = Math.random) {
       const dx = goal.x - d.x,
         dy = goal.y - d.y,
         gap = Math.hypot(dx, dy) || 1
-      const step = Math.min(gap, Math.max(way.speed, range(d) > 7 ? 2.1 : 0) * dt)
+      // Whoever falls behind catches up. Otherwise a fast ship and a slow drone
+      // would circle each other forever.
+      const step = Math.min(gap, Math.max(way.speed, range(d) > 7 || gap > 2.5 ? 2.1 : 0) * dt)
       d.x += (dx / gap) * step
       d.y += (dy / gap) * step
       d.h += (0.5 + 0.28 * Math.sin(clock * 0.6 + i) - d.h) * Math.min(1, dt)
@@ -883,7 +893,7 @@ export function createEncounter(random = Math.random) {
       d.cool -= dt
       if (d.cool > 0) continue
       // More than three get in each other's way and fire less often.
-      d.cool = (3.9 + 2.2 * random()) * way.pace * Math.max(1, drones().length / 3)
+      d.cool = (3.9 + 2.2 * random()) * haste() * way.pace * Math.max(1, drones().length / 3)
       state.shots.push({ from: { x: d.x, y: d.y, h: d.h }, t: 0, span: range(d) / 4.2, blow: way.blow })
       emit('bolt', { contact: { ...d } })
     }

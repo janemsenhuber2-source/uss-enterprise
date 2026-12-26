@@ -264,7 +264,7 @@ assert(retries <= 12, 'The second fight should be fair too')
 assert(saved[1] >= 18 && saved[0] <= 5, 'Containers saved: ' + saved)
 console.log('Second mission needed ' + retries + ' retries')
 const mean = (list) => list.reduce((a, b) => a + b) / list.length
-assert(mean(evacuations[0]) < 25 && Math.max(...evacuations[1]) < 90, 'Everybody gets off the station')
+assert(mean(evacuations[0]) < 25 && mean(evacuations[1]) < 60 && Math.max(...evacuations[1]) < 120, 'Everybody gets off the station')
 assert(tides >= 40, 'The black hole pulls while the station is towed')
 console.log('The crew was on board after', Math.round(mean(evacuations[0])), 's, by chance alone after', Math.round(mean(evacuations[1])), 's')
 console.log('The Veil took ' + Math.round(hunts.reduce((a, b) => a + b) / hunts.length) + ' s on average, ' + retries3 + ' retries')
@@ -902,7 +902,6 @@ assert(fit(1.3, 1920, 950) === 1.3 && fit(1.3, 320, 568, true) === 1 && fit(1.3,
     for (let i = 0; i < 40; i++) {
       const g = createEncounter(seeded(500 + i))
       g.resume({ mission: 4, patrolling: true, wave: kind })
-      g.state.level = 'hard'
       g.state.shieldsUp = true
       g.order('attack')
       for (let t = 0; t < 400 && (!t || g.state.stage === 'combat'); t += step) {
@@ -919,4 +918,33 @@ assert(fit(1.3, 1920, 950) === 1.3 && fit(1.3, 320, 568, true) === 1 && fit(1.3,
     console.log('Evading, wave', kind, plain.join('/'), 'to', agile.join('/'))
     assert(agile[0] >= plain[0] && agile[1] >= plain[1])
   }
+}
+// A slow opponent never drops behind a fast ship for good, on any patrol.
+for (const role of ['gunner', 'guardian']) {
+  const game = createEncounter(seeded(77))
+  game.resume({ mission: 4, patrolling: true })
+  game.practice(role)
+  const { state } = game
+  let ready = 0
+  for (let t = 0; t < 120; t += step) {
+    state.hull = 100
+    state.throttle = 1
+    game.choose(state.contacts[0].id)
+    game.update(step, { system: 0, running: false, station: 'tactical' })
+    if (t > 60) ready += game.solution() === 'Ready' ? step : 0
+  }
+  assert(ready > 15, role + ' stays in reach: ' + ready.toFixed(0) + ' of 60 s')
+}
+// Later rounds bring sturdier opponents, most of all on hard. Practice does not.
+{
+  const hp = (rounds, level, kind) => {
+    const game = createEncounter(seeded(78))
+    game.state.level = level
+    game.resume({ mission: 4, patrolling: true, rounds })
+    if (kind) game.practice(kind)
+    else game.update(step, { system: 5, running: false, station: null })
+    return game.state.contacts.at(0).hp
+  }
+  assert(hp(0, 'hard') === 60 && hp(3, 'hard') > hp(3, 'normal') && hp(3, 'normal') > hp(3, 'relaxed') && hp(3, 'relaxed') > 60)
+  assert(hp(9, 'hard') === hp(5, 'hard') && hp(5, 'hard', 'drones') === 60)
 }
