@@ -918,7 +918,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         react(e)
         radio.hear(e, state)
       }
-      if (started && !warp.running && radio.tick(dt)) missionSound('radio')
+      if (started && !warp.running && radio.tick(dt, state.patrolling && state.stage === 'patrol')) missionSound('radio')
       sky.copy(drift)
       jolt.tick(dt)
       flashed += dt

@@ -32,77 +32,107 @@ const story = {
   },
 }
 const patrol = {
-  pod: ['Escape pod', 'Is somebody there? I have air for one more minute.'],
-  cache: ['Science', 'Nobody seals a container that well for nothing.'],
-  hail: ['Communications', 'Captain, somebody is calling us.'],
-  visitor: ['Communications', 'A ship is calling us. Science can scan it, if you want to be sure.'],
-  mines: ['Science', 'Old mines, and they are still awake. They stand close together.'],
-  liner: ['Juniper', 'Two hundred passengers and one candle. Could you lend us a spark?'],
-  storm: ['Science', 'We cannot go around it. So we go through it.'],
+  pod: ['Escape pod', 'Is somebody there? I have air for one more minute.', 'Hello? This pod was built for a shorter trip.', 'I can see your lights. Please be real.'],
+  cache: ['Science', 'Nobody seals a container that well for nothing.', 'A container, all alone out here. I would like a closer look.', 'No name, no number. Somebody wanted it forgotten.'],
+  hail: ['Communications', 'Captain, somebody is calling us.', 'We have a call. The line is clear.', 'Somebody is out there, and they want to talk.'],
+  visitor: ['Communications', 'A ship is calling us. Science can scan it, if you want to be sure.', 'We have a visitor. They look friendly, but that proves little.'],
+  mines: ['Science', 'Old mines, and they are still awake. They stand close together.', 'Another minefield. Somebody never cleaned up after themselves.'],
+  liner: ['Juniper', 'Two hundred passengers and one candle. Could you lend us a spark?', 'It is us again. The new reactor turned out to be the old one.'],
+  storm: ['Science', 'We cannot go around it. So we go through it.', 'Plasma ahead, from one edge of the screen to the other.', 'This will be bright. Shields first, please.'],
 }
 // How the crew greets a drone with a trade.
 const trades = {
-  guardian: ['Tactical', 'One of them shields the others. Take out the guardian first.'],
-  gunner: ['Tactical', 'That one carries a cannon. Keep us moving when it fires.'],
-  dart: ['Tactical', 'A fast one. It is quick, but its hull is thin.'],
+  guardian: ['Tactical', 'One of them shields the others. Take out the guardian first.', 'There is a guardian again. You know what to do.'],
+  gunner: ['Tactical', 'That one carries a cannon. Keep us moving when it fires.', 'Gunner in the group. Please do not sit still.'],
+  dart: ['Tactical', 'A fast one. It is quick, but its hull is thin.', 'Another fast one. One good hit and it is gone.'],
 }
+// Fights without a trade among the opponents.
+const sights = {
+  veil: ['Science', 'The stars are bending again. That is a Veil.', 'Something just blinked out there. It is a Veil.'],
+  foundry: ['Tactical', 'Another Foundry. They must have built more than one.', 'I hoped we had seen the last of these.'],
+  drone: ['Tactical', 'Drones ahead. They have seen us too.', 'The usual company. Shields would be nice.', 'I count them twice, just to be sure.'],
+}
+// Said when nothing has happened on patrol for a while.
+const idle = [
+  ['Helm', 'If nobody needs me, I am just looking out of the window.'],
+  ['Science', 'I named a small comet after our galley. Do not tell anybody.'],
+  ['Engineering', 'The reactor is humming in tune today. I like it when it does that.'],
+  ['Communications', 'Halden Post is playing music on the open channel. It is not bad.'],
+  ['Tactical', 'It is quiet. I cleaned the console twice.'],
+  ['Science', 'From here, the light of Sol is older than some of our crew.'],
+  ['Helm', 'She turns a little better to the left. I never told the yard.'],
+  ['Engineering', 'The Marigold sent oranges. They are in the cooling locker, please ask first.'],
+]
 const moments = {
-  battered: ['Engineering', 'Everything is still attached. More or less.'],
-  broken: ['Tactical', 'That spoiled its shot.'],
+  battered: ['Engineering', 'Everything is still attached. More or less.', 'That will take me all night to fix.'],
+  broken: ['Tactical', 'That spoiled its shot.', 'It did not like that at all.'],
   stolen: ['Marigold', 'Hey! That is our cargo!'],
   recovered: ['Marigold', 'You got it back! We could kiss you.'],
   away: ['Marigold', 'It is gone. Better a container than one of us.'],
   tripped: ['Engineering', 'The line tripped. Shorter bursts, please.'],
   slipped: ['Science', 'The pattern slipped. Everybody is safe, we try again.'],
   tide: ['Helm', 'That thing is pulling at us. I need a steady hand.'],
-  slag: ['Tactical', 'Now it is throwing its slag at us!'],
+  slag: ['Tactical', 'Now it is throwing its slag at us!', 'More slag, straight at us!'],
   grabbed: ['Engineering', 'Its crane has us. Give me everything on the engines!'],
   torn: ['Helm', 'We are free. That will leave a mark.'],
-  vanish: ['Science', 'I lost it. Give me a moment with the scanner.'],
+  vanish: ['Science', 'I lost it. Give me a moment with the scanner.', 'Gone again. It cannot have gone far.', 'There is nothing on the scope. That worries me more.'],
 }
 // How a call or a rescue ends. These lines are the outcome, so they do not
 // wait for a gap.
 const outcomes = {
-  rescued: ['Escape pod', 'Thank you! Now show me your engine room. I have ideas.'],
-  swept: ['Tactical', 'All clear. Science wants the detonators. I want a coffee.'],
-  grazed: ['Engineering', 'That rattled every plate I own.'],
+  rescued: ['Escape pod', 'Thank you! Now show me your engine room. I have ideas.', 'Solid ground! Well, almost. Who do I thank first?', 'You came. Let me repay you, I am good with tools.'],
+  swept: ['Tactical', 'All clear. Science wants the detonators. I want a coffee.', 'That was the last one. My ears are still ringing.'],
+  grazed: ['Engineering', 'That rattled every plate I own.', 'We got through. The cups did not.'],
   outrun: ['Helm', 'They lost us. I am not going back to check.'],
-  revived: ['Juniper', 'Lights! Listen to them cheer. Our chief engineer is coming over with a gift.'],
+  revived: ['Juniper', 'Lights! Listen to them cheer. Our chief engineer is coming over with a gift.', 'Warm air at last. The whole lounge is waving at you.'],
   evacuated: ['Juniper', 'A tender is taking everybody off. Thank you for trying.'],
-  dealt: ['Trader Osprey', 'A pleasure. Mind the coupling, it is older than I am.'],
+  dealt: ['Trader Osprey', 'A pleasure. Mind the coupling, it is older than I am.', 'A fair trade. I may even polish these plates.'],
   topped: ['Trader Osprey', 'And to you. Here, take some charge for the road.'],
   hidden: ['Ore hauler Tern', 'Engines off, lights off. We will try it. Thank you.'],
-  grateful: ['Communications', 'They made it. They are sending us their best engineer.'],
+  grateful: ['Communications', 'They made it. They are sending us their best engineer.', 'The Tern is safe. The galley sends regards, and a pie.'],
   docked: ['Supply ship', 'Seventeen plates, please sign here. Safe flight, Enterprise.'],
   vouched: ['Supply ship', 'The word is lighthouse. We only had time for half the load.'],
   bluffed: ['Communications', 'They hung up. That was no supply ship.'],
   mapped: ['Halden Post', 'Sending it now. You will see them before they see you.'],
   mended: ['Halden Post', 'It is small, but it welds like a big one.'],
-  sector: ['Sol', 'Six systems, and not one distress call tonight. Well done, Enterprise. Sleep a little.'],
+  sector: ['Sol', 'Six systems, and not one distress call tonight. Well done, Enterprise. Sleep a little.', 'All six again. People here have started to leave their lights on for you.', 'The lanes are quiet, Enterprise. That is your doing.'],
   salvaged: ['Engineering', 'Those two had good parts. I can use them.'],
 }
-const ambush = ['Tactical', 'It was bait!'],
-  weak = ['Engineering', 'The hull cannot take much more. Keep us moving.'],
-  gone = ['Tactical', 'One down.']
-export const lines = [...Object.values(story).flatMap(Object.values), ...Object.values(patrol), ...Object.values(trades), ...Object.values(moments), ...Object.values(outcomes), ambush, weak, gone]
+const ambush = ['Tactical', 'It was bait!', 'I knew it. Here they come!'],
+  weak = ['Engineering', 'The hull cannot take much more. Keep us moving.', 'We are down to the last plates. No more hits, please.', 'I am holding this wall up with my shoulder. Hurry!'],
+  gone = ['Tactical', 'One down.', 'Good hit. Next one.', 'That one will not be back.', 'Clean shot.']
+// Every pair of speaker and line. An entry may hold several lines, which are
+// used in turn.
+export const lines = [...Object.values(story).flatMap(Object.values), ...Object.values(patrol), ...Object.values(trades), ...Object.values(sights), ...idle, ...Object.values(moments), ...Object.values(outcomes), ambush, weak, gone].flatMap(([who, ...said]) => said.map((line) => [who, line]))
 
 const shown = 5.5,
-  rest = 25
+  rest = 25,
+  lull = 40
 export function createRadio() {
   let clock = 0,
     until = 0,
     current = null,
     next = null,
-    warned = false
-  const last = new Map()
+    warned = false,
+    since = 0,
+    talks = 0
+  const last = new Map(),
+    turns = new Map()
   // Small talk waits for a gap and is dropped if there is none.
   function chat(line) {
     if (current || next || clock - (last.get(line) ?? -rest) < rest) return
     next = { line, at: clock + 0.6 }
   }
+  function utter(entry) {
+    const [who, ...said] = entry
+    const turn = turns.get(entry) ?? 0
+    turns.set(entry, turn + 1)
+    return [who, said[turn % said.length]]
+  }
   // The first trade in the group that has not been explained yet.
   function greet({ contacts }) {
     const found = Object.keys(trades).filter((role) => contacts.some((c) => c.role === role))
+    if (!found.length) return sights[Object.keys(sights).find((kind) => contacts.some((c) => c.kind === kind))]
     return trades[found.find((role) => !last.has(trades[role])) ?? found[0]]
   }
   return {
@@ -114,6 +144,7 @@ export function createRadio() {
         // A new scene makes everything said about the old one stale.
         // Only the outcome of a call was said for the quiet that follows.
         current = null
+        since = 0
         if (e.stage !== 'patrol' || !Object.values(outcomes).includes(next?.line)) next = null
         if (e.stage === 'combat') warned = false
         const line = state.patrolling ? (e.stage === 'combat' ? (state.ambush && !state.reward ? ambush : greet(state)) : patrol[e.stage === 'hail' && state.contacts.some((c) => c.kind === 'caller') ? 'visitor' : e.stage]) : story[state.mission]?.[e.stage]
@@ -129,21 +160,29 @@ export function createRadio() {
         next = { line: weak, at: clock + 0.6 }
       }
     },
-    // Returns true when a new line begins.
-    tick(dt) {
+    // Returns true when a new line begins. On a quiet patrol somebody starts
+    // to talk after a while.
+    tick(dt, quiet = false) {
       clock += dt
       if (current && clock >= until) current = null
+      // Nobody repeats a story. Once all are told, the bridge stays quiet.
+      if (quiet && talks < idle.length && (since += dt) > lull + talks * 20) {
+        since = 0
+        chat(idle[talks++])
+      }
       if (!next || clock < next.at) return false
-      current = next.line
+      current = utter(next.line)
+      last.set(next.line, clock)
       next = null
-      last.set(current, clock)
       until = clock + shown
       return true
     },
     reset() {
       current = next = null
       warned = false
+      since = talks = 0
       last.clear()
+      turns.clear()
     },
   }
 }

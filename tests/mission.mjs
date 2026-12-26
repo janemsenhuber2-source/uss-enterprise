@@ -527,6 +527,25 @@ radio.tick(2)
 radio.hear({ type: 'mended' }, scene)
 radio.hear({ type: 'stage', stage: 'patrol' }, { ...scene, patrolling: true })
 assert(radio.tick(1) && radio.line[0] === 'Halden Post')
+// The crew varies its lines, and tells a story when a patrol stays quiet.
+{
+  const crew = createRadio(),
+    heard = new Set(),
+    drones = { ...scene, hull: 100, patrolling: true, contacts: [{ kind: 'drone' }] }
+  for (let i = 0; i < 3; i++) {
+    crew.hear({ type: 'stage', stage: 'combat' }, drones)
+    assert(crew.tick(1.5))
+    heard.add(crew.line[1])
+  }
+  assert.equal(heard.size, 3)
+  crew.hear({ type: 'stage', stage: 'patrol' }, drones)
+  const stories = []
+  for (let t = 0; t < 1200; t++) if (crew.tick(1, true)) stories.push(crew.line[1])
+  assert(stories.length === 8 && new Set(stories).size === 8, 'No story is told twice')
+  crew.hear({ type: 'stage', stage: 'return' }, { ...drones, patrolling: false })
+  crew.tick(1.5)
+  for (let t = 0; t < 99; t++) assert(!crew.tick(1))
+}
 // Local rules only apply on patrol.
 function duel(mission, patrolling, at) {
   const game = createEncounter(seeded(21))
