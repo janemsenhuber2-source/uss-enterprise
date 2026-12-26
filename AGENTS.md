@@ -57,7 +57,7 @@ npm run dev
 | Crew and radio lines during missions | `src/mission/radio.js` |
 | German text and key names per keyboard layout | `src/language.js` |
 | Windshield charts and approach angles | `src/viewer.js`, `src/hologram.js`, `src/approach.js` |
-| Destination skies and lighting | `src/voyage.js`, `src/celestial.js`, `src/space.js`, `src/flight-pass.js` |
+| Destination skies and lighting | `src/voyage.js`, `src/worlds.js` (ground of the nearby planets), `src/celestial.js`, `src/space.js`, `src/flight-pass.js` |
 | Game audio and synthesis | `src/drive-audio.js`, `public/sound/`, `public/arrival.m4a`, `scripts/drive/` |
 | Forward view, lighting and audio | `src/space.js`, `src/lens.js`, `src/sound.js`, `public/space/` |
 | Ship model and recording cameras | `cinematic/enterprise.js`, `cinematic/exterior.js`, `cinematic/interior.js`, `cinematic/return.js` |

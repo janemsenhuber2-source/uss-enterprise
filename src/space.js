@@ -3,6 +3,7 @@ import { scars, scarred, scarring } from './scars.js'
 import * as THREE from 'three'
 import driveField from './drive.glsl?raw'
 import { voyage } from './voyage.js'
+import { worlds } from './worlds.js'
 import { celestial } from './celestial.js'
 
 // Trace through the curved pane in bridge coordinates. The HUD is a distinct
@@ -59,6 +60,7 @@ const fragmentShader = /* glsl */ `
   #define BRIDGE_TRANSIT
   ${celestial}
   ${driveField}
+  ${worlds}
   ${voyage}
 
   // Tilt the polar axis into the image so we can watch weather systems

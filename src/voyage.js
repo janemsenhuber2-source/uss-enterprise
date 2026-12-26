@@ -64,13 +64,23 @@ export const voyage = /* glsl */ `
     float edge=exp(-abs(d-1.)*68.);
     bg+=vec3(.89,.47,.25)*(.21*exp(-abs(d-1.)*14.)+.36*edge)*smoothstep(-.13,.62,k);
     if(d<1.01) {
-      float u=atan(n.x,max(n.z,.00001))*.159+t*.0018;
-      float lat=asin(clamp(n.y*.963+n.z*.268,-1.,1.))*.32+.5;
-      vec2 wind=vec2(u*1.8+.02*sin(35.*lat+t*.16),.5+.405*sin(lat*26.));
-      float storm=texture2D(clouds,wind).r;
-      float stripe=texture2D(clouds,vec2(.16*wind.x+1.2,.5+.38*sin(lat*48.+storm*.31))).r;
-      float band=.39+.19*sin(lat*107.+1.52*storm)+.06*sin(lat*411.+stripe)+.56*stripe+.13*storm;
+      // The globe leans toward the ship. Its clouds shear along the bands,
+      // and one oval storm turns with them.
+      float px=max(fwidth(x.x),fwidth(x.y));
+      vec3 s=spun(vec3(n.x,n.y*.963+n.z*.268,n.z*.963-n.y*.268),.011);
+      vec3 eye=normalize(vec3(-.45,.44,.77));
+      eye.xz=turn(.05*sin(t*.02))*eye.xz;
+      vec3 seat=vec3(n.x,n.y*.963+n.z*.268,n.z*.963-n.y*.268)-eye;
+      float oval=exp(-dot(seat*vec3(1.,1.9,1.),seat*vec3(1.,1.9,1.))*34.);
+      vec4 eddy=ground(vec3(s.x*2.6,s.y*8.5,s.z*2.6)+vec3(0.,0.,t*.006),px*5.);
+      vec4 curl=ground(vec3(s.x*7.,s.y*27.,s.z*7.)+eddy.yzw*.12,px*12.);
+      float lat=asin(clamp(s.y,-1.,1.))*.32+.5+.011*eddy.x+.0045*curl.x-.012*oval*sign(seat.y);
+      float storm=clamp(.5+1.1*eddy.x+.5*curl.x,0.,1.);
+      float stripe=clamp(.42+.3*sin(lat*48.+storm*.31)+.8*curl.x,0.,1.);
+      float band=.33+.17*sin(lat*107.+1.52*storm)+.13*sin(lat*233.+2.*stripe)+.10*sin(lat*411.+3.*stripe)+.50*stripe+.13*storm;
       vec3 dust=mix(vec3(.48,.26,.205),vec3(.98,.84,.69),clamp(band,0.,1.));
+      dust=mix(dust,vec3(.86,.33,.17)*(.78+.5*stripe),smoothstep(.25,.8,oval));
+      dust+=vec3(.20,.17,.13)*exp(-abs(oval-.2)*17.);
       vec3 disk=dust*(.16+day*.95)+vec3(.053,.042,.102)*(1.-day);
       disk*=1.-.46*(1.-smoothstep(.02,.062,abs(n.y+.279*n.z+.078)));
       disk+=vec3(.865,.56,.28)*(.43*pow(1.-n.z,3.)+.4*edge)*smoothstep(-.15,.64,k);
@@ -140,7 +150,7 @@ export const voyage = /* glsl */ `
     bg+=vec3(.42,.67,1.)*veil*pow(grain.z,9.)*2.4;
     bg+=vec3(1.,.71,.53)*exp(-r*17.)*1.37+vec3(1.,.9,.84)*exp(-r*50.)*.93;
     vec2 x=(a-vec2(.235,-.122))/.16;
-    bg=luna(x,normalize(vec3(-.85,.59,-.38)),bg);
+    bg=barren(x,normalize(vec3(-.85,.59,-.38)),vec3(.62,.58,1.1),bg);
     bg+=vec3(.43,.46,1.)*exp(-abs(length(x)-1.)*58.)*.29*smoothstep(0.,1.,x.y-x.x);
     return luna((a-vec2(.346,.061)-vec2(.004*sin(t*.048),0.))/.023,normalize(vec3(-.87,.4,.06)),bg);
   }
@@ -162,7 +172,7 @@ export const voyage = /* glsl */ `
     bg+=vec3(.45,.56,1.)*(beam*.33+shell*.36+exp(-r*15.)*.49);
     bg+=starSun(q,vec3(.47,.76,1.),.011)*(.91+.19*pulse);
     vec2 x=(a+vec2(.235,.104))/.132;
-    bg=luna(x,normalize(vec3(.73,.22,-.3)),bg);
+    bg=barren(x,normalize(vec3(.73,.22,-.3)),vec3(.35,.85,1.1),bg);
     bg+=vec3(.08,.7,1.)*exp(-abs(length(x)-1.)*54.)*(.44+.16*pulse)*smoothstep(-.4,.82,x.x);
     return bg;
   }
@@ -214,15 +224,12 @@ export const voyage = /* glsl */ `
       float day=smoothstep(-.12,.64,dot(n,normalize(vec3(.81,.43,-.13))));
       float rim=(.63*exp(-abs(d-1.)*119.)+.22*exp(-abs(d-1.)*23.))*(.22+.78*day);
       if(d>=1.005) return bg+vec3(.36,1.,.98)*rim;
-      vec2 ice=vec2(atan(n.x,max(.00001,n.z))*.19+.27+t*.0011,asin(clamp(n.y,-.99999,.99999))*.292+.5);
-      float salt=texture2D(moon,ice).r;
-      float fissure=texture2D(clouds,vec2(ice.x*2.8,.5+.39*sin(ice.y*8.))).r;
-      float mist=texture2D(clouds,vec2(ice.x*6.-t*.003,.5+.4*cos(ice.y*16.+.14*sin(t*.18)))).r;
-      vec3 crust=mix(vec3(.05,.43,.55),vec3(.92,1.,1.),clamp(salt*.81+fissure*.9+mist*.41,0.,1.));
-      vec3 disk=crust*(vec3(.012,.084,.134)+day*vec3(.72,.99,1.));
-      disk+=vec3(.046,.71,.60)*smoothstep(.54,.91,abs(n.y+.12*n.x))*(.19+mist)*(.51+.49*sin(ice.x*299.+.85*sin(t*.64+ice.y*17.)))*(1.-day);
+      float px=max(fwidth(x.x),fwidth(x.y));
+      vec3 disk=frozen(n,normalize(vec3(.81,.43,-.13)),day,px);
+      float around=atan(n.x,max(.00001,n.z));
+      float mist=fog(vec2(around*5.-t*.05,n.y*9.+.4*sin(t*.18))).r;
       float curtain=exp(-32.*abs(n.y-.72-.054*sin(18.*n.x+.41*t)-.11*n.x));
-      disk+=vec3(.055,.67,.46)*curtain*(.12+.61*mist)*(.57+.43*sin(ice.x*191.+t*.91))*(1.-day);
+      disk+=vec3(.055,.67,.46)*curtain*(.12+.61*mist)*(.35+.65*fog(vec2(around*13.+t*.12,n.y*1.6)).g)*(1.-day);
       bg=mix(bg,disk,1.-smoothstep(.995,1.005,d));
       return bg+vec3(.36,1.,.98)*rim;
     }
@@ -232,16 +239,13 @@ export const voyage = /* glsl */ `
     bg+=starSun(a+binary-vec2(-.089,.087),vec3(1.,.84,.65),.013);
     vec2 x=(a-vec2(.223,-.067))/.182;
     vec3 daylight=normalize(vec3(-.85,.18,-.84));
-    vec3 rock=luna(x,daylight,bg);
+    vec3 rock=bg;
     if(length(x)<1.005){
-      float shade=1.-smoothstep(.981,1.,length(x));
+      float px=max(fwidth(x.x),fwidth(x.y));
+      float shade=1.-smoothstep(1.-2.*px,1.,length(x));
       vec3 n=vec3(x,sqrt(max(0.,1.-dot(x,x))));
-      vec2 uvRock=vec2(atan(n.x,max(n.z,.00001))*.29+.3+t*.0016,asin(clamp(n.y,-.99999,.99999))*.25+.5);
-      float cracks=texture2D(night,uvRock).r;
-      float ash=texture2D(clouds,vec2(uvRock.x*2.1-t*.00056,uvRock.y*.94)).r;
-      float hot=smoothstep(.27,.69,cracks+.19*ash);
-      rock+=vec3(.96,.22,.027)*shade*hot*(.79+.20*sin(uvRock.x*96.+t*.47));
-      rock+=vec3(.84,.28,.09)*shade*(.41+.49*ash)*smoothstep(-.19,.64,dot(daylight,n));
+      float ash=fog(x*9.+t*.03).r;
+      rock=mix(bg,molten(n,daylight,px),shade);
       rock+=vec3(.94,.15,.035)*shade*pow(max(0.,1.-n.z),4.)*.18;
       rock+=vec3(.94,.20,.042)*weather(x,t)*ash*.81;
     }
