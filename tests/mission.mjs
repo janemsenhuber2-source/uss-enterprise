@@ -409,6 +409,12 @@ long.resume({ mission: 4, patrolling: true })
 long.shields()
 let defeats = 0
 for (let leg = 0; leg < 10; leg++) {
+  if (leg === 6) {
+    assert(objective(long.state).title === 'Report to Sol')
+    patrol.system = HOME
+    long.update(step, patrol)
+    assert(long.state.rounds === 1 && !long.state.secured.length && long.drain().some((e) => e.type === 'sector'))
+  }
   patrol.system = 1 + (leg % 6)
   long.update(step, patrol)
   run(long, patrol, () => long.state.stage === 'patrol', 1500, () => {
@@ -436,6 +442,37 @@ for (let leg = 0; leg < 10; leg++) {
   long.install(['plating', 'phasers', 'crew'][leg % 3])
 }
 assert(defeats ? long.state.streak < 10 : long.state.streak === 10, 'A defeat ends the run')
+assert.deepEqual(long.state.secured, [1, 2, 3, 4])
+{
+  // Secure systems stay quiet, also after a reload.
+  const later = createEncounter()
+  later.resume(JSON.parse(JSON.stringify(long.progress())))
+  assert(later.state.rounds === 1 && later.state.secured.length === 4)
+  later.update(step, { system: 2, running: false, station: 'captain' })
+  assert(later.state.stage === 'patrol' && !later.state.contacts.length)
+  later.update(step, { system: 5, running: false, station: 'captain' })
+  assert(later.state.stage === 'combat')
+  later.reset()
+  later.resume({ mission: 4, patrolling: true, secured: [1, 1, 9, 'x'], rounds: 'y' })
+  assert(later.state.secured.length === 1 && later.state.rounds === 0)
+}
+{
+  // An extra fight that is lost costs the reward, not the system.
+  const game = createEncounter(seeded(4)),
+    { state } = game,
+    ship = { system: 1, running: false, station: 'comms' }
+  game.resume({ mission: 4, patrolling: true, secured: [1] })
+  game.update(step, ship)
+  while (state.call !== 'distress') game.surprise('hail')
+  state.shield = 5
+  game.answer(0)
+  assert(state.stage === 'combat' && state.shield === 100)
+  state.hull = 1
+  run(game, ship, () => state.stage === 'lost', 200)
+  assert.equal(objective(state).text.slice(0, 13), 'They got away')
+  game.retry()
+  assert(state.stage === 'patrol' && state.hull === 100 && !state.owed && state.secured.length === 1)
+}
 console.log('Ten patrol legs, ' + defeats + ' defeats')
 assert(defeats <= 10)
 // Lines on the radio are translated, take turns and give way to a new scene.

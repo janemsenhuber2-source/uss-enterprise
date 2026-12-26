@@ -39,7 +39,9 @@ const goals = {
   cache: { station: 'science', title: 'Check the container', text: 'It drifted out of the wreckage. Scan it for spare parts, but keep the shields in mind.' },
   storm: { station: 'engineering', title: 'Brace for the plasma front', text: 'Raise the shields and give them power 3 or more. The front will charge them.' },
   hail: { station: 'comms', title: 'Incoming call', text: 'Somebody is calling the ship. Hear them out at Communications and decide.' },
-  patrol: { station: 'captain', title: 'Patrol', text: 'Set a course to any system beyond Sol and clear it of drones.' },
+  patrol: { station: 'captain', title: 'Patrol', text: 'Secure all six systems beyond Sol. Set a course to one of them and clear it of drones.' },
+  report: { station: 'captain', title: 'Report to Sol', text: 'All six systems are secure. Set a course to Sol and bring the news home.' },
+  missed: { station: null, title: 'Ship disabled', text: 'They got away. The system stays secure, and the ship can be repaired.' },
   lost: { station: null, title: 'Ship disabled', text: 'The hull gave way. Take another run at it.' },
   1: {
     depart: { station: 'captain', title: 'Find the silent buoy', text: 'Survey buoy Kestrel 9 stopped transmitting. Set a course to Asterion.' },
@@ -76,7 +78,9 @@ const caught = { station: 'engineering', title: 'Tear loose', text: 'Its crane h
 const theft = { station: 'tactical', title: 'Stop the thief', text: 'It is getting away with a container. Shoot it down before it is out of reach.' }
 const short = { station: null, title: 'Mission complete', text: 'The Marigold docked safely, one container short. A research station needs help next.' }
 const dock = { station: 'captain', title: 'Patrol', text: 'The hull is weak. Set a course to Sol for repairs or risk another system.' }
-export const objective = ({ stage, mission, patrolling, power, contacts, hull, cargo }) => {
+export const objective = ({ stage, mission, patrolling, power, contacts, hull, cargo, secured, missed }) => {
+  if (stage === 'lost' && patrolling && missed) return goals.missed
+  if (stage === 'patrol' && secured.length === sectorSize) return goals.report
   if (stage === 'patrol' && hull <= 50) return dock
   if (stage === 'combat' && contacts.some((c) => c.hidden)) return trail
   if (stage === 'combat' && contacts.some((c) => c.loot)) return theft
@@ -123,6 +127,8 @@ const plain = { name: 'Drone', hp: 60, blow: 14, pace: 1, speed: 0.95, swing: 0.
 // They turn up one at a time first. Later all three fly together.
 const rosters = { 1: ['dart'], 3: ['guardian'], 4: ['gunner', 'dart'] }
 const roster = (wave) => (wave > 5 ? Object.keys(roles) : rosters[wave] || [])
+// A round of the patrol is over when every system beyond Sol is secure.
+export const sectorSize = Object.keys(quirks).length
 // What may turn up once a system is clear.
 export const surprises = ['pod', 'cache', 'storm', 'hail']
 const blank = () => ({ times: {}, cargo: null, defeats: 0 })
@@ -162,6 +168,11 @@ export function createEncounter(random = Math.random) {
     // Standing orders. The crew carries them out while a seat is empty.
     orders: { attack: false, scan: false, approach: false },
     wave: 0,
+    // Systems that are safe in this round, and the rounds brought home.
+    secured: [],
+    rounds: 0,
+    // The last fight was an extra one, in a system that is already secure.
+    missed: false,
     // Systems cleared since the ship was last disabled.
     streak: 0,
     // Lost attempts at the current mission.
@@ -397,6 +408,7 @@ export function createEncounter(random = Math.random) {
     state.speed = state.throttle = state.turn = state.yawRate = state.yaw = 0
     if (state.patrolling) {
       if (at === HOME) return stage('patrol')
+      if (state.secured.includes(at)) return stage('patrol')
       // Every third system hides a Veil, and every second one of those a Foundry.
       if (state.wave % 6 === 5) return brew()
       if (state.wave % 3 === 2) return stalk()
@@ -467,6 +479,8 @@ export function createEncounter(random = Math.random) {
     const fight = (count, special, reward = null) => {
       state.ambush = true
       state.reward = reward
+      // Whoever accepts a fight has time to get ready for it.
+      if (reward) state.shield = 100
       attack(count, special)
       return true
     }
@@ -620,6 +634,12 @@ export function createEncounter(random = Math.random) {
   function arrive(at) {
     if (at === HOME) {
       state.hull = state.shield = 100
+      if (state.secured.length === sectorSize) {
+        state.secured = []
+        state.rounds++
+        earn()
+        emit('sector', { rounds: state.rounds })
+      }
       if (state.stage === 'return') {
         const { tale, mission } = state
         tale.times[mission] = state.time
@@ -663,6 +683,7 @@ export function createEncounter(random = Math.random) {
   function lose() {
     state.hull = state.left = state.streak = 0
     state.defeats++
+    state.missed = state.secured.includes(system)
     state.contacts = []
     state.shots = []
     state.selected = null
@@ -1042,6 +1063,7 @@ export function createEncounter(random = Math.random) {
       if (!again) {
         state.wave++
         state.streak++
+        if (system !== HOME && !state.secured.includes(system)) state.secured.push(system)
         emit('held', { streak: state.streak })
         earn()
         if (random() < 0.7) {
@@ -1142,8 +1164,8 @@ export function createEncounter(random = Math.random) {
     },
     // Everything a later visit needs to go on from the last step.
     progress() {
-      const { favor, wave, streak, cleared, refit, owed, tale, power, cargo, hull, time, defeats } = state
-      const ship = { favor, wave, streak, cleared, refit, owed, tale }
+      const { secured, rounds, favor, wave, streak, cleared, refit, owed, tale, power, cargo, hull, time, defeats } = state
+      const ship = { secured: [...secured], rounds, favor, wave, streak, cleared, refit, owed, tale }
       // A finished mission is over, even if the next one was never opened.
       if (state.stage === 'complete') return { ...ship, mission: Math.min(4, state.mission + 1), patrolling: state.mission === 4 }
       if (state.patrolling) return { ...ship, mission: state.mission, patrolling: true }
@@ -1151,11 +1173,13 @@ export function createEncounter(random = Math.random) {
     },
     // Pick the story up where progress() left it. Returns the system the ship
     // waits in. Saves from before there were steps begin their mission at Sol.
-    resume({ favor, mission, patrolling, wave = 0, streak = 0, cleared = 0, refit, owed = 0, tale, checkpoint, there, power, cargo, hull, time, defeats }) {
+    resume({ secured, rounds, favor, mission, patrolling, wave = 0, streak = 0, cleared = 0, refit, owed = 0, tale, checkpoint, there, power, cargo, hull, time, defeats }) {
       const whole = (n, most) => clamp(Math.floor(Number(n)) || 0, 0, most)
       const told = Object.entries(tale?.times || {}).filter(([id, s]) => missions[id] && s > 0)
       state.tale = { times: Object.fromEntries(told), cargo: Number.isInteger(tale?.cargo) ? whole(tale.cargo, 3) : null, defeats: whole(tale?.defeats, 999) }
       // Refits and progress on patrol stay with the ship.
+      state.secured = [...new Set(Array.isArray(secured) ? secured : [])].filter((id) => Object.hasOwn(quirks, id))
+      state.rounds = whole(rounds, 999)
       Object.assign(state, { favor: favors[favor] ? favor : null, wave, streak, cleared, owed, refit: { ...state.refit, ...refit } })
       // A patrol saved before a later mission existed plays that one first.
       if (patrolling && mission < 4) mission++
@@ -1184,7 +1208,7 @@ export function createEncounter(random = Math.random) {
     },
     reset() {
       Object.assign(state, {
-        mission: 1, assault: 0, owed: 0, met: null, heard: null, favor: null, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
+        mission: 1, assault: 0, owed: 0, met: null, heard: null, favor: null, secured: [], rounds: 0, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
         checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0, hull: 100, shield: 100,
         shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3, tale: blank(),
       })

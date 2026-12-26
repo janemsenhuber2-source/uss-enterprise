@@ -71,6 +71,7 @@ const outcomes = {
   bluffed: ['Communications', 'They hung up. That was no supply ship.'],
   mapped: ['Halden Post', 'Sending it now. You will see them before they see you.'],
   mended: ['Halden Post', 'It is small, but it welds like a big one.'],
+  sector: ['Sol', 'Six systems, and not one distress call tonight. Well done, Enterprise. Sleep a little.'],
   salvaged: ['Engineering', 'Those two had good parts. I can use them.'],
 }
 const ambush = ['Tactical', 'It was bait!'],

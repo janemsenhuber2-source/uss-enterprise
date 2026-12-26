@@ -3,7 +3,7 @@ import * as T from 'three'
 import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { battleSound, missionSound } from '../sound.js'
-import { arc, blastRange, createEncounter, groups, levels, objective, phaserRange, quirks, refits } from './encounter.js'
+import { arc, blastRange, createEncounter, groups, levels, objective, phaserRange, quirks, refits, sectorSize } from './encounter.js'
 import { calls, favors } from './calls.js'
 import { advise } from './guide.js'
 import { createOutside } from './outside.js'
@@ -372,15 +372,17 @@ export function createStations(scene, room, ui, warp, reduced) {
     // On patrol the card tells what waits at the plotted system.
     const ahead = state.stage === 'patrol' && !warp.running ? warp.destination : null
     const local = state.patrolling && state.stage === 'combat' ? quirks[warp.frame.system] : null
-    write(text, quirks[ahead] && ahead !== warp.frame.system ? say(quirks[ahead].text)
+    write(text, state.secured.includes(ahead) && ahead !== warp.frame.system ? say('This system is secure. Nobody is waiting there.')
+      : quirks[ahead] && ahead !== warp.frame.system ? say(quirks[ahead].text)
       : local && goal.title === 'Clear the system' ? say(local.text)
       : state.stage === 'complete'
       ? say(goal.text) + ' ' + say('Time') + ' ' + clock(state.time)
-      : state.stage === 'patrol' && state.cleared && state.hull > 50 ? state.cleared + ' ' + say('opponents beaten. Set a course to the next system beyond Sol.')
+      : state.stage === 'patrol' && state.cleared && state.hull > 50 && state.secured.length < sectorSize ? say('Systems secured:') + ' ' + state.secured.length + ' ' + say('of') + ' ' + sectorSize + '. ' + say('Set a course to the next one.')
         : say(goal.text))
     const wanted = goal.station
     place.hidden = !wanted || here === wanted || warp.running
     if (!place.hidden) write(place.firstChild, say('Go to') + ' ' + say(places[wanted]))
+    if (state.secured !== marked.list || state.secured.length !== marked.count) mark()
     yard.hidden = state.stage !== 'patrol' || !state.owed || warp.running || !!station
     if (!yard.hidden)
       for (const { id, b, level } of refitButtons) {
@@ -394,7 +396,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       cover.setAttribute('aria-pressed', String(state.shieldsUp))
     }
     again.hidden = warp.running || !(state.stage === 'lost' || state.stage === 'complete')
-    write(again.firstChild, say(state.stage === 'lost' ? 'Try again' : state.mission < 4 ? 'Next mission' : 'Start patrol'))
+    write(again.firstChild, say(state.stage === 'lost' ? (state.missed ? 'Repair the ship' : 'Try again') : state.mission < 4 ? 'Next mission' : 'Start patrol'))
     bars.hidden = !state.contacts.length && state.hull === 100 && state.stage !== 'lost'
     for (const id of ['hull', 'shield']) {
       const n = Math.max(0, Math.ceil(state[id]))
@@ -496,6 +498,18 @@ export function createStations(scene, room, ui, warp, reduced) {
       signal.firstChild.style.transform = 'scaleX(' + state.signal + ')'
     }
     drawScope()
+  }
+  // Secure systems wear a check mark in the course selector.
+  const marked = { list: null, count: -1 }
+  function mark() {
+    Object.assign(marked, { list: state.secured, count: state.secured.length })
+    for (const b of document.querySelectorAll('#destinations .system')) {
+      const safe = state.secured.includes(Number(b.dataset.system)),
+        small = b.querySelector('small')
+      small.dataset.body ??= small.textContent
+      small.textContent = safe ? say('Secure') : small.dataset.body
+      b.classList.toggle('secure', safe)
+    }
   }
   // The caption hangs below the card, or beside it where a panel needs that
   // space. On a screen with room for neither it stays away.
@@ -683,6 +697,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     pulse: () => 'Pulse · Opponents stunned',
     hatch: () => 'Hatch open · Fire into it',
     deflected: () => 'Shot weakened · Take out the guardian',
+    sector: () => 'The sector is secure · A refit is waiting',
     dealt: () => 'Deal · Choose your refit',
     topped: () => 'Shields charged',
     docked: () => 'Docked · Hull repaired',
@@ -715,23 +730,24 @@ export function createStations(scene, room, ui, warp, reduced) {
   }
   // Best results outlast the story, so starting over leaves something to beat.
   const book = 'first-light.records'
-  let records = { times: {}, streak: 0 }
+  let records = { times: {}, streak: 0, rounds: 0 }
   try {
     const kept = JSON.parse(localStorage.getItem(book))
-    if (kept) records = { times: { ...kept.times }, streak: Number(kept.streak) || 0 }
+    if (kept) records = { times: { ...kept.times }, streak: Number(kept.streak) || 0, rounds: Number(kept.rounds) || 0 }
   } catch {
     // An unreadable logbook starts empty.
   }
   const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
   const entries = [['The buoy at Asterion', 1], ['The Marigold', 2], ['Halden Post', 3], ['The Foundry', 4]].map(([label, mission]) => ({ mission, value: el('dd'), label }))
-  const longest = el('dd')
+  const longest = el('dd'),
+    sectors = el('dd')
   const finale = createFinale(el, () => game.next())
   const tell = (fresh) => finale.open(state.tale, state.cleared, clock, fresh)
   const retell = el('button', { type: 'button', id: 'retell', onclick: () => tell(false) }, el('span', { text: say('Read the ending again') }))
   document.getElementById('pauseNightWatch').before(
     el('details', { id: 'logbook' }, el('summary', { text: say('Logbook') }),
       retell,
-      el('dl', {}, ...entries.flatMap(({ label, value }) => [el('dt', { text: say(label) }), value]), el('dt', { text: say('Systems cleared in a row') }), longest)),
+      el('dl', {}, ...entries.flatMap(({ label, value }) => [el('dt', { text: say(label) }), value]), el('dt', { text: say('Systems cleared in a row') }), longest, el('dt', { text: say('Sectors secured') }), sectors)),
   )
   const scale = el('div', { id: 'level', role: 'group', 'aria-label': say('Difficulty') }, el('span', { text: say('Difficulty') }))
   const steps = Object.keys(levels).map((id) => {
@@ -765,6 +781,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     retell.hidden = !(state.patrolling || (state.mission === 4 && state.stage === 'complete'))
     for (const { mission, value } of entries) value.textContent = records.times[mission] ? clock(records.times[mission]) : '–'
     longest.textContent = records.streak || '–'
+    sectors.textContent = records.rounds || '–'
   }
   function enter(change) {
     Object.assign(records, change)
@@ -838,6 +855,11 @@ export function createStations(scene, room, ui, warp, reduced) {
       alert.classList.remove('hit')
       void alert.offsetWidth
       alert.classList.add('hit')
+    }
+    if (e.type === 'sector') {
+      save()
+      missionSound('success')
+      enter({ rounds: records.rounds + 1 })
     }
     if (e.type === 'held' && e.streak > records.streak) enter({ streak: e.streak })
     if (e.type === 'stage' && e.stage === 'complete') {

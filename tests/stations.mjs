@@ -157,6 +157,29 @@ for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
   assert.equal(await page.locator('#readout').innerText(), 'The next opponents are already scanned.')
 }
 await page.setViewportSize({ width: 1000, height: 640 })
+// A locked mouse is free at a console, and locked again after standing up.
+{
+  const lock = (on) => page.waitForFunction((on) => !!document.pointerLockElement === on, on, { timeout: 5000 })
+  await sit('Captain’s chair')
+  await page.keyboard.press('e')
+  await page.evaluate(() => window.tour.nav.requestLook())
+  await lock(true)
+  await sit('Tactical')
+  await lock(false)
+  await sit('Helm')
+  await page.keyboard.press('e')
+  await lock(true)
+  await sit('Captain’s chair')
+  await lock(false)
+  // Straight from the chair the lock is still on its way when it is not wanted.
+  await sit('Science 01')
+  await page.waitForTimeout(400)
+  assert(!(await page.evaluate(() => !!document.pointerLockElement)))
+  await page.keyboard.press('e')
+  await lock(true)
+  await page.evaluate(() => window.tour.nav.unlock())
+  await lock(false)
+}
 // Power flows to the freighter while Space is held, and stops with it.
 await page.evaluate(() => {
   const { game } = window.tour.stations

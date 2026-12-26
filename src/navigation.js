@@ -257,6 +257,8 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
     seated = null
     warp.command(false)
     stations.command(null)
+    if (lent) requestLook()
+    lent = false
     current = -1
     walking = true
     hovered = null
@@ -276,6 +278,7 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
     const a = s.yaw
     seated = s
     stations.command(s)
+    if (stations.place) lendPointer()
     playAction('sit')
     walking = false
     current = -1
@@ -410,6 +413,7 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
     waitingForGesture = false
     if (requestingLock || locked()) return
     requestingLock = true
+    unwanted = false
     if (!canvas.requestPointerLock) return fallback()
     try {
       // Older implementations only signal success or failure via events.
@@ -434,6 +438,16 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
     releasing = true
     document.exitPointerLock()
   }
+  // A console is worked with the pointer, so it is free while someone sits
+  // there. P still locks it, and standing up brings the old state back.
+  let lent = false,
+    unwanted = false
+  function lendPointer() {
+    if (!locked() && !requestingLock) return
+    lent = true
+    unwanted = requestingLock
+    unlock()
+  }
   function mouseLook() {
     ui.dismiss()
     if (locked()) unlock()
@@ -442,7 +456,8 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
   document.addEventListener('pointerlockerror', fallback)
   document.addEventListener('pointerlockchange', () => {
     requestingLock = false
-    if (locked() && canvas.closest('[inert]')) {
+    if (locked() && (unwanted || canvas.closest('[inert]'))) {
+      unwanted = false
       unlock()
       return
     }

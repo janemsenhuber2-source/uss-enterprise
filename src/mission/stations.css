@@ -144,6 +144,18 @@
 #contacts:not(:empty) {
   margin-bottom: 8px;
 }
+/* The label of the fire button changes all the time. The row keeps its shape,
+   so nothing above it moves away from the pointer. */
+@media (min-width: 701px) and (min-height: 501px) {
+  [data-station='tactical'] #tools {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+  }
+  #console[data-station='tactical'] #tools > button {
+    height: 48px;
+    line-height: 1.2;
+  }
+}
 #console button {
   border: 1px solid #91cde440;
   background: #1c3548;
@@ -160,6 +172,24 @@
 #console button:disabled {
   color: #8fa7b8;
   cursor: default;
+}
+#course .secure small {
+  color: #86f0c4;
+}
+#course .secure .planet::before {
+  content: '✓';
+  position: absolute;
+  right: -7px;
+  top: -7px;
+  z-index: 1;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #86f0c4;
+  color: #06251b;
+  font: 700 10px/15px sans-serif;
+  text-align: center;
+  transform: rotate(22deg);
 }
 #tools .reply {
   align-self: stretch;
