@@ -102,7 +102,7 @@ export function buildCeiling(parent, lights) {
     c.fillStyle = grad
     c.fillRect(0, 0, w, h)
   })
-  const luminous = new T.MeshBasicMaterial({ map: diffuse })
+  const luminous = new T.MeshBasicMaterial({ map: diffuse, name: 'Ceiling lamps' })
   lathe(
     g,
     luminous,

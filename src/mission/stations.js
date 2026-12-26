@@ -1,9 +1,11 @@
 import './stations.css'
 import * as T from 'three'
 import { german, keyName, t as say } from '../language.js'
+import { createAlarm } from '../alarm.js'
 import { missionSound } from '../sound.js'
 import { arc, blastRange, createEncounter, levels, objective, phaserRange, refits, surprises } from './encounter.js'
 import { createOutside } from './outside.js'
+import { createJolt } from './jolt.js'
 import { createRadio } from './radio.js'
 
 const seats = [
@@ -39,11 +41,13 @@ const el = (tag, attrs = {}, ...children) => {
 }
 const key = (label) => el('kbd', { 'data-key': label, text: keyName(label) })
 
-export function createStations(scene, ui, warp, reduced) {
+export function createStations(scene, room, ui, warp, reduced) {
   const game = createEncounter()
   const { state } = game
   const outside = createOutside(scene)
   const radio = createRadio()
+  const jolt = createJolt()
+  const light = createAlarm(room)
   const experience = document.getElementById('experience'),
     view = document.getElementById('view'),
     screen = document.getElementById('interface')
@@ -51,7 +55,8 @@ export function createStations(scene, ui, warp, reduced) {
     station = null,
     warpYaw = 0,
     started = false,
-    drawn = null
+    drawn = null,
+    glow = 0
   const held = new Set()
   const sky = new T.Vector3()
   const playing = () => !experience.inert && !document.hidden
@@ -580,6 +585,8 @@ export function createStations(scene, ui, warp, reduced) {
     }
     document.getElementById('mainMenu').click()
   }
+  // How hard each event shakes the bridge.
+  const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9 }
   function react(e) {
     if (e.type === 'refit') save()
     if (e.type === 'stage' && (e.stage === 'depart' || e.stage === 'patrol' || surprises.includes(e.stage))) save()
@@ -589,6 +596,7 @@ export function createStations(scene, ui, warp, reduced) {
     if (e.type === 'struck') outside.lance(e.contact, e.dodged)
     if (e.type === 'collapse') outside.collapse(e.contacts)
     if (e.type === 'escaped') for (let i = 0; i < 4; i++) outside.ripple()
+    if (blows[e.type] && !(e.type === 'struck' && e.dodged)) jolt.hit(blows[e.type])
     if (e.type === 'weathered') outside.ripple()
     if (e.type === 'shield') outside.ripple()
     if (e.type === 'hull' || e.type === 'battered') {
@@ -611,6 +619,7 @@ export function createStations(scene, ui, warp, reduced) {
     command,
     shortcut,
     game,
+    jolt,
     // The heading set at the helm turns the stars. Warp takes it back to zero.
     get yaw() {
       return warp.running ? warpYaw * Math.max(0, 1 - (warp.frame.t || 0) / 6) ** 2 : state.yaw
@@ -630,16 +639,23 @@ export function createStations(scene, ui, warp, reduced) {
       }
       if (started && !warp.running && radio.tick(dt)) missionSound('radio')
       sky.copy(drift)
+      jolt.tick(dt)
+      // The lamps take a second to turn, then breathe slowly.
+      const red = started && !warp.running && state.stage === 'combat'
+      glow = red ? Math.min(1, glow + dt) : Math.max(0, glow - dt * 0.7)
+      light(glow * (reduced ? 0.85 : 0.84 + 0.16 * Math.sin(t * 2.6)))
       const moving = outside.update(game, dt, t, sky, warp.running, reduced)
       refresh()
       speak()
-      return moving || Math.abs(state.yawRate) > 0.0005
+      return moving || jolt.active || glow > 0 || Math.abs(state.yawRate) > 0.0005
     },
     reset() {
       started = false
       held.clear()
       game.reset()
       radio.reset()
+      jolt.reset()
+      light((glow = 0))
       load()
       command(null)
       refresh()

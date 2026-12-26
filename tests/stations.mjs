@@ -125,7 +125,9 @@ await page.evaluate(() => {
   window.sit('Tactical')
 })
 assert((await page.locator('#tools').innerText()).includes('Hatch closed'))
+const alarm = () => page.evaluate(async () => (await import('/src/alarm.js')).alarm.value)
 await step(8)
+assert((await alarm()) > 0.6, 'A fight turns the lights red')
 assert(!(await page.locator('#tools').innerText()).includes('Hatch closed'))
 await page.evaluate(() => {
   const { game } = window.tour.stations
@@ -149,6 +151,7 @@ await page.evaluate(() => {
   document.querySelectorAll('#level button')[1].click()
 })
 assert.equal((await state()).level, 'normal')
+assert.equal(await alarm(), 0, 'The lights are white again after the fight')
 // The logbook keeps the best time and ignores a slower one.
 const finish = (time) => page.evaluate((time) => {
   const { state } = window.tour.stations.game

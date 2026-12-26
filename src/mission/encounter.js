@@ -376,7 +376,7 @@ export function createEncounter(random = Math.random) {
       if (d.wait <= 0) emit('lance')
       return
     }
-    d.lance += dt / 2.4
+    d.lance += dt / 2
     if (d.lance < 1) return
     d.lance = 0
     d.wait = 4
@@ -617,7 +617,7 @@ export function createEncounter(random = Math.random) {
     const destroyed = c.hp <= 0
     if (c.lance > 0) {
       c.lance = 0
-      c.wait = 2
+      c.wait = 1
       emit('broken')
     }
     emit('phaser', { contact: { ...c }, destroyed })

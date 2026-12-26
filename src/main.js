@@ -1,3 +1,4 @@
+import { alarm } from './alarm.js'
 import './style.css'
 import { drift } from './inertia.js'
 import { createStrain } from './strain.js'
@@ -71,7 +72,7 @@ function start() {
   const ui = controls(room.effects)
   const warp = createWarp(ui, reduced, inspection)
   // Contacts join the scene before the software pass sorts its layers.
-  const stations = createStations(scene, ui, warp, reduced)
+  const stations = createStations(scene, room.room, ui, warp, reduced)
   const cached = software ? flightPass(renderer, scene, camera, driveAxis) : null
   const cull = bridgeVisibility(room.room, room.effects.hud)
   const simplify = movementDetail(room.room, software)
@@ -151,7 +152,8 @@ function start() {
     // Apply inertia in deck coordinates before culling. Every rendered object
     // sees the same physical camera. Never feed this offset into navigation.
     const { bank = 0, lateral = 0, load = 0, stretch = 0, rumble = 0 } = warp.frame
-    const reuse = cached && (stationary || (quick && warp.active))
+    // The cached bridge holds the white lights, so red alert draws it afresh.
+    const reuse = cached && !alarm.value && (stationary || (quick && warp.active))
     if (nav.aperture !== lastAperture) {
       cached?.invalidate()
       lastAperture = nav.aperture
@@ -172,6 +174,12 @@ function start() {
       }
       // Deck-relative motion stays in phase when looking aft or abeam.
       offset.set(observer.y, observer.x, observer.z)
+      const { jolt } = stations
+      if (jolt.active && !reuse) {
+        camera.position.x += jolt.x
+        camera.position.y += jolt.y
+        offset.z += jolt.roll
+      }
       camera.quaternion.premultiply(gaze.setFromEuler(offset))
       camera.rotateZ(-0.058 * bank - 0.012 * lateral + 0.009 * load + 0.003 * rumble)
       camera.rotateX(0.061 * load + 0.006 * rumble)

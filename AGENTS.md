@@ -39,6 +39,7 @@ npm run dev
 | Movement, seating, doors and menus | `src/navigation.js`, `src/entrance.js`, `src/ui.js` |
 | Course, warp effects and ship motion | `src/course.js`, `src/warp.js`, `src/inertia.js`, `src/drive.glsl`, `src/strain.js` |
 | Missions, combat rules, consoles and contacts | `src/mission/encounter.js`, `src/mission/stations.js`, `src/mission/outside.js` |
+| Red alert lighting and the jolt of a hit | `src/alarm.js`, `src/mission/jolt.js` |
 | Crew and radio lines during missions | `src/mission/radio.js` |
 | German text and key names per keyboard layout | `src/language.js` |
 | Windshield charts and approach angles | `src/viewer.js`, `src/hologram.js`, `src/approach.js` |

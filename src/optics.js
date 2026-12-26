@@ -1,3 +1,4 @@
+import { alarm } from './alarm.js'
 import { spill } from './space.js'
 import * as T from 'three'
 
@@ -25,7 +26,7 @@ const fragmentShader = /* glsl */ `
   uniform float span;
   uniform sampler2D tex;
   uniform vec3 albedo, emit, spill;
-  uniform float rough, metalFactor, alpha, floorType;
+  uniform float rough, metalFactor, alpha, floorType, alarm;
   uniform int mapped;
   float saturate01(float x){return clamp(x,0.,1.);}
   float sq(float x){return x*x;}
@@ -116,6 +117,12 @@ const fragmentShader = /* glsl */ `
       color*=1.-.44*smoothstep(3.99,5.9,radius);
     }
     #endif
+    if(alarm>.0005){
+      // The white lamps go down and the ceiling cove throws red on the room.
+      float cove=.1+.42*underCove*(facingUp+ceiling)+.12*ceiling;
+      color=mix(color,color*vec3(.4,.15,.16),alarm);
+      color+=alarm*vec3(.56,.022,.012)*cove*(base*.8+.03+.3*fresnel*k)*occlusion;
+    }
     if(dot(spill,spill)>0.00001){
       vec3 toward=normalize(windowLight);
       float reflected=pow(saturate01(dot(R,toward)),7.);
@@ -149,6 +156,7 @@ export function applyFinishes(root, size = 1) {
       const shader = new T.ShaderMaterial({
         uniforms: {
           spill,
+          alarm,
           probe: { value: probe },
           span: { value: size },
           tex: { value: m.map || m.bumpMap || white },

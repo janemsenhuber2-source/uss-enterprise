@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createEncounter, HOME, SITE, holdRange } from '../src/mission/encounter.js'
+import { createJolt } from '../src/mission/jolt.js'
 import { createRadio, lines } from '../src/mission/radio.js'
 
 function seeded(n) {
@@ -353,4 +354,15 @@ radio.hear({ type: 'hull' }, scene)
 assert(radio.tick(1) && radio.line[0] === 'Engineering')
 radio.hear({ type: 'hull' }, scene)
 assert(!radio.tick(6) && !radio.line, 'The hull warning comes once a fight')
+// A hit shakes the bridge briefly, within limits, and comes to rest.
+const jolt = createJolt(seeded(9))
+let far = 0
+for (let i = 0; i < 5; i++) {
+  jolt.hit(1)
+  jolt.tick(step)
+  far = Math.max(far, Math.abs(jolt.x), Math.abs(jolt.y))
+}
+assert(far > 0.005 && far < 0.031)
+for (let t = 0; t < 2; t += step) jolt.tick(step)
+assert(!jolt.active && !jolt.x && !jolt.roll)
 console.log('Retreat, defeat, retry and reset hold')
