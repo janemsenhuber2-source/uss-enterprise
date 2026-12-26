@@ -4,13 +4,13 @@ import * as T from 'three'
 // the target, and what flies off where they hit.
 const emitters = [new T.Vector3(-2.6, -3.5, -25), new T.Vector3(2.6, -3.5, -25)]
 const span = 0.55
-const noise = `
+export const noise = `
   float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); }
   float soft(vec2 p){
     vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
   }`
-const light = {
+export const light = {
   transparent: true,
   depthWrite: false,
   blending: T.AdditiveBlending,

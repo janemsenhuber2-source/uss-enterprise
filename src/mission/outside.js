@@ -6,6 +6,7 @@ import { createJet, fire } from './jets.js'
 import { createBarrier } from './barrier.js'
 import { createWards } from './wards.js'
 import { createPhaser } from './phaser.js'
+import { createSalvo } from './salvo.js'
 import { createSmoke } from './smoke.js'
 import { createIce, revealed } from './ice.js'
 import { createScope } from './scope.js'
@@ -238,8 +239,7 @@ export function createOutside(scene) {
   const cutter = beam('#7dffd0', 0.3)
   let cutterAge = 9,
     cut = null
-  const lance = beam('#c07bff', 1.5)
-  const bolts = Array.from({ length: 8 }, () => beam('#ff8a2b', 0.62))
+  const salvo = createSalvo({ keep, onGlass, clip })
   const covers = Array.from({ length: 4 }, () => beam('#5fd4ff', 0.16))
 
   // 0 is an explosion, 1 the target bracket, 2 a ripple on the shields.
@@ -333,8 +333,7 @@ export function createOutside(scene) {
   const blasts = Array.from({ length: 6 }, () => flare(0))
   const ripples = Array.from({ length: 4 }, () => flare(2))
   const live = []
-  let lanceAge = 9,
-    lanceFrom = null,
+  let lanceFrom = null,
     lanceWide = 0
   // Who the phasers hit, and how far in front of it a shell stopped them.
   let aimed = null,
@@ -442,7 +441,7 @@ export function createOutside(scene) {
       burst(blasts, contact, 2.4, 0.5)
     },
     lance(contact, dodged) {
-      lanceAge = 0
+      salvo.lance()
       lanceFrom = contact
       lanceWide = dodged ? 22 : 0
     },
@@ -654,14 +653,17 @@ export function createOutside(scene) {
         u.size.value = ready[i].role === 'gunner' ? 4.4 : 2.8
         u.age.value = game.aiming(ready[i])
       }
-      lanceAge += dt
-      lance.visible = lanceAge < 0.6 && !hidden
-      if (lance.visible) {
-        const u = lance.material.uniforms
-        locate(lanceFrom, state.yaw, sky, u.from.value)
-        u.to.value.set(lanceWide, lanceWide ? 5 : -3.4, lanceWide ? -9 : -26)
-        u.power.value = Math.min(1, (0.6 - lanceAge) / 0.3)
-      }
+      salvo.burn(
+        dt,
+        (from, to) => {
+          locate(lanceFrom, state.yaw, sky, from)
+          if (lanceWide) to.set(lanceWide, 5, -9)
+          else to.set(0, -3.4, -26)
+        },
+        lanceWide,
+        hidden,
+        reduced,
+      )
       cutterAge += dt
       cutter.visible = cutterAge < 0.5 && !hidden
       if (cutter.visible) {
@@ -674,20 +676,18 @@ export function createOutside(scene) {
         locate(state.contacts.find((c) => c.id === aimed.id) || aimed, state.yaw, sky, out)
         if (stop) out.addScaledVector(point.set(0, -3.4, -26).sub(out).normalize(), stop)
       }, aimed?.kind === 'foundry', hidden, reduced)
-      for (let i = 0; i < bolts.length; i++) {
-        const shot = state.shots[i],
-          mesh = bolts[i]
-        mesh.visible = !!shot && !hidden
-        if (!mesh.visible) continue
-        const { from, to, width } = mesh.material.uniforms
-        width.value = shot.blow > 20 ? 1.25 : shot.blow < 10 ? 0.4 : 0.62
-        locate(shot.from, state.yaw, sky, point)
-        // Shields stop a shot at the dome, otherwise it runs on to the hull.
-        if (guarded) barrier.meet(point, to.value)
-        else to.value.set(0, 0.4, -22)
-        from.value.lerpVectors(point, to.value, shot.t)
-        to.value.lerpVectors(point, to.value, Math.min(1, shot.t + 0.09))
-      }
+      salvo.update(
+        dt,
+        state.shots,
+        (shot, from, to) => {
+          locate(shot.from, state.yaw, sky, from)
+          // Shields stop a shot at the dome, otherwise it runs on to the hull.
+          if (guarded) barrier.meet(from, to)
+          else to.set(0, 0.4, -22)
+        },
+        hidden,
+        reduced,
+      )
       for (let i = live.length - 1; i >= 0; i--) {
         const l = live[i],
           u = l.mesh.material.uniforms
@@ -700,7 +700,7 @@ export function createOutside(scene) {
         u.age.value = l.t
         locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
       }
-      return !hidden && (state.contacts.length > 0 || live.length > 0 || glowing || !!trip || ice.active || weather.amount > 0 || gun.busy || lance.visible || cutter.visible)
+      return !hidden && (state.contacts.length > 0 || live.length > 0 || glowing || !!trip || ice.active || weather.amount > 0 || gun.busy || salvo.busy || cutter.visible)
     },
   }
 }
