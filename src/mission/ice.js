@@ -7,6 +7,9 @@ import { skins } from './fleet.js'
 const banks = 4,
   thin = 0.45
 
+// Whether a scan already shows what the fog hides.
+export const revealed = (c) => c.scan > thin
+
 export function createIce({ keep, sail, fleet, locate, onGlass, clip }) {
   const card = new T.PlaneGeometry(2, 2, 6, 6)
   const list = Array.from({ length: banks }, (_, i) => {
@@ -99,7 +102,7 @@ export function createIce({ keep, sail, fleet, locate, onGlass, clip }) {
         if (known && !searching) bank.away = (bank.away || 0) + dt
         else bank.away = 0
         locate(bank.c, yaw, sky, u.at.value)
-        const show = bank.ice && (known || (echo && now.scan > thin))
+        const show = bank.ice && (known || (echo && revealed(now)))
         if (show) {
           fleet.dress(block, skins.ice)
           const spin = reduced ? 0 : t
@@ -121,7 +124,5 @@ export function createIce({ keep, sail, fleet, locate, onGlass, clip }) {
         if (bank.id === null) block.visible = false
       }
     },
-    // Whether the freighter already shows through.
-    reveals: (c) => c.real && c.scan > thin,
   }
 }

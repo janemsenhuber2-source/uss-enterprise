@@ -3,7 +3,8 @@ import { span } from '../layout.js'
 import { feeding, wrap } from './encounter.js'
 import { createFleet, createView, skins } from './fleet.js'
 import { createJet, fire } from './jets.js'
-import { createIce } from './ice.js'
+import { createIce, revealed } from './ice.js'
+import { createScope } from './scope.js'
 import { createShapes, createShards } from './shapes.js'
 import { air, createWeather } from './weather.js'
 
@@ -339,7 +340,11 @@ export function createOutside(scene) {
     const r = Math.max(2.4, Math.hypot(c.x, c.y) * scale)
     return out.set(Math.sin(a) * r, 1.7 + c.h * scale * 0.55 - sky.y * r, -Math.cos(a) * r)
   }
+  // An echo is the freighter or ice, but only the scan shows which.
+  const skinOf = (c) => skins[c.kind === 'echo' ? (c.real ? 'freighter' : 'ice') : c.look || c.role || c.kind]
+  const scope = createScope({ root, fleet, skinOf })
   const ice = createIce({ keep, sail, fleet, locate, onGlass, clip })
+  let pictured = false
   const point = new T.Vector3()
   function burst(pool, at, size, span) {
     const mesh = pool.find((m) => !m.visible) || pool[0]
@@ -452,6 +457,10 @@ export function createOutside(scene) {
     ripple() {
       burst(ripples, { x: (Math.random() - 0.5) * 1.6, y: 2.6, h: 0.3 + Math.random() * 0.3, bow: true }, 9, 0.8)
     },
+    // Whether the screens show a picture of the selected contact.
+    get pictured() {
+      return pictured
+    },
     // Returns true while something outside is moving and needs a new frame.
     update(game, dt, t, sky, hidden, reduced, system) {
       const { state } = game
@@ -473,10 +482,10 @@ export function createOutside(scene) {
       for (let i = 0; i < hulls.length; i++) {
         const c = state.contacts[i],
           echo = c?.kind === 'echo',
-          skin = c && skins[echo ? 'freighter' : c.look || c.role || c.kind],
+          skin = c && skinOf(c),
           mesh = skin ? ships[i] : hulls[i]
         hulls[i].visible = ships[i].visible = false
-        mesh.visible = !!c && !hidden && c.kind !== 'front' && (!echo || ice.reveals(c))
+        mesh.visible = !!c && !hidden && c.kind !== 'front' && (!echo || (c.real && revealed(c)))
         if (!mesh.visible) continue
         const hurt = sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
         if (skin) {
@@ -521,6 +530,8 @@ export function createOutside(scene) {
         else mesh.rotation.set(spin * 0.13, spin * 0.09, 0.4)
       }
       ice.update(state, dt, t, state.yaw, sky, hidden, reduced)
+      const chosen = hidden ? null : (state.stage === 'hail' && state.contacts.find((c) => c.kind === 'caller')) || state.contacts.find((c) => c.id === state.selected)
+      pictured = scope.update(chosen, (c) => ships.find((m) => m.visible && m.userData.id === c.id), dt, t, reduced, state.stage === 'hail')
       const thief = state.contacts.find((c) => c.loot)
       loot.visible = !!thief && !hidden
       if (loot.visible) {

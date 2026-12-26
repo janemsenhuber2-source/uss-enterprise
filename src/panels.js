@@ -16,7 +16,7 @@ const sizes = {
 const mode = { keys: 0, helm: 1, wide: 2, square: 3, vertical: 4, panorama: 2, dial: 5 }
 
 // In a fight the consoles switch to live pages, see src/mission/screens.js.
-export const live = { amount: { value: 0 }, wide: { value: null }, square: { value: null } }
+export const live = { amount: { value: 0 }, wide: { value: null }, square: { value: null }, scope: { value: null }, shot: { value: new THREE.Vector4() } }
 
 export function updatePanels(timeSeconds) {
   seconds.value = timeSeconds
@@ -41,10 +41,37 @@ export function panel(kind, variant = 0) {
       shader.uniforms.channel = { value: v }
       shader.uniforms.liveAmount = live.amount
       if (kind === 'helm' || kind === 'square') shader.uniforms.livePage = live[kind === 'helm' ? 'wide' : 'square']
+      if (kind === 'square') {
+        shader.uniforms.scope = live.scope
+        shader.uniforms.shot = live.shot
+      }
       shader.fragmentShader =
         `
         uniform float screenTime, displayType, channel, liveAmount;
-        uniform sampler2D livePage;
+        uniform sampler2D livePage, scope;
+        // Shown or not, progress of the scan, how much noise covers it, and
+        // whether the two square pages trade places.
+        uniform vec4 shot;
+        vec3 closeUp(vec2 at, vec3 page) {
+          vec2 p = vec2(at.x, (at.y - .2667) / .6354);
+          if (shot.x < .5 || p.y < 0. || p.y > 1.) return page;
+          vec3 c = texture2D(scope, p).rgb;
+          float line = .72 + .28 * sin(p.y * 640.);
+          float gray = dot(c, vec3(.3, .5, .2));
+          // The scan runs over the picture and brings back its colors.
+          vec3 rough = vec3(.12, .62, .95) * (gray * 1.5 + .012) * line;
+          float edge = p.x - shot.y;
+          c = mix(c * 1.15, rough, smoothstep(-.004, .004, edge));
+          if (shot.y > 0. && shot.y < 1.) c += vec3(.25, .9, 1.) * (exp(-abs(edge) * 190.) + .16 * exp(-max(0., -edge) * 16.) * step(edge, 0.));
+          if (shot.z > 0.) {
+            float tick = floor(screenTime * 11.);
+            float grain = fract(sin(dot(floor(p * vec2(174., 76.)) + tick * 3.7, vec2(12.99, 78.23))) * 43758.5);
+            float drift = .5 + .5 * sin(p.y * 13. + sin(p.x * 5. + screenTime * .7) * 2. + screenTime * .9);
+            c = mix(c, vec3(.05, .27, .36) * (.35 + grain * .8) * (.45 + .75 * drift) * line, shot.z * .92);
+          }
+          vec2 rim = smoothstep(vec2(0.), vec2(.05, .09), p) * smoothstep(vec2(0.), vec2(.05, .09), 1. - p);
+          return c * rim.x * rim.y * (1. - smoothstep(.02, .3, max(page.r, max(page.g, page.b)))) + page;
+        }
       ` +
         shader.fragmentShader.replace(
           '#include <map_fragment>',
@@ -54,8 +81,11 @@ export function panel(kind, variant = 0) {
         if (liveAmount > 0.) {
           float edge = liveAmount * 1.1 - screenUV.y;
           if (displayType == 1. || displayType == 3.) {
-            vec2 at = displayType == 1. ? vMapUv : vec2(vMapUv.x, (vMapUv.y + 1. - mod(channel, 2.)) * .5);
-            diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(livePage, at).rgb, smoothstep(0., .02, edge));
+            float second = mod(channel + shot.w, 2.);
+            vec2 at = displayType == 1. ? vMapUv : vec2(vMapUv.x, (vMapUv.y + 1. - second) * .5);
+            vec3 page = texture2D(livePage, at).rgb;
+            if (displayType == 3. && second == 1.) page = closeUp(vMapUv, page);
+            diffuseColor.rgb = mix(diffuseColor.rgb, page, smoothstep(0., .02, edge));
             diffuseColor.rgb += vec3(1., .3, .16) * (1. - smoothstep(0., .05, abs(edge))) * step(liveAmount, .999);
           } else {
             float light = dot(diffuseColor.rgb, vec3(.25, .55, .2));

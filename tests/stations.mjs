@@ -67,7 +67,17 @@ let s = await state()
 assert(s.orders.scan && s.contacts[0].scan > 0.1, 'The crew scans')
 await page.keyboard.press('b')
 assert(!(await state()).orders.scan)
+// In peace the screens change only for whoever scans at Science, and show a
+// close picture of the contact.
+const closeUp = () => page.evaluate(async () => {
+  const { live } = await import('/src/panels.js')
+  return [live.amount.value > 0, live.shot.value.x, live.shot.value.y]
+})
+assert.deepEqual((await closeUp()).slice(0, 2), [false, 0])
 await sit('Science 01')
+await step(1)
+const early = await closeUp()
+assert(early[0] && early[1] === 1 && early[2] < 1, 'Science sees what it scans')
 await page.keyboard.down('Space')
 await step(5)
 await page.keyboard.up('Space')

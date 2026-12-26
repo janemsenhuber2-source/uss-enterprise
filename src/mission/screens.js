@@ -14,7 +14,7 @@ const ink = '#03101c',
   dim = '#3b6d86',
   orange = '#ff9a4d',
   red = '#ff6248'
-const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', slag: '#ffd24a', mine: '#ff8a70', liner: '#f0d27a', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a', caller: '#f0d27a', ally: '#7dffd0' }
+const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', slag: '#ffd24a', mine: '#ff8a70', liner: '#f0d27a', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a', caller: '#f0d27a', ally: '#7dffd0', echo: '#9fdcff', cache: '#c9d3da' }
 const armed = ['drone', 'veil', 'foundry', 'slag', 'mine']
 const tone = (o) => (o.role === 'guardian' ? '#7fdcff' : tones[o.kind])
 const tau = Math.PI * 2
@@ -31,6 +31,7 @@ function sheet(width, height) {
 export function createScreens() {
   let wide = null,
     square = null,
+    shown = false,
     age = 1
   const km = (n) => (german ? n.toFixed(1).replace('.', ',') : n.toFixed(1)) + ' km'
   function text(c, line, x, y, size, color = white, align = 'left', room) {
@@ -81,7 +82,7 @@ export function createScreens() {
     else c.arc(x, y, r * 0.8, 0, tau)
     c.fill()
   }
-  const calm = ({ stage }) => feeding(stage) || stage === 'beam' || stage === 'hail'
+  const calm = ({ stage }) => feeding(stage) || ['beam', 'hail', 'survey', 'search', 'observe', 'cache'].includes(stage)
   // The center and radius match the sweep that already runs on these screens.
   function chart({ state, range, angle, aiming }) {
     const { c } = wide,
@@ -89,7 +90,7 @@ export function createScreens() {
       Y = 237,
       R = 168,
       far = state.stage === 'escape' ? blastRange : 14
-    ground(c, 0, 0, 1024, 512, say({ escape: 'Outrun the blast', transfer: 'Marigold', liner: 'Juniper', mines: 'Minefield', beam: 'Halden Post', hail: 'Incoming call' }[state.stage] || 'Red alert').toUpperCase(), calm(state))
+    ground(c, 0, 0, 1024, 512, say({ escape: 'Outrun the blast', transfer: 'Marigold', liner: 'Juniper', mines: 'Minefield', beam: 'Halden Post', hail: 'Incoming call', survey: 'Science', search: 'Science', observe: 'Science', cache: 'Science' }[state.stage] || 'Red alert').toUpperCase(), calm(state))
     c.save()
     c.translate(X, Y)
     for (const f of [0.25, 0.5, 0.75, 1]) ring(c, 0, 0, R * f, f === 1 ? ice : dim, f === 1 ? 3 : 1.5)
@@ -154,6 +155,7 @@ export function createScreens() {
       text(c, say(o.name), 672, y - 5, 23, white, 'left', 190)
       text(c, o.hidden ? '– –' : km(range(o)), 988, y - 5, 22, ice, 'right')
       if (armed.includes(o.kind)) gauge(c, 672, y + 19, 316, 11, 20, o.hp / o.full, tone(o))
+      else if (o.kind === 'echo') gauge(c, 672, y + 19, 316, 11, 20, o.scan, cyan)
     })
   }
   function ship({ state }) {
@@ -234,14 +236,15 @@ export function createScreens() {
     c.save()
     c.translate(0, 480)
     ground(c, 0, 0, 696, 480, say('Incoming call').toUpperCase(), true)
-    text(c, say(calls[state.call].from), 348, 118, 62, white, 'center', 616)
-    box(c, 40, 178, 616, 178, '#0d2435')
+    if (shown) box(c, 0, 47, 696, 305, '#000')
+    text(c, say(calls[state.call].from), shown ? 24 : 348, shown ? 84 : 118, shown ? 42 : 62, white, shown ? 'left' : 'center', 616)
+    box(c, 40, shown ? 358 : 178, 616, shown ? 56 : 178, '#0d2435')
     for (let i = 0; i < 56; i++) {
       const swell = Math.abs(Math.sin(i * 0.55 + voice * 5.3) * Math.sin(i * 0.17 - voice * 2.1)) * Math.sin((Math.PI * (i + 0.5)) / 56)
-      const h = 6 + 150 * swell
-      box(c, 45 + i * 11, 267 - h / 2, 7, h, swell > 0.6 ? '#7dffd0' : cyan)
+      const h = shown ? 4 + 44 * swell : 6 + 150 * swell
+      box(c, 45 + i * 11, (shown ? 386 : 267) - h / 2, 7, h, swell > 0.6 ? '#7dffd0' : cyan)
     }
-    text(c, say('Waiting for an answer').toUpperCase(), 348, 420, 36, '#7dffd0', 'center', 616)
+    text(c, say('Waiting for an answer').toUpperCase(), 348, shown ? 446 : 420, 36, '#7dffd0', 'center', 616)
     c.restore()
   }
   function aim(game) {
@@ -250,12 +253,29 @@ export function createScreens() {
       o = game.target()
     c.save()
     c.translate(0, 480)
-    ground(c, 0, 0, 696, 480, say(state.stage === 'escape' ? 'Distance' : 'Target').toUpperCase())
+    ground(c, 0, 0, 696, 480, say(state.stage === 'escape' ? 'Distance' : 'Target').toUpperCase(), calm(state))
     const color = (o && tone(o)) || ice
     if (state.stage === 'escape' && o) {
       text(c, Math.ceil(state.left) + ' s', 348, 178, 150, state.left < 12 ? red : white, 'center')
       text(c, km(game.range(o)) + ' / ' + blastRange + ' km', 348, 308, 48, ice, 'center')
       gauge(c, 60, 372, 576, 30, 26, game.range(o) / blastRange, cyan)
+    } else if (o && shown) {
+      // Black lets the picture of the scope through, see src/mission/scope.js.
+      box(c, 0, 47, 696, 305, '#000')
+      for (const [x, y, w, h] of [[14, 60, 40, 4], [14, 60, 4, 40], [642, 60, 40, 4], [678, 60, 4, 40], [14, 336, 40, 4], [14, 300, 4, 40], [642, 336, 40, 4], [678, 300, 4, 40]]) box(c, x, y, w, h, color)
+      const side = Math.round((game.angle(o) * 180) / Math.PI)
+      text(c, say(o.name), 34, 88, 36, white, 'left', 400)
+      text(c, o.hidden ? say('Out of sight') : km(game.range(o)), 662, 88, 34, ice, 'right', 250)
+      if (!o.hidden) text(c, Math.abs(side) + '° ' + say(side < 0 ? 'left' : 'right'), 662, 318, 28, ice, 'right', 250)
+      if (o.scan >= 1 && armed.includes(o.kind)) text(c, say('Weak point marked'), 34, 318, 26, '#7dffd0', 'left', 380)
+      if (calm(state)) {
+        gauge(c, 40, 372, 616, 24, 28, o.scan, cyan)
+        text(c, Math.floor(o.scan * 100) + ' %', 348, 436, 40, state.scanning ? '#7dffd0' : ice, 'center', 616)
+      } else {
+        if (armed.includes(o.kind)) gauge(c, 40, 372, 616, 24, 28, o.hp / o.full, color)
+        const answer = game.solution()
+        text(c, say(answer).toUpperCase(), 348, 436, 40, answer === 'Ready' ? '#7dffd0' : orange, 'center', 616)
+      }
     } else if (o) {
       ring(c, 170, 226, 108, dim, 2)
       for (let i = 0; i < 4; i++) ring(c, 170, 226, 122, color, 9, i * (tau / 4) + 0.35, i * (tau / 4) + tau / 4 - 0.35)
@@ -273,7 +293,11 @@ export function createScreens() {
     c.restore()
   }
   return {
-    update(game, on, dt) {
+    // `picture` tells whether a close picture of the target is there.
+    update(game, on, dt, picture) {
+      shown = picture
+      // A lamp hides one of the screens at Communications, so a call moves over.
+      live.shot.value.w = Number(game.state.stage === 'hail')
       const { value } = live.amount
       if (!on && !value) return
       live.amount.value = Math.min(1, Math.max(0, value + (on ? dt / 0.7 : -dt / 1.1)))

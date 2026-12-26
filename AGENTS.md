@@ -41,6 +41,7 @@ npm run dev
 | Missions, combat rules, consoles and contacts | `src/mission/encounter.js`, `src/mission/stations.js`, `src/mission/outside.js` |
 | Ships outside: models, textures and their shader | `scripts/ships/ships.py` (opponents), `scripts/ships/friends.py` (all others), `src/mission/fleet.js`, `public/ships/` |
 | Rocks at Asterion and Umbra, ice and fog at Neris | `scripts/ships/rocks.py` (needs only numpy and Pillow), `src/mission/rocks.js`, `src/mission/ice.js` |
+| Pages on the bridge screens, and the close picture of the target | `src/mission/screens.js`, `src/mission/scope.js`, `src/panels.js` |
 | Engine plumes: where each model has its nozzles, and their shader | `src/mission/jets.js` |
 | Gamepad | `src/gamepad.js` |
 | Red alert lighting and the jolt of a hit | `src/alarm.js`, `src/mission/jolt.js` |
