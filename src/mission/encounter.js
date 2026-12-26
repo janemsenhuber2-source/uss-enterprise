@@ -26,6 +26,9 @@ const goals = {
   power: { station: 'engineering', title: 'Cover the Marigold', text: 'Raise the shields and set their power to 4 to stretch them around the freighter.' },
   observe: { station: 'science', title: 'Scan Halden Post', text: 'Something is feeding on the station. Hold the scan to find out what.' },
   tow: { station: 'helm', title: 'Tow the station clear', text: 'Turn to the marker and give full thrust. The line needs engine power 3 or more.' },
+  pod: { station: 'helm', title: 'Rescue the escape pod', text: 'Close to 1.5 km before its air runs out. The engineer on board can refit the ship.' },
+  cache: { station: 'science', title: 'Check the container', text: 'It drifted out of the wreckage. Scan it for spare parts, but keep the shields in mind.' },
+  storm: { station: 'engineering', title: 'Brace for the plasma front', text: 'Raise the shields and give them power 3 or more. The front will charge them.' },
   patrol: { station: 'captain', title: 'Patrol', text: 'Set a course to any system beyond Sol and clear it of drones.' },
   lost: { station: null, title: 'Ship disabled', text: 'The hull gave way. Take another run at it.' },
   1: {
@@ -65,6 +68,8 @@ export const refits = {
   plating: { title: 'Shields', text: 'Take 12% less damage' },
   crew: { title: 'Crew', text: 'Work 25% faster' },
 }
+// What may turn up once a system is clear.
+export const surprises = ['pod', 'cache', 'storm']
 export function createEncounter(random = Math.random) {
   let events = [],
     clock = 0,
@@ -84,6 +89,10 @@ export function createEncounter(random = Math.random) {
     refit: { phasers: 0, plating: 0, crew: 0 },
     // Cleared systems that still owe the ship a refit.
     owed: 0,
+    // Seconds left in a surprise on patrol, and the last one met.
+    left: 0,
+    met: null,
+    ambush: false,
     // Standing orders. The crew carries them out while a seat is empty.
     orders: { attack: false, scan: false, approach: false },
     wave: 0,
@@ -113,7 +122,7 @@ export function createEncounter(random = Math.random) {
   const range = (c) => Math.hypot(c.x, c.y)
   const angle = (c) => wrap(Math.atan2(c.x, c.y) - state.yaw)
   const boost = (id) => 0.5 + state.power[id] * 0.25
-  const goal = () => state.contacts.find((c) => ['buoy', 'freighter', 'post'].includes(c.kind))
+  const goal = () => state.contacts.find((c) => ['buoy', 'freighter', 'post', 'pod'].includes(c.kind))
   const hostile = (c) => c.kind === 'drone' || c.kind === 'veil'
   const drones = () => state.contacts.filter(hostile)
 
@@ -153,7 +162,8 @@ export function createEncounter(random = Math.random) {
     state.shots = []
     state.selected = null
     state.scanning = false
-    state.signal = 0
+    state.signal = state.left = 0
+    state.ambush = false
     state.speed = state.throttle = state.turn = state.yawRate = state.yaw = 0
     if (state.patrolling) {
       if (at === HOME) return stage('patrol')
@@ -174,6 +184,50 @@ export function createEncounter(random = Math.random) {
       state.selected = buoy.id
       stage(state.checkpoint)
     }
+  }
+  const earn = () => {
+    if (Object.values(state.refit).some((n) => n < 3)) state.owed++
+  }
+  function surprise(kind) {
+    state.met = kind
+    state.left = 0
+    if (kind === 'storm') {
+      // The ship can turn, but there is no way around the front.
+      state.left = 26
+      state.selected = add('front', 'Plasma front', state.yaw + 0.12, 13, 0.55, { scan: 1 }).id
+    } else if (kind === 'pod') {
+      state.left = 70
+      const side = random() < 0.5 ? -1 : 1
+      state.selected = add('pod', 'Escape pod', state.yaw + side * (0.7 + 0.5 * random()), 10, 0.5, { scan: 1 }).id
+    } else state.selected = add('cache', 'Sealed container', state.yaw + 0.3 - 0.6 * random(), 5, 0.6).id
+    stage(kind)
+  }
+  function settle(kind, outcome) {
+    state.contacts = state.contacts.filter((c) => c.kind !== kind)
+    state.selected = state.contacts[0]?.id ?? null
+    state.left = state.throttle = 0
+    state.orders.approach = false
+    emit(outcome)
+    stage('patrol')
+  }
+  function wait(dt) {
+    if (!state.left) return
+    state.left = Math.max(0, state.left - dt)
+    if (state.stage === 'storm') {
+      const front = state.contacts.find((c) => c.kind === 'front')
+      Object.assign(front, polar(Math.atan2(front.x, front.y), 1 + state.left * 0.46))
+    }
+    if (state.left) return
+    if (state.stage === 'pod') return settle('pod', 'toolate')
+    if (state.shieldsUp && state.power.shields >= 3) {
+      state.shield = 100
+      earn()
+      return settle('front', 'weathered')
+    }
+    // A rough ride, but never the end of the ship.
+    state.hull = Math.max(Math.min(state.hull, 10), state.hull - 30)
+    state.shield = 0
+    settle('front', 'battered')
   }
   function umbra() {
     const post = add('post', 'Halden Post', 0.45, 8, 0.45)
@@ -334,6 +388,15 @@ export function createEncounter(random = Math.random) {
         return
       }
     }
+    if (c.kind === 'cache') {
+      if (random() < 0.35) {
+        state.contacts = state.contacts.filter((o) => o !== c)
+        state.ambush = true
+        return attack(2)
+      }
+      state.hull = Math.min(100, state.hull + 35)
+      return settle('cache', 'parts')
+    }
     if (c.kind === 'post' && state.stage === 'observe') {
       emit('scanned', { contact: c })
       state.checkpoint = 'combat'
@@ -362,7 +425,7 @@ export function createEncounter(random = Math.random) {
     // Without a pilot the crew slowly brings the selected target to the bow.
     if (station !== 'helm' && state.stage === 'combat' && target())
       turn = clamp(angle(target()) * 2.4, -0.55, 0.55)
-    if (station !== 'helm' && state.orders.approach && state.stage === 'approach' && goal()) {
+    if (station !== 'helm' && state.orders.approach && (state.stage === 'approach' || state.stage === 'pod') && goal()) {
       turn = clamp(angle(goal()) * 2.4, -0.55, 0.55)
       state.throttle = Math.abs(angle(goal())) < 0.35 ? 0.5 : 0
     }
@@ -394,6 +457,10 @@ export function createEncounter(random = Math.random) {
       c.x -= go.x
       c.y -= go.y
     }
+    if (state.stage === 'pod' && buoy && range(buoy) <= holdRange + 0.1) {
+      earn()
+      return settle('pod', 'rescued')
+    }
     if (state.stage === 'approach' && buoy && range(buoy) <= holdRange + 0.1) {
       state.throttle = 0
       state.orders.approach = false
@@ -422,6 +489,7 @@ export function createEncounter(random = Math.random) {
       lastHit += h
       if (state.stage !== 'complete' && state.stage !== 'patrol') state.time += h
       steer(h, ship.station)
+      wait(h)
       scan(h, ship.station)
       crewFire(h, ship.station)
       flyDrones(h)
@@ -483,8 +551,17 @@ export function createEncounter(random = Math.random) {
     }
     emit('clear')
     if (state.patrolling) {
-      state.wave++
-      if (Object.values(state.refit).some((n) => n < 3)) state.owed++
+      const again = state.ambush
+      state.ambush = false
+      if (!again) {
+        state.wave++
+        earn()
+        if (random() < 0.7) {
+          const next = surprises.filter((kind) => kind !== state.met)
+          surprise(next[Math.floor(random() * next.length)])
+          return true
+        }
+      }
       stage('patrol')
     } else {
       state.checkpoint = state.mission === 2 ? 'return' : 'approach'
@@ -534,6 +611,7 @@ export function createEncounter(random = Math.random) {
       state.shieldsUp = true
       populate(system)
     },
+    surprise,
     install(id) {
       if (!state.owed || !(state.refit[id] < 3)) return false
       state.refit[id]++
@@ -583,7 +661,7 @@ export function createEncounter(random = Math.random) {
     },
     reset() {
       Object.assign(state, {
-        mission: 1, assault: 0, owed: 0, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
+        mission: 1, assault: 0, owed: 0, met: null, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
         checkpoint: 'survey', patrolling: false, wave: 0, cleared: 0, time: 0, hull: 100, shield: 100,
         shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0,
       })

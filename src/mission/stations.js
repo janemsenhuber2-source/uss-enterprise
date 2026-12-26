@@ -2,7 +2,7 @@ import './stations.css'
 import * as T from 'three'
 import { german, keyName, t as say } from '../language.js'
 import { missionSound } from '../sound.js'
-import { arc, createEncounter, objective, phaserRange, refits } from './encounter.js'
+import { arc, createEncounter, objective, phaserRange, refits, surprises } from './encounter.js'
 import { createOutside } from './outside.js'
 
 const seats = [
@@ -49,7 +49,7 @@ export function createStations(scene, ui, warp, reduced) {
     station = null,
     warpYaw = 0,
     started = false,
-    drawn = ''
+    drawn = null
   const held = new Set()
   const sky = new T.Vector3()
   const playing = () => !experience.inert && !document.hidden
@@ -153,7 +153,7 @@ export function createStations(scene, ui, warp, reduced) {
     if (station === 'engineering') tools.append(grid, shields)
     if (station === 'science') tools.append(tuner, signal, down, up, scan, press('Shields', 'X', () => game.shields()))
     name.textContent = say({ helm: 'Helm', tactical: 'Tactical', science: 'Science', engineering: 'Engineering' }[station] || '')
-    drawn = ''
+    drawn = null
   }
   function order(id) {
     game.order(id)
@@ -268,6 +268,9 @@ export function createStations(scene, ui, warp, reduced) {
       wreck: 'Hull plating cut with a salvage torch. No life signs.',
       freighter: state.stage === 'return' ? 'Under way.' : 'Reactor cold, crew of six safe on board.',
       veil: 'Weak point found. Phasers hit it twice as hard.',
+      cache: state.stage === 'cache' ? 'Sealed from outside. The scan will tell.' : 'Empty.',
+      pod: 'One person on board, awake.',
+      front: 'Charged plasma, wider than any detour.',
       post: state.stage === 'return' ? 'Orbit is stable.' : 'Orbit is sinking. Something drained its engines.',
       marker: 'The gravity is weak enough here.',
       drone: 'Weak point found. Two phaser hits will do.',
@@ -289,7 +292,7 @@ export function createStations(scene, ui, warp, reduced) {
     text.textContent = state.stage === 'complete'
       ? say(goal.text) + ' ' + say('Time') + ' ' + Math.floor(state.time / 60) + ':' + String(Math.floor(state.time % 60)).padStart(2, '0')
       : state.stage === 'patrol' && state.cleared ? state.cleared + ' ' + say('opponents beaten. Set a course to the next system beyond Sol.')
-        : say(goal.text)
+        : say(goal.text) + (state.left ? ' ' + say('Time left:') + ' ' + Math.ceil(state.left) + ' s' : '')
     const wanted = goal.station
     place.hidden = !wanted || here === wanted || warp.running
     if (!place.hidden) place.firstChild.textContent = say('Go to') + ' ' + say(places[wanted])
@@ -404,7 +407,7 @@ export function createStations(scene, ui, warp, reduced) {
         d = Math.min(r - 6, (game.range(c) * r) / 14)
       const x = Math.sin(a) * d,
         y = -Math.cos(a) * d
-      pen.fillStyle = { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0' }[c.kind]
+      pen.fillStyle = { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', front: '#54f0b0' }[c.kind]
       // Out of sight, the scope only shows the area it was last seen in.
       pen.globalAlpha = c.hidden ? 0.35 : 1
       pen.beginPath()
@@ -434,6 +437,11 @@ export function createStations(scene, ui, warp, reduced) {
     echo: () => 'False echo · Only ice',
     clear: () => (state.mission === 3 && !state.patrolling ? 'The Veil is beaten' : 'All opponents beaten'),
     refit: (e) => 'Refit installed · ' + refits[e.id].title,
+    rescued: () => 'Pod on board · The engineer brings a refit',
+    toolate: () => 'Another ship picked up the pod',
+    parts: () => 'Spare parts · Hull repaired',
+    weathered: () => 'Plasma front passed · Shields charged',
+    battered: () => 'Plasma front passed · Hull damaged',
     raised: () => 'Shields up',
     lowered: () => 'Shields down',
   }
@@ -465,13 +473,14 @@ export function createStations(scene, ui, warp, reduced) {
   }
   function react(e) {
     if (e.type === 'refit') save()
-    if (e.type === 'stage' && (e.stage === 'depart' || e.stage === 'patrol')) save()
+    if (e.type === 'stage' && (e.stage === 'depart' || e.stage === 'patrol' || surprises.includes(e.stage))) save()
     missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type)
     if (messages[e.type]) ui.notice(messages[e.type](e))
     if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
     if (e.type === 'struck') outside.lance(e.contact, e.dodged)
+    if (e.type === 'weathered') outside.ripple()
     if (e.type === 'shield') outside.ripple()
-    if (e.type === 'hull') {
+    if (e.type === 'hull' || e.type === 'battered') {
       alert.classList.remove('hit')
       void alert.offsetWidth
       alert.classList.add('hit')

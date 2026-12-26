@@ -203,6 +203,47 @@ assert(!game.install('crew'), 'A refit has to be earned')
 game.resume({ mission: 3, patrolling: true, wave: 3, owed: 2, refit: { phasers: 2 } })
 assert(game.install('phasers') && !game.install('phasers') && game.install('plating') && !game.install('plating'))
 assert.deepEqual(game.state.refit, { phasers: 3, plating: 1, crew: 0 })
+// Every surprise on patrol can go well or badly, and none can be fatal.
+function meet(kind, ready, seed = 5) {
+  const game = createEncounter(seeded(seed))
+  const ship = { system: HOME, running: false, station: 'helm' }
+  game.resume({ mission: 3, patrolling: true, wave: 1 })
+  game.surprise(kind)
+  game.state.hull = 50
+  game.update(step, ship)
+  run(game, ship, () => game.state.stage !== kind, 90, () => ready?.(game, ship))
+  return { game, types: game.drain().map((e) => e.type) }
+}
+const fly = (game) => {
+  game.state.turn = Math.max(-1, Math.min(1, game.angle(game.target()) * 4))
+  if (game.state.throttle < 1) game.throttle(0.25)
+}
+let met = meet('pod', fly)
+assert(met.types.includes('rescued') && met.game.state.owed === 1)
+met = meet('pod', (game, ship) => {
+  ship.station = null
+  game.state.orders.approach = true
+})
+assert(met.types.includes('rescued'), 'The crew reaches the pod in time')
+met = meet('pod')
+assert(met.types.includes('toolate') && !met.game.state.owed)
+met = meet('storm', (game) => {
+  game.state.shieldsUp = true
+  game.setPower('shields', 1)
+})
+assert(met.types.includes('weathered') && met.game.state.hull === 50 && met.game.state.owed === 1)
+met = meet('storm')
+assert(met.types.includes('battered') && met.game.state.hull === 20 && met.game.state.shield < 5)
+const outcomes = new Set()
+for (let seed = 1; seed < 30; seed++) {
+  met = meet('cache', (game, ship) => {
+    ship.station = 'science'
+    game.state.scanning = true
+  }, seed * 6007)
+  outcomes.add(met.game.state.stage)
+  if (met.game.state.stage === 'patrol') assert.equal(met.game.state.hull, 85)
+}
+assert.deepEqual([...outcomes].sort(), ['combat', 'patrol'])
 // Refits have to keep a long patrol winnable from the tactical seat.
 const long = createEncounter(seeded(77)),
   patrol = { system: HOME, running: false, station: 'tactical' }
@@ -216,6 +257,15 @@ for (let leg = 0; leg < 10; leg++) {
     if (long.state.stage === 'lost') {
       defeats++
       long.retry()
+    }
+    if (long.state.stage === 'pod') {
+      patrol.station = 'helm'
+      return fly(long)
+    }
+    if (long.state.stage === 'cache') {
+      patrol.station = 'science'
+      long.state.scanning = true
+      return
     }
     const c = long.target()
     if (c?.hidden) patrol.station = 'science'
