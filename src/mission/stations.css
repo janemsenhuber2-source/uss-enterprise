@@ -172,6 +172,9 @@
 #contacts .drone {
   color: #ffc194;
 }
+#contacts .veil {
+  color: #dcb8ff;
+}
 #console #tools button.ready {
   background: #d8f3ff;
   color: #0a2638;
@@ -435,5 +438,10 @@
   #power b {
     font-size: 13px;
     font-weight: 600;
+  }
+}
+@media (max-width: 700px) {
+  .captain #mission:has(#orders:not([hidden])) p {
+    display: none;
   }
 }

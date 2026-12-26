@@ -16,7 +16,9 @@ function run(game, ship, done, limit, act = () => {}) {
 }
 let wins = 0,
   hulls = 0,
-  retries = 0
+  retries = 0,
+  retries3 = 0
+const hunts = []
 for (let seed = 1; seed <= 40; seed++) {
   const game = createEncounter(seeded(seed * 7919)),
     { state } = game
@@ -97,6 +99,50 @@ for (let seed = 1; seed <= 40; seed++) {
   game.update(step, ship)
   assert.equal(state.stage, 'complete')
   game.next()
+  assert(state.stage === 'depart' && state.mission === 3)
+  ship.system = 4
+  game.update(step, ship)
+  assert.equal(state.stage, 'observe')
+  ship.station = 'science'
+  run(game, ship, () => state.stage === 'combat', 8, () => (state.scanning = true))
+  // Fire while it shows, then change seats and scan while it hides.
+  let falls = 0,
+    move = 0
+  const took = run(game, ship, () => state.stage === 'approach', 900, () => {
+    if (state.stage === 'lost') {
+      falls++
+      game.retry()
+    }
+    const veil = state.contacts.find((c) => c.kind === 'veil')
+    const seat = veil?.hidden ? 'science' : 'tactical'
+    if (seat !== ship.station && (move += step) > 2.5) {
+      ship.station = seat
+      move = 0
+    }
+    state.scanning = ship.station === 'science'
+    if (ship.station === 'tactical') game.fire()
+  })
+  hunts.push(took)
+  retries3 += falls
+  ship.station = 'helm'
+  const fly = (kind) => {
+    state.turn = Math.max(-1, Math.min(1, game.angle(state.contacts.find((c) => c.kind === kind)) * 4))
+    if (state.throttle < 1) game.throttle(0.25)
+  }
+  run(game, ship, () => state.stage === 'tow', 90, () => fly('post'))
+  while (state.power.engines > 2) game.setPower('engines', -1)
+  for (let i = 0; i < 300; i++) {
+    fly('marker')
+    game.update(step, ship)
+  }
+  assert.equal(state.signal, 0, 'The line needs more engine power')
+  while (state.power.engines < 3) game.setPower('engines', 1)
+  run(game, ship, () => state.stage === 'return', 60, () => fly('marker'))
+  ship.system = HOME
+  ship.station = 'captain'
+  game.update(step, ship)
+  assert.equal(state.stage, 'complete')
+  game.next()
   assert(state.stage === 'patrol' && state.patrolling)
   ship.system = 4
   game.update(step, ship)
@@ -112,6 +158,8 @@ for (let seed = 1; seed <= 40; seed++) {
 console.log('Mission won in ' + wins + ' of 40 plain runs, average hull ' + Math.round(hulls / wins))
 assert(retries <= 12, 'The second fight should be fair too')
 console.log('Second mission needed ' + retries + ' retries')
+console.log('The Veil took ' + Math.round(hunts.reduce((a, b) => a + b) / hunts.length) + ' s on average, ' + retries3 + ' retries')
+assert(retries3 <= 20, 'The third fight should be fair too')
 assert(wins >= 30 && wins <= 40, 'The first fight should be fair')
 
 // From the captain's chair the crew can fight and fly, but not as well.
@@ -147,6 +195,8 @@ game.reset()
 assert(game.state.stage === 'depart' && game.state.hull === 100)
 game.resume({ mission: 2 })
 assert(game.state.stage === 'depart' && game.state.mission === 2)
-game.resume({ patrolling: true, wave: 2 })
+game.resume({ mission: 2, patrolling: true })
+assert(game.state.stage === 'depart' && game.state.mission === 3, 'Old saves reach the new mission')
+game.resume({ mission: 3, patrolling: true, wave: 2 })
 assert(game.state.stage === 'patrol' && game.state.wave === 2)
 console.log('Retreat, defeat, retry and reset hold')

@@ -242,6 +242,7 @@ export function createStations(scene, ui, warp, reduced) {
   const km = (n) => (german ? n.toFixed(1).replace('.', ',') : n.toFixed(1)) + ' km'
   function describe(c) {
     if (!c) return say(state.stage === 'depart' || state.stage === 'patrol' ? 'No contacts in range.' : 'No contact selected.')
+    if (c.hidden) return say(station === 'science' ? 'The Veil is out of sight. Scan its trail to expose it.' : 'The Veil is out of sight.') + (c.scan ? ' ' + Math.round(c.scan * 100) + '%' : '')
     const side = game.angle(c)
     const where = say(c.name) + ' ' + say('at') + ' ' + km(game.range(c)) + ', ' + Math.abs(Math.round((side * 180) / Math.PI)) + '° ' + say(side < 0 ? 'left' : 'right')
     if (station !== 'science') return where
@@ -250,8 +251,18 @@ export function createStations(scene, ui, warp, reduced) {
       buoy: state.stage === 'return' ? 'Transmitting.' : 'Power is on, antenna drifted off its carrier.',
       wreck: 'Hull plating cut with a salvage torch. No life signs.',
       freighter: state.stage === 'return' ? 'Under way.' : 'Reactor cold, crew of six safe on board.',
+      veil: 'Weak point found. Phasers hit it twice as hard.',
+      post: state.stage === 'return' ? 'Orbit is stable.' : 'Orbit is sinking. Something drained its engines.',
+      marker: 'The gravity is weak enough here.',
       drone: 'Weak point found. Two phaser hits will do.',
     }[c.kind])
+  }
+  function towLine(mark) {
+    const off = Math.round((game.angle(mark) * 180) / Math.PI)
+    const missing = state.power.engines < 3 ? 'Engine power is too low. Go to Engineering.'
+      : Math.abs(off) > 11 ? (off > 0 ? 'Turn right' : 'Turn left')
+        : state.throttle < 1 ? 'Give full thrust' : 'The line holds.'
+    return say('Towed') + ' ' + Math.round(state.signal * 100) + '%. ' + say(missing) + (Math.abs(off) > 11 && state.power.engines >= 3 ? ' ' + Math.abs(off) + '°' : '')
   }
   function refresh() {
     const goal = objective(state)
@@ -261,7 +272,7 @@ export function createStations(scene, ui, warp, reduced) {
     title.textContent = say(goal.title)
     text.textContent = state.stage === 'complete'
       ? say(goal.text) + ' ' + say('Time') + ' ' + Math.floor(state.time / 60) + ':' + String(Math.floor(state.time % 60)).padStart(2, '0')
-      : state.stage === 'patrol' && state.cleared ? state.cleared + ' ' + say('drones cleared. Set a course to the next system beyond Sol.')
+      : state.stage === 'patrol' && state.cleared ? state.cleared + ' ' + say('opponents beaten. Set a course to the next system beyond Sol.')
         : say(goal.text)
     const wanted = goal.station
     place.hidden = !wanted || here === wanted || warp.running
@@ -272,7 +283,7 @@ export function createStations(scene, ui, warp, reduced) {
       cover.setAttribute('aria-pressed', String(state.shieldsUp))
     }
     again.hidden = warp.running || !(state.stage === 'lost' || state.stage === 'complete')
-    again.firstChild.textContent = say(state.stage === 'lost' ? 'Try again' : state.mission === 1 ? 'Next mission' : 'Start patrol')
+    again.firstChild.textContent = say(state.stage === 'lost' ? 'Try again' : state.mission < 3 ? 'Next mission' : 'Start patrol')
     bars.hidden = !state.contacts.length && state.hull === 100 && state.stage !== 'lost'
     for (const id of ['hull', 'shield']) {
       const n = Math.max(0, Math.ceil(state[id]))
@@ -286,12 +297,14 @@ export function createStations(scene, ui, warp, reduced) {
     screen.classList.toggle('stationed', !panel.hidden)
     if (panel.hidden) return
     const c = game.target()
+    const towing = station === 'helm' && state.stage === 'tow'
     const tuning = station === 'science' && state.stage === 'restore'
     readout.textContent = tuning
       ? state.shieldsUp ? say('Shields block the signal. Lower them first.') : say('Signal restored:') + ' ' + Math.round(state.signal * 100) + '%'
+      : towing ? towLine(c)
       : station === 'engineering' ? say('Six units of reactor power. Two is normal.') : describe(c)
     list.hidden = station === 'helm' || station === 'engineering' || tuning
-    const shown = station === 'tactical' ? state.contacts.filter((o) => o.kind === 'drone') : state.contacts
+    const shown = station === 'tactical' ? state.contacts.filter((o) => o.kind === 'drone' || o.kind === 'veil') : state.contacts
     const names = shown.map((o) => o.id + o.name + (o.id === state.selected) + (o.scan >= 1)).join()
     if (names !== drawn) {
       drawn = names
@@ -368,15 +381,19 @@ export function createStations(scene, ui, warp, reduced) {
         d = Math.min(r - 6, (game.range(c) * r) / 14)
       const x = Math.sin(a) * d,
         y = -Math.cos(a) * d
-      pen.fillStyle = { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff' }[c.kind]
+      pen.fillStyle = { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0' }[c.kind]
+      // Out of sight, the scope only shows the area it was last seen in.
+      pen.globalAlpha = c.hidden ? 0.35 : 1
       pen.beginPath()
-      if (c.kind === 'drone') {
+      if (c.hidden) pen.arc(x, y, 20, 0, 7)
+      else if (c.kind === 'drone' || c.kind === 'veil') {
         pen.moveTo(x, y - 9)
         pen.lineTo(x + 8, y + 7)
         pen.lineTo(x - 8, y + 7)
       } else if (c.kind === 'buoy' || c.kind === 'echo') pen.arc(x, y, 7, 0, 7)
       else pen.rect(x - 5, y - 5, 10, 10)
       pen.fill()
+      pen.globalAlpha = 1
       if (c.id !== state.selected) continue
       pen.strokeStyle = '#fff'
       pen.beginPath()
@@ -385,10 +402,14 @@ export function createStations(scene, ui, warp, reduced) {
     }
   }
   const messages = {
-    alert: () => 'Red alert · Drones closing in',
+    alert: () => 'Red alert · ' + (state.contacts.some((c) => c.kind === 'veil') ? 'Unknown ship' : 'Drones closing in'),
+    vanish: () => 'The Veil is out of sight',
+    exposed: () => 'Trail found · It is visible again',
+    lance: () => 'Lance charging · Hit it now',
+    broken: () => 'Lance broken off',
     scanned: (e) => 'Scan complete · ' + e.contact.name,
     echo: () => 'False echo · Only ice',
-    clear: () => 'All drones destroyed',
+    clear: () => (state.mission === 3 && !state.patrolling ? 'The Veil is beaten' : 'All opponents beaten'),
     raised: () => 'Shields up',
     lowered: () => 'Shields down',
   }
@@ -423,6 +444,7 @@ export function createStations(scene, ui, warp, reduced) {
     missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type)
     if (messages[e.type]) ui.notice(messages[e.type](e))
     if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
+    if (e.type === 'struck') outside.lance(e.contact, e.dodged)
     if (e.type === 'shield') outside.ripple()
     if (e.type === 'hull') {
       alert.classList.remove('hit')

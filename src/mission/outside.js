@@ -90,6 +90,40 @@ function freighterShape() {
       g.rotateX(Math.PI / 2).translate(i % 2 ? 1 : -1, i % 3 ? 0.35 : 0.15, 2.1 - 2 * Math.floor(i / 2))))
   return mergeGeometries(list)
 }
+// The Veil is one thin crescent around a lit slit, with uneven trailing quills.
+function veilShape() {
+  const outline = new T.Shape()
+  outline.moveTo(-5.2, -1.6)
+  outline.quadraticCurveTo(-3.4, 2.3, 0.4, 2.5)
+  outline.quadraticCurveTo(3.9, 2.1, 4.4, -0.7)
+  outline.quadraticCurveTo(2.4, 0.9, 0.2, 0.9)
+  outline.quadraticCurveTo(-2.7, 0.8, -5.2, -1.6)
+  const list = [
+    part(new T.ExtrudeGeometry(outline, { depth: 0.34, bevelEnabled: true, bevelSize: 0.22, bevelThickness: 0.2, bevelSegments: 2, curveSegments: 14 }), '#4b4168', 0,
+      (g) => g.translate(0, -1, 0).rotateX(0.35)),
+    part(box(1.9, 0.16, 0.2), '#d9a6ff', 1, (g) => g.rotateZ(0.05).translate(0.2, 0.55, 0.85)),
+    part(new T.SphereGeometry(0.42, 10, 7), '#f3e3ff', 1, (g) => g.translate(0.2, -0.35, 0.55)),
+  ]
+  for (const [x, length, lean] of [[-3.6, 2.6, 0.5], [-1.9, 3.6, 0.22], [1.6, 3.1, -0.16], [3.2, 1.9, -0.42]])
+    list.push(part(new T.ConeGeometry(0.17, length, 5), '#7f73a3', 0, (g) => g.rotateX(Math.PI).translate(0, -length / 2, 0).rotateZ(lean).translate(x, -0.3, 0)))
+  return mergeGeometries(list)
+}
+// Halden Post: labs strung along a mast, no two of the same size.
+function postShape() {
+  const list = [
+    part(new T.CylinderGeometry(0.16, 0.16, 8.6, 8), '#8d97a0'),
+    part(new T.CylinderGeometry(1.5, 1.25, 0.8, 16), '#c7ccd0', 0, (g) => g.translate(0, 1.6, 0)),
+    part(new T.CylinderGeometry(1.53, 1.53, 0.14, 16), '#ffd98a', 1, (g) => g.translate(0, 1.7, 0)),
+    part(new T.CylinderGeometry(0.8, 0.95, 1.3, 12), '#6f8794', 0, (g) => g.translate(0, 0.1, 0)),
+    part(new T.CylinderGeometry(2, 2, 0.3, 20), '#a9564a', 0, (g) => g.translate(0, -1.3, 0)),
+    part(new T.CylinderGeometry(1.1, 0.5, 1, 12), '#c7ccd0', 0, (g) => g.translate(0, -2, 0)),
+    part(new T.SphereGeometry(0.2, 8, 6), '#7dffd0', 2, (g) => g.translate(0, 4.4, 0)),
+    part(new T.ConeGeometry(0.9, 0.5, 14, 1, true), '#d8dde0', 0, (g) => g.rotateX(-1.1).translate(0.5, 3.2, 0.5)),
+  ]
+  for (const side of [-1, 1])
+    list.push(part(box(2.7, 0.07, 1), '#3b4f7a', 0, (g) => g.rotateX(0.4).translate(side * 2.6, 0.2, 0)))
+  return mergeGeometries(list)
+}
 function wreckShape() {
   return mergeGeometries([
     part(box(2.2, 0.2, 1.4), '#59636d', 0, (g) => g.rotateX(0.5)),
@@ -133,6 +167,20 @@ export function createOutside(scene) {
     toneMapped: false,
   })
   solid.userData.animatedPanel = true
+  // The Veil dissolves into grains of light instead of turning transparent,
+  // so it still hides the stars behind whatever is left of it.
+  const fade = { value: 0 }
+  const cloak = solid.clone()
+  cloak.uniforms = { pulse, fade }
+  cloak.fragmentShader = solid.fragmentShader
+    .replace('void main(){', `
+      uniform float fade;
+      float grain(vec2 p){ return fract(sin(dot(floor(p),vec2(12.99,78.23)))*43758.5); }
+      void main(){
+        float left=grain(gl_FragCoord.xy*.5)-fade*1.06;
+        if(left<-.03) discard;`)
+    .replace('gl_FragColor=', 'c+=vec3(.55,.38,1.)*smoothstep(.12,0.,left)*step(.01,fade)*1.6;\n        gl_FragColor=')
+  cloak.userData.animatedPanel = true
   function keep(mesh, order) {
     mesh.renderOrder = order
     mesh.frustumCulled = false
@@ -140,10 +188,11 @@ export function createOutside(scene) {
     root.add(mesh)
     return mesh
   }
-  const shapes = { drone: droneShape(), buoy: buoyShape(), wreck: wreckShape(), freighter: freighterShape() }
+  const shapes = { drone: droneShape(), buoy: buoyShape(), wreck: wreckShape(), freighter: freighterShape(), veil: veilShape(), post: postShape() }
   // An unscanned echo is only a glint until science knows what it is.
+  shapes.marker = part(new T.TorusGeometry(2.2, 0.1, 5, 32), '#7dffd0', 1)
   shapes.echo = part(new T.OctahedronGeometry(0.5), '#9fdcff', 1)
-  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8 }
+  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
 
   // Beams are ribbons between two points, turned toward the eye.
@@ -186,6 +235,7 @@ export function createOutside(scene) {
     return keep(new T.Mesh(ribbon, m), 8)
   }
   const phaser = beam('#4fd8ff', 0.5)
+  const lance = beam('#c07bff', 1.5)
   const bolts = Array.from({ length: 8 }, () => beam('#ff8a2b', 0.62))
 
   // 0 is an explosion, 1 the target bracket, 2 a ripple on the shields.
@@ -219,6 +269,10 @@ export function createOutside(scene) {
             vec2 b=abs(q);
             float line=step(.9,max(b.x,b.y))*step(.56,min(b.x,b.y))*step(max(b.x,b.y),.985);
             c=mix(vec3(.45,.9,1.),vec3(1.,.55,.3),age)*line*.95;
+          }else if(mode>2.5){
+            float halo=exp(-d*(9.-5.*age));
+            float spokes=pow(.5+.5*sin(a*5.+age*19.),6.)*exp(-d*4.);
+            c=(vec3(.7,.4,1.)*(halo+.5*spokes)+vec3(1.)*exp(-d*(26.-14.*age)))*(.25+1.5*age);
           }else{
             float wave=exp(-pow((d-age)*7.,2.));
             float weave=.55+.45*sin(q.x*38.)*sin(q.y*38.+q.x*12.);
@@ -235,9 +289,13 @@ export function createOutside(scene) {
     return keep(new T.Mesh(card, m), 7)
   }
   const bracket = flare(1)
+  const charge = flare(3)
   const blasts = Array.from({ length: 6 }, () => flare(0))
   const ripples = Array.from({ length: 4 }, () => flare(2))
   const live = []
+  let lanceAge = 9,
+    lanceFrom = null,
+    lanceWide = 0
   let beamAge = 9,
     beamAim = null
 
@@ -261,6 +319,11 @@ export function createOutside(scene) {
       beamAim = contact
       burst(blasts, contact, destroyed ? 9 : 2.6, destroyed ? 1.5 : 0.5)
     },
+    lance(contact, dodged) {
+      lanceAge = 0
+      lanceFrom = contact
+      lanceWide = dodged ? 22 : 0
+    },
     ripple() {
       burst(ripples, { x: (Math.random() - 0.5) * 1.6, y: 2.6, h: 0.3 + Math.random() * 0.3, bow: true }, 9, 0.8)
     },
@@ -275,21 +338,42 @@ export function createOutside(scene) {
         mesh.visible = !!c && !hidden
         if (!mesh.visible) continue
         mesh.geometry = shapes[c.kind]
+        mesh.material = c.kind === 'veil' ? cloak : solid
+        if (c.kind === 'veil') fade.value = c.fade
         mesh.scale.setScalar(size[c.kind])
         locate(c, state.yaw, sky, mesh.position)
         const spin = reduced ? 0 : t
         if (c.kind === 'drone') mesh.rotation.set(0.12 * Math.sin(spin + c.id), 0.5 * Math.sin(spin * 0.4 + c.id), 0.2 * Math.sin(spin * 0.7 + c.id * 2))
         else if (c.kind === 'buoy') mesh.rotation.set(0.25, 0.45 + 0.12 * Math.sin(spin * 0.2), spin * 0.06)
+        else if (c.kind === 'veil') mesh.rotation.set(0.1 * Math.sin(spin * 0.5), 0.35 * Math.sin(spin * 0.3), 0.16 * Math.sin(spin * 0.42))
+        else if (c.kind === 'post') mesh.rotation.set(0.16, spin * 0.07, 0.22)
+        else if (c.kind === 'marker') mesh.rotation.set(0, 0, 0)
         else if (c.kind === 'freighter') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
         else mesh.rotation.set(spin * 0.13, spin * 0.09, 0.4)
       }
       const target = game.target()
-      bracket.visible = !!target && !hidden
+      bracket.visible = !!target && !hidden && !target.hidden && target.kind !== 'marker'
       if (bracket.visible) {
         locate(target, state.yaw, sky, bracket.material.uniforms.at.value)
         const far = bracket.material.uniforms.at.value.length()
-        bracket.material.uniforms.size.value = Math.min(target.kind === 'drone' ? 4.4 : 5.4, far * 0.2)
-        bracket.material.uniforms.age.value = Number(target.kind === 'drone' && game.solution() === 'Ready')
+        bracket.material.uniforms.size.value = Math.min(target.kind === 'drone' ? 4.4 : target.kind === 'veil' ? 6.2 : 5.4, far * 0.2)
+        bracket.material.uniforms.age.value = Number((target.kind === 'drone' || target.kind === 'veil') && game.solution() === 'Ready')
+      }
+      const veil = state.contacts.find((c) => c.kind === 'veil')
+      charge.visible = !!veil && veil.lance > 0 && !hidden
+      if (charge.visible) {
+        const u = charge.material.uniforms
+        locate(veil, state.yaw, sky, u.at.value)
+        u.size.value = 3 + 4 * veil.lance
+        u.age.value = veil.lance
+      }
+      lanceAge += dt
+      lance.visible = lanceAge < 0.6 && !hidden
+      if (lance.visible) {
+        const u = lance.material.uniforms
+        locate(lanceFrom, state.yaw, sky, u.from.value)
+        u.to.value.set(lanceWide, lanceWide ? 5 : -3.4, lanceWide ? -9 : -26)
+        u.power.value = Math.min(1, (0.6 - lanceAge) / 0.3)
       }
       beamAge += dt
       phaser.visible = beamAge < 0.42 && !hidden
@@ -322,7 +406,7 @@ export function createOutside(scene) {
         u.age.value = l.t
         locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at.value)
       }
-      return !hidden && (state.contacts.length > 0 || live.length > 0 || phaser.visible)
+      return !hidden && (state.contacts.length > 0 || live.length > 0 || phaser.visible || lance.visible)
     },
   }
 }

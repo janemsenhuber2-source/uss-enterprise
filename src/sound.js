@@ -274,11 +274,23 @@ const voices = {
   charged: [['sine', 880, 990, 0.025, 0, 0.12]],
   scanned: [['sine', 660, 660, 0.06, 0, 0.11], ['sine', 990, 990, 0.06, 0.13, 0.2]],
   echo: [['triangle', 330, 220, 0.06, 0, 0.3]],
+  vanish: [['sine', 640, 90, 0.07, 0, 0.9], ['air', 3200, 500, 0.06, 0, 0.9]],
+  reveal: [['sine', 90, 520, 0.07, 0, 0.7]],
+  exposed: [['sine', 160, 780, 0.08, 0, 0.5], ['sine', 990, 990, 0.05, 0.4, 0.2]],
+  lance: [['sawtooth', 70, 460, 0.045, 0, 2.6], ['sine', 140, 920, 0.05, 0, 2.6]],
+  broken: [['triangle', 700, 120, 0.09, 0, 0.35]],
+  struck: [['sawtooth', 240, 60, 0.12, 0, 0.7], ['air', 1200, 90, 0.3, 0, 0.8]],
   order: [['sine', 520, 700, 0.05, 0, 0.12]],
   power: [['sine', 240, 330, 0.07, 0, 0.16]],
   clear: [['sine', 440, 440, 0.07, 0, 0.2], ['sine', 660, 660, 0.07, 0.18, 0.4]],
   success: [['sine', 392, 392, 0.07, 0, 0.3], ['sine', 494, 494, 0.07, 0.2, 0.3], ['sine', 740, 740, 0.07, 0.4, 0.7]],
 }
+// Measured against the bridge ambience with tests/mission-audio.mjs.
+const lift = {
+  phaser: 3, bolt: 2.4, shield: 1.4, miss: 3.5, alert: 2, raised: 1.8, lowered: 1.8, charged: 2.8, scanned: 2.6, echo: 2.2,
+  vanish: 1.9, reveal: 1.9, exposed: 1.9, lance: 2, broken: 2, struck: 1.5, order: 2.8, power: 2, clear: 2.2, success: 2,
+}
+export const cueNames = Object.keys(voices)
 export function missionSound(kind) {
   if (!ctx || !requested || gamePaused || flight || document.hidden || !voices[kind]) return
   for (const [wave, from, to, level, delay, seconds] of voices[kind]) {
@@ -286,7 +298,7 @@ export function missionSound(kind) {
       end = at + seconds
     const out = gain(0, master)
     out.gain.setValueAtTime(0, at)
-    out.gain.linearRampToValueAtTime(level, at + 0.015)
+    out.gain.linearRampToValueAtTime(level * (lift[kind] || 1), at + 0.015)
     out.gain.exponentialRampToValueAtTime(0.0001, end)
     let source, pitch
     if (wave === 'air') {
