@@ -5,7 +5,8 @@ export const HOME = 0,
   SITE = 1
 export const arc = 0.42,
   phaserRange = 10,
-  holdRange = 1.5
+  holdRange = 1.5,
+  blastRange = 26
 const maxTurn = 0.34,
   maxSpeed = 0.9,
   recharge = 2.4
@@ -18,6 +19,7 @@ export const missions = {
   1: { site: SITE, first: 'survey', waves: [3] },
   2: { site: 2, first: 'search', waves: [2, 2] },
   3: { site: 4, first: 'observe', waves: [1] },
+  4: { site: 3, first: 'trace', waves: [1] },
 }
 const goals = {
   survey: { station: 'science', title: 'Scan the buoy', text: 'Select Kestrel 9 and hold the scan until the reading is complete.' },
@@ -26,6 +28,8 @@ const goals = {
   power: { station: 'engineering', title: 'Cover the Marigold', text: 'Raise the shields and set their power to 4 to stretch them around the freighter.' },
   observe: { station: 'science', title: 'Scan Halden Post', text: 'Something is feeding on the station. Hold the scan to find out what.' },
   tow: { station: 'helm', title: 'Tow the station clear', text: 'Turn to the marker and give full thrust. The line needs engine power 3 or more.' },
+  trace: { station: 'science', title: 'Trace the signal', text: 'Lower the shields. Keep the tuner on the signal that steers the drones.' },
+  escape: { station: 'helm', title: 'Outrun the blast', text: 'The Foundry’s core is failing. Turn away and give full thrust. Engine power helps.' },
   pod: { station: 'helm', title: 'Rescue the escape pod', text: 'Close to 1.5 km before its air runs out. The engineer on board can refit the ship.' },
   cache: { station: 'science', title: 'Check the container', text: 'It drifted out of the wreckage. Scan it for spare parts, but keep the shields in mind.' },
   storm: { station: 'engineering', title: 'Brace for the plasma front', text: 'Raise the shields and give them power 3 or more. The front will charge them.' },
@@ -50,14 +54,22 @@ const goals = {
     combat: { station: 'tactical', title: 'Drive off the Veil', text: 'It hides between attacks. A scan pulls it back into view. Hit it while its lance charges.' },
     approach: { station: 'helm', title: 'Reach the station', text: 'Turn toward Halden Post and close to 1.5 km to attach the tow line.' },
     return: { station: 'captain', title: 'Report to Sol', text: 'Halden Post holds a safe orbit again. Set a course to Sol.' },
-    complete: { station: null, title: 'Mission complete', text: 'All eleven researchers are safe. Ready for a patrol?' },
+    complete: { station: null, title: 'Mission complete', text: 'All eleven researchers are safe. They know where the drones come from.' },
+  },
+  4: {
+    depart: { station: 'captain', title: 'Find the source', text: 'Halden Post tracked the drones to one system. Set a course to Vesper.' },
+    combat: { station: 'tactical', title: 'Stop the Foundry', text: 'It builds the drones. Its armor only opens to launch one. Fire into the open hatch.' },
+    return: { station: 'captain', title: 'Bring the crew home', text: 'The Foundry is gone. Set a course to Sol.' },
+    complete: { station: null, title: 'Mission complete', text: 'No new drones will follow. Some are still out there. Ready for a patrol?' },
   },
 }
 const sweep = { station: 'tactical', title: 'Clear the system', text: 'Drones ahead. Raise shields, pick a target and fire.' }
 const trail = { station: 'science', title: 'Find its trail', text: 'The Veil is hiding. Select it and hold the scan to pull it back into view.' }
-export const objective = ({ stage, mission, patrolling, power, contacts }) => {
+const dock = { station: 'captain', title: 'Patrol', text: 'The hull is weak. Set a course to Sol for repairs or risk another system.' }
+export const objective = ({ stage, mission, patrolling, power, contacts, hull }) => {
+  if (stage === 'patrol' && hull <= 50) return dock
   if (stage === 'combat' && contacts.some((c) => c.hidden)) return trail
-  if (patrolling && stage === 'combat') return sweep
+  if (patrolling && stage === 'combat') return contacts.some((c) => c.kind === 'foundry') ? goals[4].combat : sweep
   if (stage === 'tow' && power.engines < 3) return { ...goals.tow, station: 'engineering' }
   return goals[stage] || goals[mission][stage]
 }
@@ -122,8 +134,8 @@ export function createEncounter(random = Math.random) {
   const range = (c) => Math.hypot(c.x, c.y)
   const angle = (c) => wrap(Math.atan2(c.x, c.y) - state.yaw)
   const boost = (id) => 0.5 + state.power[id] * 0.25
-  const goal = () => state.contacts.find((c) => ['buoy', 'freighter', 'post', 'pod'].includes(c.kind))
-  const hostile = (c) => c.kind === 'drone' || c.kind === 'veil'
+  const goal = () => state.contacts.find((c) => ['buoy', 'freighter', 'post', 'pod', 'foundry'].includes(c.kind))
+  const hostile = (c) => c.kind === 'drone' || c.kind === 'veil' || c.kind === 'foundry'
   const drones = () => state.contacts.filter(hostile)
 
   function stage(next) {
@@ -157,6 +169,40 @@ export function createEncounter(random = Math.random) {
     stage('combat')
     emit('alert')
   }
+  // The Foundry never fires. It launches drones, and only then can it be hurt.
+  function brew() {
+    const foundry = add('foundry', 'Foundry', state.yaw + 0.25, 8, 0.55, { hp: 165, open: false, phase: 6 })
+    state.selected = foundry.id
+    stage('combat')
+    emit('alert')
+  }
+  function produce(f, dt) {
+    f.phase -= dt
+    if (f.phase > 0) return
+    f.open = !f.open
+    f.phase = f.open ? 8 : 7
+    if (!f.open) return
+    emit('hatch')
+    // Fresh from the furnace, a drone is only half as sturdy.
+    const crowd = drones().filter((d) => d.kind === 'drone')
+    if (crowd.length > 1) return
+    const slot = [-0.35, 0.4].find((s) => !crowd.some((d) => d.slot === s))
+    const letter = [...'ABCDE'].find((l) => !crowd.some((d) => d.name === 'Drone ' + l))
+    const drone = add('drone', 'Drone ' + letter, 0, 1, f.h, { hp: 30, slot, cool: 6 + 2 * random() })
+    drone.x = f.x
+    drone.y = f.y
+  }
+  function overload(foundry) {
+    // Everything the Foundry controlled goes dark with it.
+    state.contacts = []
+    state.shots = []
+    const core = add('core', 'Foundry', 0, 1, 0.55, { scan: 1 })
+    Object.assign(core, foundry ? { x: foundry.x, y: foundry.y, h: foundry.h } : polar(state.yaw + 0.2, 7))
+    state.selected = core.id
+    state.left = 42
+    state.checkpoint = 'escape'
+    stage('escape')
+  }
   function populate(at) {
     state.contacts = []
     state.shots = []
@@ -167,15 +213,21 @@ export function createEncounter(random = Math.random) {
     state.speed = state.throttle = state.turn = state.yawRate = state.yaw = 0
     if (state.patrolling) {
       if (at === HOME) return stage('patrol')
-      // Every third system beyond the first hides a Veil.
+      // Every third system hides a Veil, and every second one of those a Foundry.
+      if (state.wave % 6 === 5) return brew()
       if (state.wave % 3 === 2) return stalk()
-      return attack(Math.min(5, 2 + Math.floor(state.wave / 2)))
+      return attack(Math.min(5, 2 + Math.floor(state.wave / 3)))
     }
     const plan = missions[state.mission]
     if (at !== plan.site) return
     state.assault = 0
     if (state.mission === 2) return neris(plan)
     if (state.mission === 3) return umbra()
+    if (state.mission === 4) {
+      if (state.checkpoint === 'combat') return brew()
+      if (state.checkpoint === 'escape') return overload()
+      return stage(state.checkpoint)
+    }
     const buoy = add('buoy', 'Kestrel 9', 0.5, 9, 0.5)
     add('wreck', 'Drifting debris', -0.42, 7, 0.7)
     if (state.checkpoint !== 'survey') buoy.scan = 1
@@ -218,6 +270,11 @@ export function createEncounter(random = Math.random) {
       Object.assign(front, polar(Math.atan2(front.x, front.y), 1 + state.left * 0.46))
     }
     if (state.left) return
+    if (state.stage === 'escape') {
+      state.hull = 0
+      emit('battered')
+      return lose()
+    }
     if (state.stage === 'pod') return settle('pod', 'toolate')
     if (state.shieldsUp && state.power.shields >= 3) {
       state.shield = 100
@@ -286,8 +343,10 @@ export function createEncounter(random = Math.random) {
       state.hull -= blow * 0.85
       emit('hull')
     }
-    if (state.hull > 0) return
-    state.hull = 0
+    if (state.hull <= 0) lose()
+  }
+  function lose() {
+    state.hull = state.left = 0
     state.contacts = []
     state.shots = []
     state.selected = null
@@ -327,6 +386,10 @@ export function createEncounter(random = Math.random) {
         hunt(d, dt)
         if (state.stage === 'lost') return
       }
+      if (d.kind === 'foundry') {
+        produce(d, dt)
+        continue
+      }
       const goal = polar(
         state.yaw + d.slot + 0.3 * Math.sin(clock * 0.37 + i * 2.1),
         4.9 + 1.4 * Math.sin(clock * 0.29 + i * 1.3),
@@ -362,13 +425,17 @@ export function createEncounter(random = Math.random) {
     // Crew at the scanner look at the buoy first, not at the debris.
     if (station !== 'science' && state.orders.scan && (state.stage === 'survey' || state.stage === 'observe')) state.selected = goal()?.id ?? null
     const c = target()
-    if (state.stage === 'restore') {
+    if (state.stage === 'restore' || state.stage === 'trace') {
       state.carrier = 0.5 + 0.3 * Math.sin(clock * 0.55) + 0.1 * Math.sin(clock * 1.27)
       if (station !== 'science') return
       state.tune = clamp(state.tune + state.tuneInput * dt * 0.42, 0, 1)
       const locked = !state.shieldsUp && Math.abs(state.tune - state.carrier) < 0.1
       state.signal = clamp(state.signal + (locked ? dt / 7 : -dt / 24), 0, 1)
       if (state.signal < 1) return
+      if (state.stage === 'trace') {
+        state.checkpoint = 'combat'
+        return brew()
+      }
       state.checkpoint = 'return'
       stage('return')
       return
@@ -457,6 +524,14 @@ export function createEncounter(random = Math.random) {
       c.x -= go.x
       c.y -= go.y
     }
+    if (state.stage === 'escape' && range(state.contacts[0]) >= blastRange) {
+      emit('escaped')
+      state.contacts = []
+      state.selected = null
+      state.left = state.throttle = 0
+      state.checkpoint = 'return'
+      return stage('return')
+    }
     if (state.stage === 'pod' && buoy && range(buoy) <= holdRange + 0.1) {
       earn()
       return settle('pod', 'rescued')
@@ -508,7 +583,10 @@ export function createEncounter(random = Math.random) {
   }
   function crewFire(dt, station) {
     if (station === 'tactical' || !state.orders.attack || state.stage !== 'combat') return
-    if (!target() || !hostile(target())) state.selected = drones()[0]?.id ?? null
+    // They leave the Foundry alone until its hatch opens.
+    const pick = target()
+    if (!pick || !hostile(pick) || pick.open === false || drones().some((d) => d.open && d !== pick))
+      state.selected = (drones().find((d) => d.open) || drones().find((d) => d.kind !== 'foundry') || drones()[0])?.id ?? null
     // They take a moment longer over each shot than a player would.
     aim = solution() === 'Ready' ? aim + dt : 0
     if (aim < 1.4 / (1 + 0.25 * state.refit.crew)) return
@@ -521,6 +599,7 @@ export function createEncounter(random = Math.random) {
     if (c.hidden) return 'Out of sight'
     if (range(c) > phaserRange) return 'Out of range'
     if (Math.abs(angle(c)) > arc) return angle(c) > 0 ? 'Turn right' : 'Turn left'
+    if (c.open === false) return 'Hatch closed'
     return state.charge < 1 ? 'Charging' : 'Ready'
   }
   function fire() {
@@ -539,6 +618,14 @@ export function createEncounter(random = Math.random) {
     if (!destroyed) return true
     state.contacts = state.contacts.filter((o) => o !== c)
     state.cleared++
+    if (c.kind === 'foundry') {
+      emit('collapse', { contacts: drones().map((d) => ({ ...d })) })
+      if (!state.patrolling) {
+        overload(c)
+        return true
+      }
+      state.contacts = []
+    }
     const left = drones()
     state.selected = left[0]?.id ?? null
     if (left.length) return true
@@ -636,21 +723,23 @@ export function createEncounter(random = Math.random) {
     next() {
       if (state.stage !== 'complete') return
       state.time = 0
-      if (state.mission < 3) {
+      if (state.mission < 4) {
         state.mission++
         state.checkpoint = missions[state.mission].first
         return stage('depart')
       }
       state.patrolling = true
-      state.wave = state.cleared = 0
+      state.cleared = 0
       stage('patrol')
     },
     // Pick the story up at Sol, at the start of the mission reached last.
     resume({ mission, patrolling, wave = 0, cleared = 0, refit, owed = 0 }) {
-      // Saves from before the third mission went from the second to patrol.
-      if (patrolling && mission === 2) mission = 3
+      // Refits and progress on patrol stay with the ship.
+      Object.assign(state, { wave, cleared, owed, refit: { ...state.refit, ...refit } })
+      // A patrol saved before a later mission existed plays that one first.
+      if (patrolling && mission < 4) mission++
       else if (patrolling) {
-        Object.assign(state, { mission: 3, patrolling: true, wave, cleared, owed, refit: { ...state.refit, ...refit } })
+        Object.assign(state, { mission: 4, patrolling: true })
         stage('patrol')
       }
       if (!state.patrolling && missions[mission]) {

@@ -92,7 +92,7 @@ for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
     game.reset()
     window.tour.warp.frame.system = 0
     window.step(0.1)
-    game.resume({ mission: 3, patrolling: true, wave: 1, cleared: 2, owed: 2 })
+    game.resume({ mission: 4, patrolling: true, wave: 1, cleared: 2, owed: 2 })
     window.sit('Captain’s chair')
   })
   assert(await shown('#refits'))
@@ -112,6 +112,31 @@ for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
   assert(!(await shown('#refits')))
 }
 await page.setViewportSize({ width: 1000, height: 640 })
+// The Foundry shows when it can be hit, and the helm how far the blast reaches.
+await page.evaluate(() => {
+  const { game } = window.tour.stations
+  game.reset()
+  game.resume({ mission: 4 })
+  window.tour.warp.frame.system = 3
+  window.step(0.1)
+  Object.assign(game.state, { signal: 0.999, tune: game.state.carrier })
+  window.sit('Science 01')
+  window.step(0.3)
+  window.sit('Tactical')
+})
+assert((await page.locator('#tools').innerText()).includes('Hatch closed'))
+await step(8)
+assert(!(await page.locator('#tools').innerText()).includes('Hatch closed'))
+await page.evaluate(() => {
+  const { game } = window.tour.stations
+  const foundry = game.state.contacts.find((c) => c.kind === 'foundry')
+  Object.assign(foundry, { open: true, phase: 5, hp: 1 })
+  game.choose(foundry.id)
+  game.state.charge = 1
+  game.fire()
+})
+await sit('Helm')
+assert.match(await page.locator('#readout').innerText(), /^Distance 8\.0 km of 26 km\. Turn (left|right)$/)
 await page.evaluate(() => localStorage.removeItem('first-light.story'))
 // The main menu starts the story again.
 await page.evaluate(() => {

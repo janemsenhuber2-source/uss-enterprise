@@ -124,6 +124,30 @@ function postShape() {
     list.push(part(box(2.7, 0.07, 1), '#3b4f7a', 0, (g) => g.rotateX(0.4).translate(side * 2.6, 0.2, 0)))
   return mergeGeometries(list)
 }
+// The Foundry: a smelter drum with a split hatch, one tall flue, a crane and
+// a tail of ore bins. The furnace behind the hatch lights up when it opens.
+function foundryShape() {
+  const iron = '#4c4a4d',
+    rust = '#8d4a2c',
+    bone = '#b9ab8c'
+  const list = [
+    part(new T.CylinderGeometry(2.3, 2.7, 3.4, 9, 1, true), iron, 0, (g) => g.rotateX(Math.PI / 2)),
+    part(new T.TorusGeometry(2.05, 0.34, 6, 9), bone, 0, (g) => g.translate(0, 0, 1.75)),
+    part(new T.CircleGeometry(2.4, 9), '#ff8a35', 2, (g) => g.translate(0, 0, 0.2)),
+    part(new T.CylinderGeometry(0.5, 0.75, 4.6, 7), rust, 0, (g) => g.rotateZ(-0.14).translate(-1.5, 3.4, -0.5)),
+    part(new T.CylinderGeometry(0.56, 0.56, 0.2, 7), '#ff8a35', 2, (g) => g.rotateZ(-0.14).translate(-1.19, 5.7, -0.5)),
+    part(box(4.4, 0.36, 0.5), bone, 0, (g) => g.rotateZ(0.22).translate(4, 1.5, 0.3)),
+    part(box(0.3, 1.9, 0.3), iron, 0, (g) => g.translate(6, 1.1, 0.3)),
+    part(box(1, 0.5, 0.8), rust, 0, (g) => g.translate(6, 0.1, 0.3)),
+    part(box(1.1, 0.22, 0.1), '#ffdf94', 1, (g) => g.translate(0.4, 2.1, 2.4)),
+    part(box(5.2, 0.5, 0.6), iron, 0, (g) => g.rotateZ(-0.08).translate(-4.4, -0.7, -0.6)),
+  ]
+  for (const side of [-1, 1])
+    list.push(part(box(0.5, 3.4, 0.3), rust, 0, (g) => g.rotateZ(side * 0.3).translate(side * 1.55, 0, 2.3)))
+  for (const [x, y, s, paint] of [[-3.4, -1.7, 1.5, rust], [-5.1, -1.5, 1.2, bone], [-6.5, -1.2, 1, rust], [-4.4, 0.4, 0.9, iron]])
+    list.push(part(box(s, s, s * 1.2), paint, 0, (g) => g.rotateY(0.2).translate(x, y, -0.6)))
+  return mergeGeometries(list)
+}
 // A pod with a stubby nose, one window and a folded drag sail.
 function podShape() {
   return mergeGeometries([
@@ -206,11 +230,12 @@ export function createOutside(scene) {
     root.add(mesh)
     return mesh
   }
-  const shapes = { drone: droneShape(), buoy: buoyShape(), wreck: wreckShape(), freighter: freighterShape(), veil: veilShape(), post: postShape(), pod: podShape(), cache: cacheShape() }
+  const shapes = { drone: droneShape(), buoy: buoyShape(), wreck: wreckShape(), freighter: freighterShape(), veil: veilShape(), post: postShape(), pod: podShape(), cache: cacheShape(), foundry: foundryShape() }
+  shapes.core = shapes.foundry
   // An unscanned echo is only a glint until science knows what it is.
   shapes.marker = part(new T.TorusGeometry(2.2, 0.1, 5, 32), '#7dffd0', 1)
   shapes.echo = part(new T.OctahedronGeometry(0.5), '#9fdcff', 1)
-  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7 }
+  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
 
   // Beams are ribbons between two points, turned toward the eye.
@@ -349,6 +374,9 @@ export function createOutside(scene) {
       lanceFrom = contact
       lanceWide = dodged ? 22 : 0
     },
+    collapse(contacts) {
+      for (const c of contacts) burst(blasts, c, c.kind === 'foundry' ? 20 : 7, c.kind === 'foundry' ? 2.2 : 1.3)
+    },
     ripple() {
       burst(ripples, { x: (Math.random() - 0.5) * 1.6, y: 2.6, h: 0.3 + Math.random() * 0.3, bow: true }, 9, 0.8)
     },
@@ -357,6 +385,9 @@ export function createOutside(scene) {
       const { state } = game
       pulse.value =
         state.stage === 'return' || state.stage === 'complete' || state.mission === 2 ? 0.65 + 0.35 * Math.sin(t * 3) : 0.04
+      const furnace = state.contacts.find((c) => c.kind === 'foundry')
+      if (furnace) pulse.value = furnace.open ? (reduced ? 1 : 0.85 + 0.25 * Math.sin(t * 9)) : -0.1
+      if (state.stage === 'escape') pulse.value = reduced ? 1 : 0.8 + 0.6 * Math.sin(t * (22 - state.left * 0.4))
       for (let i = 0; i < hulls.length; i++) {
         const mesh = hulls[i],
           c = state.contacts[i]
@@ -373,6 +404,8 @@ export function createOutside(scene) {
         else if (c.kind === 'veil') mesh.rotation.set(0.1 * Math.sin(spin * 0.5), 0.35 * Math.sin(spin * 0.3), 0.16 * Math.sin(spin * 0.42))
         else if (c.kind === 'post') mesh.rotation.set(0.16, spin * 0.07, 0.22)
         else if (c.kind === 'pod') mesh.rotation.set(spin * 0.31, spin * 0.2, 0.9)
+        else if (c.kind === 'foundry') mesh.rotation.set(0.1, 0.24 + 0.08 * Math.sin(spin * 0.15), 0.05)
+        else if (c.kind === 'core') mesh.rotation.set(0.1 + (42 - state.left) * 0.006, 0.24, 0.05 + (42 - state.left) * 0.01)
         else if (c.kind === 'marker') mesh.rotation.set(0, 0, 0)
         else if (c.kind === 'freighter') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
         else mesh.rotation.set(spin * 0.13, spin * 0.09, 0.4)
@@ -382,8 +415,8 @@ export function createOutside(scene) {
       if (bracket.visible) {
         locate(target, state.yaw, sky, bracket.material.uniforms.at.value)
         const far = bracket.material.uniforms.at.value.length()
-        bracket.material.uniforms.size.value = Math.min(target.kind === 'drone' ? 4.4 : target.kind === 'veil' ? 6.2 : 5.4, far * 0.2)
-        bracket.material.uniforms.age.value = Number((target.kind === 'drone' || target.kind === 'veil') && game.solution() === 'Ready')
+        bracket.material.uniforms.size.value = Math.min(target.kind === 'drone' ? 4.4 : target.kind === 'veil' ? 6.2 : target.kind === 'foundry' || target.kind === 'core' ? 11 : 5.4, far * 0.2)
+        bracket.material.uniforms.age.value = Number(['drone', 'veil', 'foundry'].includes(target.kind) && game.solution() === 'Ready')
       }
       const plasma = state.contacts.find((c) => c.kind === 'front')
       front.visible = !!plasma && !hidden

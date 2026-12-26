@@ -2,7 +2,7 @@
 
 [Repository](https://github.com/gameified-films/uss-enterprise) · [Play in the browser](https://uss-enterprise.mensajay.chatgpt.site)
 
-This unofficial Three.js walkthrough recreates the 2009 Enterprise bridge. Players can watch the 42-second opening, *First Light*, or enter the turbolift and explore the stations. The captain’s chair can plot a course between seven systems. Helm, Tactical, Science and Engineering seats open working consoles, and three missions and a patrol use them. The wall displays are decorative.
+This unofficial Three.js walkthrough recreates the 2009 Enterprise bridge. Players can watch the 42-second opening, *First Light*, or enter the turbolift and explore the stations. The captain’s chair can plot a course between seven systems. Helm, Tactical, Science and Engineering seats open working consoles, and four missions and a patrol use them. The wall displays are decorative.
 
 ## Start from the live site
 

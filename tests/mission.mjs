@@ -17,7 +17,10 @@ function run(game, ship, done, limit, act = () => {}) {
 let wins = 0,
   hulls = 0,
   retries = 0,
-  retries3 = 0
+  retries3 = 0,
+  retries4 = 0,
+  spare = 99
+const blows = []
 const hunts = []
 for (let seed = 1; seed <= 40; seed++) {
   const game = createEncounter(seeded(seed * 7919)),
@@ -143,6 +146,54 @@ for (let seed = 1; seed <= 40; seed++) {
   game.update(step, ship)
   assert.equal(state.stage, 'complete')
   game.next()
+  assert(state.stage === 'depart' && state.mission === 4)
+  ship.system = 3
+  ship.station = 'science'
+  if (state.shieldsUp) game.shields()
+  game.update(step, ship)
+  assert.equal(state.stage, 'trace')
+  run(game, ship, () => state.stage === 'combat', 40, () => {
+    state.tuneInput = Math.sign(state.carrier - state.tune)
+  })
+  while (state.power.weapons < 2) game.setPower('weapons', 1)
+  while (state.power.shields < 2) game.setPower('shields', 1)
+  // The hatch is the only way in. Drones are fair game while it is shut.
+  const foundry = state.contacts[0]
+  assert(foundry.kind === 'foundry' && !foundry.open && game.solution() === 'Hatch closed' && !game.fire())
+  game.shields()
+  ship.station = 'tactical'
+  let beaten = 0
+  blows.push(run(game, ship, () => state.stage === 'escape', 900, () => {
+    if (state.stage === 'lost') {
+      beaten++
+      game.retry()
+    }
+    const foes = state.contacts
+    game.choose((foes.find((c) => c.open) || foes.find((c) => c.kind === 'drone') || foes[0])?.id)
+    game.fire()
+  }))
+  retries4 += beaten
+  assert(state.contacts.length === 1 && state.contacts[0].kind === 'core')
+  if (seed % 4 === 0) {
+    // Staying put is fatal, but only costs another try.
+    run(game, ship, () => state.stage === 'lost', 43)
+    game.retry()
+    assert(state.stage === 'escape' && state.hull === 100)
+  }
+  // Even normal engine power is enough for a pilot who reacts.
+  while (state.power.engines > 2) game.setPower('engines', -1)
+  ship.station = 'helm'
+  run(game, ship, () => state.stage === 'return', 43, () => {
+    const off = game.angle(state.contacts[0])
+    state.turn = Math.abs(off) < 2.4 ? -Math.sign(off) : 0
+    if (state.throttle < 1) game.throttle(0.25)
+    spare = Math.min(spare, state.left)
+  })
+  ship.system = HOME
+  ship.station = 'captain'
+  game.update(step, ship)
+  assert.equal(state.stage, 'complete')
+  game.next()
   assert(state.stage === 'patrol' && state.patrolling)
   ship.system = 4
   game.update(step, ship)
@@ -159,6 +210,8 @@ console.log('Mission won in ' + wins + ' of 40 plain runs, average hull ' + Math
 assert(retries <= 12, 'The second fight should be fair too')
 console.log('Second mission needed ' + retries + ' retries')
 console.log('The Veil took ' + Math.round(hunts.reduce((a, b) => a + b) / hunts.length) + ' s on average, ' + retries3 + ' retries')
+console.log('The Foundry took ' + Math.round(blows.reduce((a, b) => a + b) / blows.length) + ' s on average, ' + retries4 + ' retries, escape with ' + spare.toFixed(1) + ' s to spare')
+assert(retries4 <= 20, 'The last fight should be fair too')
 assert(retries3 <= 20, 'The third fight should be fair too')
 assert(wins >= 30 && wins <= 40, 'The first fight should be fair')
 
@@ -197,17 +250,21 @@ game.resume({ mission: 2 })
 assert(game.state.stage === 'depart' && game.state.mission === 2)
 game.resume({ mission: 2, patrolling: true })
 assert(game.state.stage === 'depart' && game.state.mission === 3, 'Old saves reach the new mission')
-game.resume({ mission: 3, patrolling: true, wave: 2 })
+game.resume({ mission: 4, patrolling: true, wave: 2 })
 assert(game.state.stage === 'patrol' && game.state.wave === 2)
 assert(!game.install('crew'), 'A refit has to be earned')
-game.resume({ mission: 3, patrolling: true, wave: 3, owed: 2, refit: { phasers: 2 } })
+game.reset()
+game.resume({ mission: 3, patrolling: true, wave: 4, refit: { crew: 2 } })
+assert(game.state.stage === 'depart' && game.state.mission === 4 && game.state.refit.crew === 2, 'Refits survive the new mission')
+game.reset()
+game.resume({ mission: 4, patrolling: true, wave: 3, owed: 2, refit: { phasers: 2 } })
 assert(game.install('phasers') && !game.install('phasers') && game.install('plating') && !game.install('plating'))
 assert.deepEqual(game.state.refit, { phasers: 3, plating: 1, crew: 0 })
 // Every surprise on patrol can go well or badly, and none can be fatal.
 function meet(kind, ready, seed = 5) {
   const game = createEncounter(seeded(seed))
   const ship = { system: HOME, running: false, station: 'helm' }
-  game.resume({ mission: 3, patrolling: true, wave: 1 })
+  game.resume({ mission: 4, patrolling: true, wave: 1 })
   game.surprise(kind)
   game.state.hull = 50
   game.update(step, ship)
@@ -247,7 +304,7 @@ assert.deepEqual([...outcomes].sort(), ['combat', 'patrol'])
 // Refits have to keep a long patrol winnable from the tactical seat.
 const long = createEncounter(seeded(77)),
   patrol = { system: HOME, running: false, station: 'tactical' }
-long.resume({ mission: 3, patrolling: true })
+long.resume({ mission: 4, patrolling: true })
 long.shields()
 let defeats = 0
 for (let leg = 0; leg < 10; leg++) {
@@ -270,6 +327,7 @@ for (let leg = 0; leg < 10; leg++) {
     const c = long.target()
     if (c?.hidden) patrol.station = 'science'
     else if (c) patrol.station = 'tactical'
+    if (c?.kind === 'foundry' && !c.open) long.select(1, true)
     long.state.scanning = patrol.station === 'science'
     long.fire()
   })
