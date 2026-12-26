@@ -603,6 +603,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
     if (e.type === 'struck') outside.lance(e.contact, e.dodged)
     if (e.type === 'collapse') outside.collapse(e.contacts)
+    if (e.type === 'escaped') outside.farewell(e.contact)
     if (e.type === 'escaped') for (let i = 0; i < 4; i++) outside.ripple()
     if (blows[e.type] && !(e.type === 'struck' && e.dodged)) jolt.hit(blows[e.type])
     if (e.type === 'pulse') outside.ripple()

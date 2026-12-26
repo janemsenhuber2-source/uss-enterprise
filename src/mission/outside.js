@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { span } from '../layout.js'
 import { wrap } from './encounter.js'
-import { createShapes } from './shapes.js'
+import { createShapes, createShards } from './shapes.js'
 
 // Contacts live in their own space beyond the bow, ten units per kilometer.
 // The painted sky is a pane of glass, so every vertex is pulled along its
@@ -47,8 +47,13 @@ export function createOutside(scene) {
   root.name = 'Contacts'
   scene.add(root)
   const pulse = { value: 0 }
+  const harm = { value: 0 }
+  // With reduced motion explosions come without their white flash.
+  const calm = { value: 0 }
+  const scrap = createShards(['#7a3d24', '#a39880', '#2b2b30', '#8c5a38'], 71),
+    tatters = createShards(['#352c50', '#463a69', '#6a5f8c'], 23)
   const solid = new T.ShaderMaterial({
-    uniforms: { pulse },
+    uniforms: { pulse, harm },
     vertexShader: `
       attribute vec4 tint; attribute vec2 hull;
       varying vec4 paint; varying vec2 build; varying vec3 n, toEye, shape, face;
@@ -60,7 +65,7 @@ export function createOutside(scene) {
         gl_Position=flatGlass(p,modelMatrix[3].xyz);
       }`,
     fragmentShader: `
-      uniform float pulse;
+      uniform float pulse, harm;
       varying vec4 paint; varying vec2 build; varying vec3 n, toEye, shape, face; varying vec2 pane;
       float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); }
       float soft(vec2 p){
@@ -104,6 +109,12 @@ export function createOutside(scene) {
           vec3 base=paint.rgb*mix(1.,(.88+.2*id)*(.66+.34*line),near);
           base*=.62+.62*wear;
           float gloss=mix(.35,.15+.7*hash(cell+17.),near)*(.4+.8*wear);
+          // Hits burn patches into the hull, with embers along their edges.
+          float burn=soft(shape.xy*1.9+shape.z*1.3+3.)*.65+soft(shape.yz*5.1+shape.x)*.35;
+          float scar=harm>0.?smoothstep(.07,-.07,burn-harm*.56):0.;
+          float ember=harm>0.?exp(-pow((burn-harm*.56)*48.,2.)):0.;
+          base*=1.-.78*scar;
+          gloss*=1.-.8*scar;
           vec3 L=normalize(vec3(-.62,.56,.55)), back=normalize(vec3(.66,.24,-.71));
           float key=max(0.,dot(N,L));
           vec3 H=normalize(L+V);
@@ -113,6 +124,7 @@ export function createOutside(scene) {
           c=base*(sky*1.7+vec3(1.62,1.5,1.34)*key)+vec3(1.,.93,.82)*sheen*step(.001,key)*.8;
           c+=(base*.7+.05)*vec3(.24,.44,.82)*max(0.,dot(N,back))*.9;
           c+=vec3(.12,.22,.36)*edge*.55;
+          c+=vec3(1.4,.36,.07)*ember*smoothstep(.42,.8,soft(q*5.+pulse*.6));
           if(build.y>0.&&hash(floor(u*vec2(4.,2.))+31.)<build.y&&abs(face.y)<.75&&near>.05){
             vec2 f=abs(fract(u*vec2(4.,2.))-.5);
             float pane2=(1.-smoothstep(.2,.2+w.x*3.+.03,f.x))*(1.-smoothstep(.16,.16+w.y*2.+.03,f.y));
@@ -130,7 +142,7 @@ export function createOutside(scene) {
   // so it still hides the stars behind whatever is left of it.
   const fade = { value: 0 }
   const cloak = solid.clone()
-  cloak.uniforms = { pulse, fade }
+  cloak.uniforms = { pulse, fade, harm }
   cloak.fragmentShader = solid.fragmentShader
     .replace('void main(){', `
       uniform float fade;
@@ -140,6 +152,30 @@ export function createOutside(scene) {
         if(left<-.03) discard;`)
     .replace('gl_FragColor=', 'c+=vec3(.55,.38,1.)*smoothstep(.12,0.,left)*step(.01,fade)*1.6;\n        gl_FragColor=')
   cloak.userData.animatedPanel = true
+  // Wreckage shares the look of the hulls but every piece flies on its own.
+  const rubble = solid.clone()
+  rubble.vertexShader = solid.vertexShader
+    .replace('attribute vec2 hull;', 'attribute vec2 hull; attribute vec4 fling; attribute vec3 center; uniform float age;')
+    .replace('void main(){', `
+      mat3 roll(vec3 a,float r){
+        float c=cos(r), s=sin(r), k=1.-c;
+        return mat3(c+a.x*a.x*k,a.y*a.x*k+a.z*s,a.z*a.x*k-a.y*s,a.x*a.y*k-a.z*s,c+a.y*a.y*k,a.z*a.y*k+a.x*s,a.x*a.z*k+a.y*s,a.y*a.z*k-a.x*s,c+a.z*a.z*k);
+      }
+      void main(){
+        mat3 tumble=roll(normalize(fling.yzx+.01),fling.w*age);
+        float left=1.-smoothstep(.7,1.,age);
+        vec3 local=center+fling.xyz*(1.-exp(-1.4*age))+tumble*(position-center)*left;`)
+    .replace('vec4(position,1.)', 'vec4(local,1.)')
+    .replace('mat3(modelMatrix)*normal', 'mat3(modelMatrix)*(tumble*normal)')
+  rubble.fragmentShader = solid.fragmentShader
+    .replace('void main(){', 'uniform float age;\n      void main(){')
+    .replace('gl_FragColor=', 'c+=vec3(1.5,.42,.09)*pow(1.-age,4.)*soft(shape.xy*4.+shape.z*3.);\n        gl_FragColor=')
+  const debris = Array.from({ length: 4 }, () => {
+    const m = rubble.clone()
+    m.uniforms = { pulse, harm: { value: 0 }, age: { value: 0 } }
+    m.userData.animatedPanel = true
+    return keep(new T.Mesh(scrap, m), 6)
+  })
   function keep(mesh, order) {
     mesh.renderOrder = order
     mesh.frustumCulled = false
@@ -150,6 +186,13 @@ export function createOutside(scene) {
   const shapes = createShapes()
   const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
+  // The material is shared, so each hull sets its own damage as it is drawn.
+  const sturdy = { drone: 60, veil: 200, foundry: 165 }
+  for (const mesh of hulls)
+    mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, material) => {
+      harm.value = mesh.userData.harm || 0
+      material.uniformsNeedUpdate = true
+    }
 
   // Beams are ribbons between two points, turned toward the eye.
   const ribbon = new T.PlaneGeometry(1, 2, 32, 1).translate(0.5, 0, 0)
@@ -198,7 +241,7 @@ export function createOutside(scene) {
   const card = new T.PlaneGeometry(2, 2, 16, 16)
   function flare(mode) {
     const m = new T.ShaderMaterial({
-      uniforms: { at: { value: new T.Vector3() }, size: { value: 1 }, age: { value: 0 }, mode: { value: mode } },
+      uniforms: { at: { value: new T.Vector3() }, size: { value: 1 }, age: { value: 0 }, mode: { value: mode }, seed: { value: 0 }, calm },
       vertexShader: `
         uniform vec3 at; uniform float size;
         varying vec2 q;
@@ -210,17 +253,37 @@ export function createOutside(scene) {
           gl_Position=glass(at+(r*q.x+cross(r,f)*q.y)*size);
         }`,
       fragmentShader: `
-        uniform float age,mode;
+        uniform float age,mode,seed,calm;
         varying vec2 q, pane;
+        float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1))+seed)*43758.5); }
+        float soft(vec2 p){
+          vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+          return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+        }
         void main(){
           ${clip}
           float d=length(q), a=atan(q.y,q.x);
           vec3 c;
           if(mode<.5){
-            float ragged=.8+.2*sin(a*7.+sin(a*3.)*2.);
-            float edge=age*ragged;
-            c=vec3(1.,.72,.38)*exp(-pow((d-edge)*9.,2.))*(1.-age)*1.4;
-            c+=vec3(1.,.93,.8)*exp(-d*(5.+16.*age))*(1.-age)*2.4;
+            // A fireball that billows out, cools to red and tears into wisps.
+            float r=.12+.46*sqrt(age);
+            vec2 w=q/(.35+.65*sqrt(age));
+            float n=soft(w*4.)*.5+soft(w*8.7+age*2.)*.3+soft(w*19.-age*3.)*.2;
+            float body=smoothstep(r,r*.3,d+(n-.5)*(.5+1.1*age)*r);
+            float heat=body*(.35+1.3*n)*pow(1.-age,1.35)*1.7;
+            c=vec3(1.5,.3,.05)*heat+vec3(1.1,.75,.25)*heat*heat*.75+vec3(.5,.65,.8)*pow(heat,4.)*.18;
+            c+=vec3(1.,.95,.85)*exp(-d*7.)*max(0.,1.-age*5.)*2.6*(1.-.85*calm);
+            // One thin shock front, uneven like the hull that burst.
+            float edge=1.05*(1.-exp(-2.6*age));
+            c+=vec3(.55,.75,1.)*exp(-pow((d-edge)*34.,2.))*pow(1.-age,2.5)*(.25+.6*soft(vec2(a*2.2,1.)));
+            // Sparks, one in each slice of the circle.
+            for(int k=0;k<2;k++){
+              float slices=19.+12.*float(k), s=(a/6.28318+.5)*slices, id=floor(s);
+              float reach=(.35+.62*hash(vec2(id,7.+float(k))))*(1.-exp(-3.2*age));
+              float across=abs(fract(s)-.5-.3*(hash(vec2(id,3.))-.5))*6.28318/slices*d;
+              float tail=smoothstep(reach-.16*(1.-age),reach,d)*step(d,reach);
+              c+=vec3(1.,.66,.28)*tail*exp(-across*170.)*(1.-age)*1.8;
+            }
           }else if(mode<1.5){
             vec2 b=abs(q);
             float line=step(.9,max(b.x,b.y))*step(.56,min(b.x,b.y))*step(max(b.x,b.y),.985);
@@ -271,16 +334,28 @@ export function createOutside(scene) {
   function burst(pool, at, size, span) {
     const mesh = pool.find((m) => !m.visible) || pool[0]
     mesh.material.uniforms.size.value = size
+    mesh.material.uniforms.seed.value = Math.random() * 9
     mesh.visible = true
     const old = live.findIndex((l) => l.mesh === mesh)
     if (old >= 0) live.splice(old, 1)
     live.push({ mesh, at, t: 0, span })
   }
+  // Leaves the pieces of a ship behind, drifting where it broke up.
+  function scatter(contact) {
+    const mesh = debris.find((m) => !m.visible) || debris[0]
+    const old = live.findIndex((l) => l.mesh === mesh)
+    if (old >= 0) live.splice(old, 1)
+    mesh.geometry = contact.kind === 'veil' ? tatters : scrap
+    mesh.scale.setScalar({ foundry: 2.7, veil: 1.5 }[contact.kind] || 1)
+    mesh.visible = true
+    live.push({ mesh, at: contact, t: 0, span: contact.kind === 'drone' ? 3.4 : 4.6 })
+  }
   return {
     phaser(contact, destroyed) {
+      if (destroyed) scatter(contact)
       beamAge = 0
       beamAim = contact
-      burst(blasts, contact, destroyed ? 9 : 2.6, destroyed ? 1.5 : 0.5)
+      burst(blasts, contact, destroyed ? { foundry: 25, veil: 15 }[contact.kind] || 11 : 3.2, destroyed ? (contact.kind === 'foundry' ? 2.8 : 1.9) : 0.55)
     },
     lance(contact, dodged) {
       lanceAge = 0
@@ -288,7 +363,15 @@ export function createOutside(scene) {
       lanceWide = dodged ? 22 : 0
     },
     collapse(contacts) {
-      for (const c of contacts) burst(blasts, c, c.kind === 'foundry' ? 20 : 7, c.kind === 'foundry' ? 2.2 : 1.3)
+      for (const c of contacts) {
+        burst(blasts, c, c.kind === 'foundry' ? 24 : 9, c.kind === 'foundry' ? 2.8 : 1.6)
+        scatter(c)
+      }
+    },
+    // The Foundry burns out slowly, for whoever turns around to look.
+    farewell(contact) {
+      // Raised a little, so that the hull does not stand in front of it.
+      burst(blasts, { ...contact, h: 6 }, 130, 50)
     },
     ripple() {
       burst(ripples, { x: (Math.random() - 0.5) * 1.6, y: 2.6, h: 0.3 + Math.random() * 0.3, bow: true }, 9, 0.8)
@@ -296,6 +379,7 @@ export function createOutside(scene) {
     // Returns true while something outside is moving and needs a new frame.
     update(game, dt, t, sky, hidden, reduced) {
       const { state } = game
+      calm.value = Number(!!reduced)
       pulse.value =
         state.stage === 'return' || state.stage === 'complete' || state.mission === 2 ? 0.65 + 0.35 * Math.sin(t * 3) : 0.04
       const furnace = state.contacts.find((c) => c.kind === 'foundry')
@@ -310,6 +394,7 @@ export function createOutside(scene) {
         mesh.material = c.kind === 'veil' ? cloak : solid
         if (c.kind === 'veil') fade.value = c.fade
         mesh.scale.setScalar(size[c.kind])
+        mesh.userData.harm = sturdy[c.kind] ? Math.max(0, 1 - c.hp / sturdy[c.kind]) : 0
         locate(c, state.yaw, sky, mesh.position)
         const spin = reduced ? 0 : t
         if (c.kind === 'drone') mesh.rotation.set(0.12 * Math.sin(spin + c.id), 0.5 * Math.sin(spin * 0.4 + c.id), 0.2 * Math.sin(spin * 0.7 + c.id * 2))
@@ -384,7 +469,7 @@ export function createOutside(scene) {
           continue
         }
         u.age.value = l.t
-        locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at.value)
+        locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
       }
       return !hidden && (state.contacts.length > 0 || live.length > 0 || phaser.visible || lance.visible)
     },

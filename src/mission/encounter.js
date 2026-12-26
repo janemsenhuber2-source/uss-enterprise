@@ -563,7 +563,7 @@ export function createEncounter(random = Math.random) {
       c.y -= go.y
     }
     if (state.stage === 'escape' && range(state.contacts[0]) >= blastRange) {
-      emit('escaped')
+      emit('escaped', { contact: { ...state.contacts[0] } })
       state.contacts = []
       state.selected = null
       state.left = state.throttle = 0
