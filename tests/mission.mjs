@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createEncounter, HOME, SITE, holdRange, quirks } from '../src/mission/encounter.js'
+import { advise, guideTexts } from '../src/mission/guide.js'
 import { createJolt } from '../src/mission/jolt.js'
 import { createRadio, lines } from '../src/mission/radio.js'
 
@@ -412,6 +413,20 @@ for (const { text } of Object.values(quirks)) assert(source.includes("'" + text 
     if (pulsed) assert(veil.lance === 0 && veil.wait >= 2, 'A pulse stuns the Veil')
   }
   assert(pulsed)
+}
+// The introduction speaks German, stays in the first mission and leaves the
+// player alone after two shots.
+for (const text of guideTexts) assert(source.includes("'" + text + "'"), 'No German for: ' + text)
+{
+  const { state } = createEncounter(seeded(5))
+  const now = { here: null, destination: null, solution: 'Ready', off: 0, shots: 0, running: false }
+  const asks = (change, view) => advise({ ...state, ...change }, { ...now, ...view })?.at
+  assert(asks({}) === 'place' && asks({}, { here: 'captain' }) === 'asterion' && asks({}, { here: 'captain', destination: 1 }) === 'engage')
+  assert(asks({ stage: 'combat' }, { here: 'tactical' }) === 'shields')
+  assert(asks({ stage: 'combat', shieldsUp: true }, { here: 'tactical' }) === 'fire')
+  assert(!asks({ stage: 'combat', shieldsUp: true }, { here: 'tactical', shots: 2 }))
+  assert(asks({ stage: 'approach' }, { here: 'helm', off: -1 }) === 'left' && !asks({ stage: 'approach', throttle: 0.5 }, { here: 'helm' }))
+  assert(!asks({ mission: 2 }) && !asks({ patrolling: true }) && !asks({}, { running: true }))
 }
 // A hit shakes the bridge briefly, within limits, and comes to rest.
 const jolt = createJolt(seeded(9))

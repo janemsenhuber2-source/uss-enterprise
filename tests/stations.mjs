@@ -43,12 +43,23 @@ const shown = (id) => page.locator(id).isVisible()
 
 assert((await page.locator('#mission').innerText()).includes('Find the silent buoy'))
 assert(!(await shown('#console')))
+await step(0.5)
+assert((await shown('#guide')) && (await page.locator('.guided').getAttribute('id')) === 'goStation', 'New players are guided')
 await page.locator('#goStation').click()
 assert(await shown('#course'), 'The card leads to the captain’s chair')
 await page.evaluate(() => {
   window.tour.warp.frame.system = 1
   window.step(0.1)
 })
+// The introduction can be left at any time and stays away.
+await sit('Science 01')
+await step(0.5)
+assert(await shown('#guide'))
+await page.keyboard.press('k')
+await step(0.5)
+assert(!(await shown('#guide')) && !(await page.locator('.guided').count()))
+assert.equal(await page.evaluate(() => localStorage.getItem('first-light.guide')), 'off')
+await sit('Captain’s chair')
 // Orders from the chair reach the crew.
 await page.keyboard.press('b')
 await step(2)

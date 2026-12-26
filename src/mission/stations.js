@@ -4,6 +4,7 @@ import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { battleSound, missionSound } from '../sound.js'
 import { arc, blastRange, createEncounter, levels, objective, phaserRange, quirks, refits, surprises } from './encounter.js'
+import { advise } from './guide.js'
 import { createOutside } from './outside.js'
 import { createJolt } from './jolt.js'
 import { createRadio } from './radio.js'
@@ -218,6 +219,10 @@ export function createStations(scene, room, ui, warp, reduced) {
       if (!e.repeat) go()
       return true
     }
+    if (k === 'KeyK' && !bubble.hidden) {
+      if (!e.repeat) teach(false)
+      return true
+    }
     if (!station && !yard.hidden) {
       const [id] = Object.entries(refitKeys).find(([, o]) => 'Key' + o === k) || []
       if (id) {
@@ -421,7 +426,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       speaker.textContent = say(line[0])
       speech.textContent = say(line[1])
     }
-    const others = [panel, document.getElementById('course'), document.getElementById('tray'), document.getElementById('pauseGame')]
+    const others = [bubble, panel, document.getElementById('course'), document.getElementById('tray'), document.getElementById('pauseGame')]
     const fits = () => {
       const box = caption.getBoundingClientRect()
       return box.left >= 8 && box.bottom <= innerHeight - 8 && !others.some((other) => {
@@ -433,6 +438,86 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (fits()) return
     caption.classList.add('beside')
     caption.classList.toggle('on', fits())
+  }
+  // The introduction points at one control at a time with a short bubble.
+  const hint = el('span'),
+    skip = el('button', { type: 'button', onclick: () => { teach(false); focusView() } }, el('span', { text: say('Skip introduction') }), key('K')),
+    bubble = el('div', { id: 'guide', hidden: '' }, el('p', { role: 'status', 'aria-live': 'polite' }, hint), skip)
+  screen.append(bubble)
+  let guiding = true,
+    shots = 0,
+    pointed = null,
+    placed = 0
+  const spots = {
+    place: () => place,
+    asterion: () => document.querySelector('#course [data-system="1"]'),
+    sol: () => document.querySelector('#course [data-system="0"]'),
+    engage: () => document.getElementById('engage'),
+    buoy: () => list.querySelector('.buoy'),
+    scan: () => scan,
+    shields: () => (station === 'science' ? tools.lastChild : shields),
+    fire: () => fire,
+    left: () => tools.children[0],
+    right: () => tools.children[1],
+    faster: () => tools.children[4],
+    tuner: () => tuner,
+  }
+  function point(control) {
+    if (control === pointed) return
+    pointed?.classList.remove('guided')
+    control?.classList.add('guided')
+    pointed = control
+    placed = 0
+  }
+  function guide(dt) {
+    const covered = document.querySelector('#interface .sheet:not([hidden])')
+    const buoy = state.contacts.find((c) => c.kind === 'buoy')
+    const step = guiding && started && !covered && advise(state, {
+      here: at(), destination: warp.destination, solution: game.solution(), off: buoy ? game.angle(buoy) : 0, shots, running: warp.running,
+    })
+    const control = step ? spots[step.at]() : null
+    const visible = control?.getClientRects().length ? control : null
+    point(visible)
+    if (!visible) {
+      bubble.hidden = true
+      return
+    }
+    write(hint, say(step.text))
+    // Panels rarely move, so the bubble looks for its place five times a second.
+    placed -= dt
+    if (placed > 0) return
+    placed = 0.2
+    bubble.hidden = false
+    const spot = control.getBoundingClientRect(),
+      home = control.closest('#mission,#console,#course').getBoundingClientRect(),
+      own = bubble.getBoundingClientRect(),
+      below = card.contains(control)
+    const middle = spot.left + spot.width / 2,
+      x = Math.max(8, Math.min(innerWidth - own.width - 8, middle - own.width / 2)),
+      y = below ? home.bottom + 11 : home.top - own.height - 11
+    const free = y >= 8 && y + own.height <= innerHeight - 8 && ![card, panel, document.getElementById('course'), document.getElementById('pauseGame')].some((other) => {
+      const o = other.getBoundingClientRect()
+      return o.width && y + own.height > o.top && y < o.bottom && x + own.width > o.left && x < o.right
+    })
+    // Without room for words the glowing control has to do.
+    bubble.classList.toggle('silent', !free)
+    bubble.classList.toggle('below', below)
+    bubble.style.left = x + 'px'
+    bubble.style.top = y + 'px'
+    bubble.style.setProperty('--tip', Math.max(16, Math.min(own.width - 16, middle - x)) + 'px')
+  }
+  const lesson = el('button', { type: 'button', id: 'introduction', onclick: () => teach(!guiding) }, el('span', { text: say('Introduction in the first mission') }), el('b'))
+  function teach(on, keep = true) {
+    guiding = on
+    shots = 0
+    lesson.setAttribute('aria-pressed', String(on))
+    lesson.lastChild.textContent = say(on ? 'On' : 'Off')
+    if (!keep) return
+    try {
+      localStorage.setItem('first-light.guide', on ? 'on' : 'off')
+    } catch {
+      // Without storage the choice lasts for this visit.
+    }
   }
   function drawScope() {
     const r = 118
@@ -542,7 +627,12 @@ export function createStations(scene, room, ui, warp, reduced) {
     scale.append(b)
     return { id, b }
   })
-  document.getElementById('pauseNightWatch').before(scale)
+  document.getElementById('pauseNightWatch').before(scale, lesson)
+  try {
+    teach(localStorage.getItem('first-light.guide') !== 'off', false)
+  } catch {
+    teach(true, false)
+  }
   function grade(id) {
     state.level = Object.hasOwn(levels, id) ? id : 'normal'
     for (const s of steps) s.b.setAttribute('aria-pressed', String(s.id === state.level))
@@ -605,6 +695,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     const placed = e.contact && (e.type !== 'phaser' || e.destroyed) && e.type !== 'scanned'
     missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type, placed ? Math.sin(game.angle(e.contact)) : 0)
     if (messages[e.type]) ui.notice(messages[e.type](e))
+    if (e.type === 'phaser') shots++
     if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
     if (e.type === 'struck') outside.lance(e.contact, e.dodged)
     if (e.type === 'collapse') outside.collapse(e.contacts)
@@ -623,6 +714,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (e.type === 'held' && e.streak > records.streak) enter({ streak: e.streak })
     if (e.type === 'stage' && e.stage === 'complete') {
       missionSound('success')
+      if (state.mission === 1) teach(false)
       finish()
     }
   }
@@ -668,6 +760,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       light(glow * (reduced ? 0.85 : 0.84 + 0.16 * Math.sin(t * 2.6)))
       const moving = outside.update(game, dt, t, sky, warp.running, reduced)
       refresh()
+      guide(dt)
       speak()
       return moving || jolt.active || glow > 0 || Math.abs(state.yawRate) > 0.0005
     },
@@ -675,6 +768,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       started = false
       battleSound(null)
       screens.reset()
+      shots = 0
       held.clear()
       game.reset()
       radio.reset()
