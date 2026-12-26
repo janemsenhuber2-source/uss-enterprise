@@ -3,6 +3,7 @@ import { span } from '../layout.js'
 import { feeding, wrap } from './encounter.js'
 import { createFleet, createView, skins } from './fleet.js'
 import { createJet, fire } from './jets.js'
+import { createBarrier } from './barrier.js'
 import { createSmoke } from './smoke.js'
 import { createIce, revealed } from './ice.js'
 import { createScope } from './scope.js'
@@ -345,6 +346,9 @@ export function createOutside(scene) {
   const skinOf = (c) => skins[c.kind === 'echo' ? (c.real ? 'freighter' : 'ice') : c.look || c.role || c.kind]
   const scope = createScope({ root, fleet, skinOf })
   const ice = createIce({ keep, sail, fleet, locate, onGlass, clip })
+  const barrier = createBarrier({ keep, onGlass, clip })
+  // Remembered so that a hit between two frames lands where its shot came from.
+  const eye = { yaw: 0, sky: { x: 0, y: 0 } }
   const smoke = createSmoke({ sail, locate })
   let pictured = false
   const point = new T.Vector3()
@@ -456,6 +460,12 @@ export function createOutside(scene) {
       weather.pulse()
       this.ripple()
     },
+    // The shields stop a blow. Without a sender it comes from ahead.
+    guard(from, left, force) {
+      if (from) locate(from, eye.yaw, eye.sky, point)
+      else point.set((Math.random() - 0.5) * 22, 1 + Math.random() * 5, -24)
+      barrier.strike(point, left, force)
+    },
     ripple() {
       burst(ripples, { x: (Math.random() - 0.5) * 1.6, y: 2.6, h: 0.3 + Math.random() * 0.3, bow: true }, 9, 0.8)
     },
@@ -467,6 +477,10 @@ export function createOutside(scene) {
     update(game, dt, t, sky, hidden, reduced, system) {
       const { state } = game
       patrolling = state.patrolling
+      eye.yaw = state.yaw
+      eye.sky = sky
+      const guarded = state.shieldsUp && state.shield > 0
+      const glowing = barrier.update(state.shieldsUp, dt, hidden, reduced)
       const fighting = state.patrolling && !state.drill && state.stage === 'combat'
       weather.update(fighting && !hidden ? system : null, hidden ? 9 : dt, t, state.yaw, sky, reduced)
       calm.value = Number(!!reduced)
@@ -661,7 +675,9 @@ export function createOutside(scene) {
         const { from, to, width } = mesh.material.uniforms
         width.value = shot.blow > 20 ? 1.25 : shot.blow < 10 ? 0.4 : 0.62
         locate(shot.from, state.yaw, sky, point)
-        to.value.set(0, 0.4, -22)
+        // Shields stop a shot at the dome, otherwise it runs on to the hull.
+        if (guarded) barrier.meet(point, to.value)
+        else to.value.set(0, 0.4, -22)
         from.value.lerpVectors(point, to.value, shot.t)
         to.value.lerpVectors(point, to.value, Math.min(1, shot.t + 0.09))
       }
@@ -677,7 +693,7 @@ export function createOutside(scene) {
         u.age.value = l.t
         locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
       }
-      return !hidden && (state.contacts.length > 0 || live.length > 0 || !!trip || ice.active || weather.amount > 0 || phaser.visible || lance.visible || cutter.visible)
+      return !hidden && (state.contacts.length > 0 || live.length > 0 || glowing || !!trip || ice.active || weather.amount > 0 || phaser.visible || lance.visible || cutter.visible)
     },
   }
 }

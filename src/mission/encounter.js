@@ -844,7 +844,7 @@ export function createEncounter(random = Math.random) {
   // The first mission teaches the fight, and every lost attempt at a mission
   // softens the next one. On patrol nothing is given away.
   const mercy = () => (state.patrolling ? 1 : (state.mission === 1 ? 0.8 : 1) * 0.85 ** Math.min(3, state.defeats))
-  function hurt(blow = 14) {
+  function hurt(blow = 14, from = null) {
     lastHit = 0
     const before = state.hull
     blow *= levels[state.level] * mercy()
@@ -853,7 +853,7 @@ export function createEncounter(random = Math.random) {
       const spill = Math.max(0, force - state.shield)
       state.shield = Math.max(0, state.shield - force)
       state.hull -= spill * 0.8
-      emit('shield')
+      emit('shield', { from, blow })
     } else {
       state.hull -= blow * 0.85
       emit('hull')
@@ -945,7 +945,7 @@ export function createEncounter(random = Math.random) {
     if (dodged) emit(state.evade ? 'evaded' : 'miss')
     else {
       fight.lances++
-      hurt(30)
+      hurt(30, d)
     }
   }
   function flyDrones(dt) {
@@ -1040,7 +1040,7 @@ export function createEncounter(random = Math.random) {
       shot.done = true
       // A moving ship is harder to hit, which gives the helm a job in a fight.
       if (state.evade) emit('evaded')
-      else if (random() > quirk('cover', 0) + 0.15 + 0.45 * Math.min(1.2, state.speed / maxSpeed)) hurt(shot.blow)
+      else if (random() > quirk('cover', 0) + 0.15 + 0.45 * Math.min(1.2, state.speed / maxSpeed)) hurt(shot.blow, shot.from)
       else emit('miss')
     }
     state.shots = state.shots.filter((s) => !s.done)
