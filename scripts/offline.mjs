@@ -7,11 +7,11 @@ const script = /<script type="module"[^>]+src="([^"]+)"[^>]*><\/script>/
 const css = /<link rel="stylesheet"[^>]+href="([^"]+)"[^>]*>/
 let js = read(html.match(script)[1])
 const style = read(html.match(css)[1])
-for (const folder of ['space', 'optics', 'sound/v03']) {
+for (const folder of ['space', 'optics', 'sound/v03', 'ships']) {
   for (const file of readdirSync('dist/' + folder)) {
-    if (!/\.(jpg|webp|wav)$/.test(file)) continue
+    if (!/\.(jpg|webp|wav|bin)$/.test(file)) continue
     const path = './' + folder + '/' + file
-    const mime = file.endsWith('wav') ? 'audio/wav' : file.endsWith('webp') ? 'image/webp' : 'image/jpeg'
+    const mime = file.endsWith('bin') ? 'application/octet-stream' : file.endsWith('wav') ? 'audio/wav' : file.endsWith('webp') ? 'image/webp' : 'image/jpeg'
     const encoded = readFileSync('dist/' + path, 'base64')
     if (!js.includes(path)) throw new Error('Missing asset reference ' + path)
     js = js.replaceAll(path, 'data:' + mime + ';base64,' + encoded)

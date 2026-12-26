@@ -49,111 +49,6 @@ function clad(list, seed, count, radius, from, to, colors, size = 0.3) {
   }
 }
 
-// A lopsided salvage craft: a cargo drum, a cutting arm and one offset engine.
-function drone(rust = '#7a3d24', bone = '#a39880', eye = '#ffa531') {
-  const dark = '#26262b',
-    list = []
-  list.push(
-    part(turned([[0.01, -1.55], [0.8, -1.5], [1.12, -1.1], [1.15, 0.9], [0.98, 1.18], [0.72, 1.24], [0.68, 1.05]]), rust, (g) => g.rotateX(ahead), { plate: 0.42 }),
-    part(ring(1.17, 0.09), bone, at(0, 0, 0.42), { plate: 0.25 }),
-    part(ring(1.17, 0.09), bone, at(0, 0, -0.75), { plate: 0.25 }),
-    // The eye sits deep in its socket behind three guard bars.
-    part(tube(0.72, 0.66, 0.36, 24, true), dark, (g) => g.rotateX(ahead).translate(0, 0, 1.08)),
-    part(ball(0.52), eye, at(0, 0, 0.92), lit),
-    part(tube(0.42, 0.42, 1.7), bone, (g) => g.rotateX(ahead).translate(-0.5, 1.1, -0.2), { plate: 0.3 }),
-  )
-  for (const turn of [0.2, 2.3, 4.4])
-    list.push(part(box(0.09, 0.8, 0.1), dark, (g) => g.translate(0, 0.42, 1.34).rotateZ(turn)))
-  // The arm: shoulder, two beams, a piston, and a pair of cutting jaws.
-  list.push(
-    part(ball(0.4), dark, at(1.15, 0.45, 0)),
-    part(box(1.5, 0.3, 0.34), bone, (g) => g.rotateZ(0.5).translate(1.85, 0.85, 0), { plate: 0.24 }),
-    part(tube(0.24, 0.24, 0.5, 16), dark, (g) => g.rotateX(ahead).translate(2.5, 1.2, 0)),
-    part(box(0.26, 0.26, 1.7), bone, (g) => g.rotateX(0.18).translate(2.5, 1.05, 0.85), { plate: 0.24 }),
-    part(tube(0.07, 0.07, 1.4, 8), '#c8ccd0', (g) => g.rotateZ(-1.0).translate(1.85, 1.2, 0.14)),
-    part(new T.ConeGeometry(0.17, 1.1, 4), '#c8ccd0', (g) => g.rotateX(ahead - 0.14).translate(2.34, 0.92, 2.1)),
-    part(new T.ConeGeometry(0.17, 0.9, 4), '#c8ccd0', (g) => g.rotateX(ahead + 0.2).translate(2.68, 0.82, 2)),
-    part(ball(0.09), '#ff5a2a', at(2.5, 1.2, 1.72), lit),
-  )
-  // The engine hangs on an outrigger, balanced by nothing at all.
-  list.push(
-    part(box(1.5, 0.22, 0.42), dark, (g) => g.rotateZ(-0.36).translate(-1.6, 0.45, -0.3)),
-    part(pipe(0.06, [-0.9, 0.7, 0.2], [-1.5, 1, 0.1], [-2.2, 1.1, -0.2]), '#b06a3a'),
-    part(turned([[0.36, -1], [0.62, -0.8], [0.64, 0.25], [0.5, 0.7], [0.42, 0.72], [0.4, 0.5]], 24), rust, (g) => g.rotateX(ahead).translate(-2.45, 0.85, -0.4), { plate: 0.3 }),
-    part(tube(0.4, 0.4, 0.06, 24), '#ff6d28', (g) => g.rotateX(ahead).translate(-2.45, 0.85, 0.16), lit),
-    part(box(0.12, 1.5, 0.9), bone, (g) => g.rotateZ(0.2).translate(0.25, -1.7, -0.4), { plate: 0.3 }),
-    part(box(0.5, 0.12, 1.1), rust, (g) => g.rotateZ(0.2).translate(0.4, -2.42, -0.4), { plate: 0.3 }),
-  )
-  clad(list, 11, 15, 1.12, -1, 0.75, [dark, bone, rust], 0.3)
-  return list
-}
-// Three drones with a trade, bolted together from the same scrap.
-// The dart is all engine: a thin wedge between two long burners.
-function dart() {
-  const rust = '#7a3d24',
-    bone = '#a39880',
-    dark = '#26262b',
-    list = [
-      part(new T.ConeGeometry(0.62, 3.6, 4), rust, (g) => g.rotateY(Math.PI / 4).scale(1.25, 1, 0.55).rotateX(ahead).translate(0, 0, 0.6), { plate: 0.34 }),
-      part(box(0.9, 0.42, 1.2), dark, at(0, 0.06, -1.1), { plate: 0.24 }),
-      part(ball(0.2), '#ffa531', at(0, 0.24, 1.1), lit),
-      part(box(0.08, 0.9, 1), bone, (g) => g.rotateX(-0.35).translate(0, 0.62, -1.2), { plate: 0.26 }),
-    ]
-  for (const x of [-1, 1]) list.push(
-    part(turned([[0.02, 1.5], [0.2, 1.36], [0.3, 0.9], [0.3, -0.9], [0.4, -1.2], [0.3, -1.2], [0.24, -0.9]], 20), bone, (g) => g.rotateX(ahead).translate(x * 1.15, -0.08, -0.5), { plate: 0.3 }),
-    part(tube(0.25, 0.25, 0.05, 18), '#ffb25a', (g) => g.rotateX(ahead).translate(x * 1.15, -0.08, -1.5), lit),
-    part(ball(0.13), '#ff6d28', at(x * 1.15, -0.08, 1.02), lit),
-    part(box(1.2, 0.09, 0.8), rust, (g) => g.rotateZ(x * 0.16).translate(x * 0.62, -0.06, -0.5), { plate: 0.24 }),
-    part(box(1.5, 0.06, 0.5), dark, (g) => g.rotateY(x * 0.5).rotateZ(x * -0.3).translate(x * 1.95, -0.3, -0.9), { plate: 0.2 }),
-  )
-  clad(list, 19, 7, 0.42, -1.5, -0.7, [dark, bone], 0.22)
-  return list
-}
-// The guardian carries a ring of emitters, held off its hull by four spokes.
-function guardian() {
-  const rust = '#7a3d24',
-    bone = '#a39880',
-    steel = '#4d5a66',
-    list = [
-      part(turned([[0.02, -1], [0.7, -0.86], [0.96, -0.3], [0.96, 0.3], [0.7, 0.8], [0.3, 0.95]], 26), rust, (g) => g.rotateX(ahead), { plate: 0.36 }),
-      part(ball(0.36), '#8fe6ff', at(0, 0, 0.86), lit),
-      part(ring(0.5, 0.09, 28), bone, at(0, 0, 0.88), { plate: 0.2 }),
-      part(ring(2.15, 0.17, 64), steel, () => {}, { plate: 0.3 }),
-      part(ring(2.15, 0.05, 64), '#6fdcff', at(0, 0, 0.2), lit),
-    ]
-  for (let i = 0; i < 4; i++) list.push(part(box(0.2, 1.4, 0.26), bone, (g) => g.translate(0, 1.5, 0).rotateZ(i * ahead + 0.5), { plate: 0.22 }))
-  for (let i = 0; i < 8; i++) {
-    const turn = (i * Math.PI) / 4
-    list.push(
-      part(box(0.52, 0.5, 0.62), i % 3 ? steel : rust, (g) => g.translate(0, 2.2, 0).rotateZ(turn), { plate: 0.18 }),
-      part(new T.ConeGeometry(0.12, 0.5, 8), '#aef0ff', (g) => g.rotateX(ahead).translate(0, 2.2, 0.55).rotateZ(turn), lit),
-    )
-  }
-  clad(list, 23, 12, 0.92, -0.7, 0.4, [steel, bone, rust], 0.26)
-  return list
-}
-// The gunner is a barrel with just enough ship around it to aim.
-function gunner() {
-  const rust = '#7a3d24',
-    bone = '#a39880',
-    dark = '#26262b',
-    list = [
-      part(turned([[0.34, 2.9], [0.46, 2.88], [0.46, 2.5], [0.36, 2.44], [0.36, 0.6], [0.56, 0.4], [0.6, -1.6], [0.3, -1.8]], 26), dark, (g) => g.rotateX(ahead), { plate: 0.34 }),
-      part(tube(0.29, 0.29, 0.05, 20), '#ff5a2a', (g) => g.rotateX(ahead).translate(0, 0, 2.72), lit),
-      part(box(2.3, 1, 1.7), rust, at(0, -0.62, -0.7), { plate: 0.38 }),
-      part(box(1.1, 0.5, 1), bone, at(0.2, 0.72, -0.8), { plate: 0.24 }),
-      part(box(0.7, 0.13, 0.05), '#ffa531', at(0.2, 0.78, -0.28), lit),
-      part(pipe(0.08, [-1, -0.2, -0.2], [-1.1, 0.5, 0.5], [-0.4, 0.5, 1.3]), '#b06a3a'),
-      part(pipe(0.08, [1, -0.2, -0.2], [1.1, 0.4, 0.6], [0.4, 0.45, 1.5]), '#b06a3a'),
-    ]
-  for (const z of [0.9, 1.4, 1.9]) list.push(part(ring(0.4, 0.07, 26), bone, at(0, 0, z)))
-  for (const x of [-1, 1]) list.push(
-    part(turned([[0.02, 0.8], [0.42, 0.7], [0.5, 0.2], [0.5, -0.6], [0.38, -0.9]], 20), bone, (g) => g.rotateX(ahead).translate(x * 1.6, -0.65, -0.8), { plate: 0.3 }),
-    part(box(0.12, 0.9, 1.2), dark, (g) => g.rotateZ(x * 0.35).translate(x * 1.9, -1.35, -0.8), { plate: 0.24 }),
-  )
-  clad(list, 29, 10, 0.6, -1.5, 0.2, [rust, bone, dark], 0.26)
-  return list
-}
 // The buoy hangs a lantern in an open ring, with three long sail panels.
 function buoy() {
   const pale = '#c9ced2',
@@ -220,34 +115,6 @@ function freighter() {
   }
   return list
 }
-// The Veil is one thin crescent around a lit slit, with uneven trailing quills.
-function veil() {
-  const skin = '#352c50',
-    list = []
-  const crescent = (s, depth, z, color, options) => {
-    const o = new T.Shape()
-    o.moveTo(-5.2 * s, -1.6 * s)
-    o.quadraticCurveTo(-3.4 * s, 2.3 * s, 0.4 * s, 2.5 * s)
-    o.quadraticCurveTo(3.9 * s, 2.1 * s, 4.4 * s, -0.7 * s)
-    o.quadraticCurveTo(2.4 * s, 0.9, 0.2 * s, 0.9)
-    o.quadraticCurveTo(-2.7 * s, 0.8, -5.2 * s, -1.6 * s)
-    return part(new T.ExtrudeGeometry(o, { depth, bevelEnabled: true, bevelSize: 0.16, bevelThickness: 0.2, bevelSegments: 4, curveSegments: 26 }), color, (g) => g.translate(0, -1, z).rotateX(0.35), options)
-  }
-  list.push(
-    crescent(1, 0.2, 0, skin, { plate: 0.55 }),
-    crescent(0.82, 0.24, 0.24, '#463a69', { plate: 0.34 }),
-    // The slit follows the hull and ends in a bright lens.
-    part(pipe(0.05, [-2.6, 0.62, 0.93], [-1.2, 1.12, 1.08], [0.3, 1.24, 1.12], [1.9, 1.02, 1.04], [2.9, 0.5, 0.9]), '#c184ff', () => {}, lit),
-    part(tube(0.52, 0.62, 0.5), '#221b38', (g) => g.rotateX(ahead).translate(0.2, 0.5, 0.75), { plate: 0.2 }),
-    part(ring(0.5, 0.06), '#8d7bb8', at(0.2, 0.5, 1)),
-    part(ball(0.34), '#d8b4ff', at(0.2, 0.5, 0.9), lit),
-  )
-  for (const [x, y, length, lean] of [[-4.1, -1, 1.7, 0.62], [-3.4, -0.5, 2.9, 0.48], [-2.2, -0.15, 3.9, 0.24], [-1.1, 0, 2.1, 0.1], [1.4, 0, 3.3, -0.12], [2.4, -0.15, 2.3, -0.28], [3.4, -0.5, 1.6, -0.46]]) {
-    list.push(part(new T.ConeGeometry(0.12, length, 9), '#6a5f8c', (g) => g.rotateX(Math.PI).translate(0, -length / 2, 0).rotateZ(lean).translate(x, y, 0.1), { plate: 0.3 }))
-    list.push(part(ball(0.19), skin, at(x, y, 0.1)))
-  }
-  return list
-}
 // Halden Post: labs strung along a mast, no two of the same size.
 function post() {
   const pale = '#b9bfc3',
@@ -309,75 +176,6 @@ function cache() {
   ]
   for (const x of [-0.7, 0.35]) list.push(part(box(0.13, 1.5, 1.5), strap, at(x, 0, 0), { plate: 0.2 }), part(box(0.24, 0.2, 0.12), dark, at(x, 0.1, 0.76)))
   for (const x of [-1.12, 1.12]) for (const y of [-0.68, 0.68]) for (const z of [-0.68, 0.68]) if (x < 0 || y < 0 || z < 0) list.push(part(box(0.2, 0.2, 0.2), strap, at(x, y, z), { plate: 0.1 }))
-  return list
-}
-// The Foundry: a smelter drum with a split hatch, one tall flue, a crane and
-// a tail of ore bins. The furnace behind the hatch lights up when it opens.
-function foundry() {
-  const iron = '#3b3a3e',
-    rust = '#70391f',
-    bone = '#978b70',
-    list = []
-  list.push(
-    part(turned([[2.05, 1.5], [2.3, 1.62], [2.34, 1.3], [2.42, 0.4], [2.62, 0.2], [2.7, -1.2], [2.4, -1.7], [1.2, -1.95]], 44), iron, (g) => g.rotateX(ahead), { plate: 0.42, windows: 0.08 }),
-    part(ring(2.12, 0.24, 48), bone, at(0, 0, 1.62), { plate: 0.26 }),
-    part(tube(2.02, 1.7, 1.5, 40, true), '#5a2a16', (g) => g.rotateX(ahead).translate(0, 0, 0.9), { plate: 0.3 }),
-    part(new T.CircleGeometry(2, 36), '#ff7a28', at(0, 0, 0.2), { glow: 2, windows: 2 }),
-    // The flue leans a little and is tied down with bands.
-    part(turned([[0.78, 0], [0.62, 0.5], [0.52, 3.7], [0.6, 3.8], [0.6, 4.05], [0.46, 4.05], [0.44, 3.6]], 26), rust, (g) => g.rotateZ(-0.14).translate(-1.7, 1.7, -0.5), { plate: 0.36 }),
-    part(tube(0.44, 0.44, 0.05, 22), '#ff7a28', (g) => g.translate(0, 3.96, 0).rotateZ(-0.14).translate(-1.7, 1.7, -0.5), beacon),
-    part(box(1.1, 0.16, 0.1), '#ffd98a', at(0.4, 2.02, 1.9), lit),
-    part(box(1.3, 0.34, 0.2), iron, at(0.4, 2.02, 1.78), { plate: 0.16 }),
-    part(box(5.2, 0.34, 0.4), iron, (g) => g.rotateZ(-0.08).translate(-4.4, -0.7, -0.6), { plate: 0.3 }),
-    part(box(5.2, 0.12, 0.12), bone, (g) => g.rotateZ(-0.08).translate(-4.4, -0.36, -0.35)),
-    part(pipe(0.12, [-1.4, 1.9, 0.8], [-2.6, 1.7, 0.7], [-3, 0.3, 0.2], [-2.4, -0.7, 0]), '#8a5a34'),
-    part(pipe(0.09, [1, 2.2, 0.5], [2, 2.3, 0.4], [2.7, 1.4, 0.1], [2.6, 0.2, -0.2]), '#8a5a34'),
-  )
-  for (const y of [1.2, 2.5]) list.push(part(ring(0.62 - y * 0.03, 0.07, 26), bone, (g) => g.rotateX(ahead).translate(0, y, 0).rotateZ(-0.14).translate(-1.7, 1.7, -0.5)))
-  // Two hatch leaves, each with ribs, folded back against the ring.
-  for (const side of [-1, 1]) {
-    list.push(part(box(0.56, 3.3, 0.22), rust, (g) => g.rotateZ(side * 0.3).translate(side * 1.6, 0, 2.05), { plate: 0.34 }))
-    for (let i = -2; i < 3; i++) list.push(part(box(0.62, 0.1, 0.12), bone, (g) => g.translate(0, i * 0.62, 0.14).rotateZ(side * 0.3).translate(side * 1.6, 0, 2.05)))
-  }
-  // A lattice crane carries a grab.
-  const crane = (g) => g.rotateZ(0.22).translate(4.1, 1.55, 0.3)
-  for (const y of [-0.2, 0.2]) list.push(part(box(4.4, 0.08, 0.1), bone, (g) => crane(g.translate(0, y, 0))))
-  for (let i = 0; i < 9; i++) list.push(part(box(0.07, 0.6, 0.07), bone, (g) => crane(g.rotateZ(i % 2 ? 0.75 : -0.75).translate(-1.95 + i * 0.48, 0, 0))))
-  list.push(
-    part(tube(0.03, 0.03, 1.5, 6), iron, at(6.1, 1.2, 0.3)),
-    part(box(0.7, 0.3, 0.6), rust, at(6.1, 0.4, 0.3), { plate: 0.2 }),
-    part(box(0.12, 0.6, 0.5), iron, (g) => g.rotateZ(0.35).translate(5.82, 0.05, 0.3)),
-    part(box(0.12, 0.6, 0.5), iron, (g) => g.rotateZ(-0.35).translate(6.38, 0.05, 0.3)),
-    part(ball(0.1), '#ff5a2a', at(6.2, 2.15, 0.3), lit),
-  )
-  for (const [x, y, s, paint] of [[-3.4, -1.65, 1.5, rust], [-5.1, -1.42, 1.2, bone], [-6.5, -1.15, 1, rust], [-4.4, 0.35, 0.9, iron]]) {
-    list.push(part(box(s, s, s * 1.2), paint, (g) => g.rotateY(0.2).translate(x, y, -0.6), { plate: 0.32 }))
-    for (const dy of [-0.3, 0.3]) list.push(part(box(s * 1.05, 0.1, s * 1.26), iron, (g) => g.rotateY(0.2).translate(x, y + dy * s, -0.6)))
-  }
-  clad(list, 5, 34, 2.55, -1.3, 0.3, [iron, bone, rust], 0.5)
-  return list
-}
-// A mine: a riveted ball with contact horns around a red eye.
-function mine() {
-  const iron = '#4b4640',
-    rust = '#7a4a2c',
-    list = [
-      part(ball(0.92), iron, () => {}, { plate: 0.34 }),
-      part(ring(0.94, 0.07, 40), rust, (g) => g.rotateX(ahead), { plate: 0.2 }),
-      part(ring(0.42, 0.07, 28), rust, at(0, 0, 0.86)),
-      part(ball(0.32), '#ff4a34', at(0, 0, 0.78), beacon),
-      part(ball(0.2), '#ff4a34', at(0, 0, -0.84), beacon),
-    ]
-  const spots = new T.IcosahedronGeometry(1, 0).attributes.position
-  const seen = new Set()
-  for (let i = 0; i < spots.count; i++) {
-    const v = new T.Vector3().fromBufferAttribute(spots, i)
-    const key = v.toArray().map((n) => n.toFixed(2)).join()
-    if (seen.has(key)) continue
-    seen.add(key)
-    const turn = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), v)
-    list.push(part(turned([[0.2, 0.8], [0.17, 0.98], [0.09, 1.04], [0.07, 1.42], [0.12, 1.46], [0.1, 1.56], [0.01, 1.6]], 14), seen.size % 3 ? iron : rust, (g) => g.applyQuaternion(turn), { plate: 0.16 }))
-  }
   return list
 }
 // The Juniper: a slim passenger liner with three decks of cabins, a glass
@@ -666,10 +464,7 @@ function convoy() {
 }
 
 export function createShapes() {
-  // The one that changed sides has washed off its rust.
-  const ally = () => drone('#2f6f6c', '#d6d2c2', '#7dffd0')
-  const shapes = Object.fromEntries(Object.entries({ drone, ally, trader, supply, impostor, hospital, convoy, buoy, freighter, veil, post, pod, cache, foundry, slag, mine, liner, dart, guardian, gunner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
-  shapes.core = shapes.foundry
+  const shapes = Object.fromEntries(Object.entries({ trader, supply, impostor, hospital, convoy, buoy, freighter, post, pod, cache, slag, liner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
   shapes.caller = shapes.freighter
   // An unscanned echo is only a glint until science knows what it is.
   shapes.echo = part(new T.OctahedronGeometry(0.5), '#9fdcff', () => {}, lit)

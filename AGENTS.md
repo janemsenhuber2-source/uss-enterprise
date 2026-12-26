@@ -39,6 +39,7 @@ npm run dev
 | Movement, seating, doors and menus | `src/navigation.js`, `src/entrance.js`, `src/ui.js` |
 | Course, warp effects and ship motion | `src/course.js`, `src/warp.js`, `src/inertia.js`, `src/drive.glsl`, `src/strain.js` |
 | Missions, combat rules, consoles and contacts | `src/mission/encounter.js`, `src/mission/stations.js`, `src/mission/outside.js` |
+| Opponents: models, textures and their shader | `scripts/ships/ships.py`, `src/mission/fleet.js`, `public/ships/` |
 | Gamepad | `src/gamepad.js` |
 | Red alert lighting and the jolt of a hit | `src/alarm.js`, `src/mission/jolt.js` |
 | Crew and radio lines during missions | `src/mission/radio.js` |
@@ -55,6 +56,8 @@ npm run dev
 Route distance in `src/course.js` changes cruise time. Keep the windshield, the sound buffer and the time when cancellation ends on the same clock. When adding a system, also check the HUD tag atlas, the star heading, the scene in `src/voyage.js` and its reflected color in `src/space.js`. The hologram repaints on course and phase changes. Its moving elements use shader uniforms. Keep the projected warp axis tied to the far end of the saucer stripe in `src/space.js` and `src/main.js`. Walk sideways near the glass to check alignment, then test **0** to reset zoom from each view.
 
 The Drydock finish uses `public/space/drydock.webp`. For paint changes, edit `scripts/bow.cjs` and check view **8**. The window’s saucer height and curvature are defined separately in `src/space.js`.
+
+The opponents are modeled in Python and baked in Blender. Install `bpy` in a virtual environment, change a ship in `scripts/ships/ships.py`, check it with `python scripts/ships/build.py drone --look out.png` and run the same command without `--look` to write its files to `public/ships/`. A new ship also needs a line in `src/mission/fleet.js` and one in the `skins` of `src/mission/outside.js`.
 
 ## Tests
 

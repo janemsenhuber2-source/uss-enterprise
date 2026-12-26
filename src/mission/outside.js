@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { span } from '../layout.js'
 import { feeding, wrap } from './encounter.js'
+import { createFleet, createView, skins } from './fleet.js'
 import { createShapes, createShards } from './shapes.js'
 import { air, createWeather } from './weather.js'
 
@@ -24,22 +25,6 @@ const onGlass = /* glsl */ `
     pane=vec2(q.x/${(3.88 * span).toFixed(4)},(q.y-1.692)/1.29);
     return projectionMatrix*viewMatrix*vec4(q,1.);
   }
-  // The pane is curved, and a large face would cut across that curve and hide
-  // the smaller parts in front of it. So a hull lies on the flat plane that
-  // touches the pane at the middle of the ship.
-  vec4 flatGlass(vec3 p,vec3 middle){
-    vec4 usual=glass(p);
-    vec3 ray=p-cameraPosition, aim=middle-cameraPosition;
-    if(ray.z>-.5||aim.z>-.5) return usual;
-    float bend=${(0.49 / (3.94 * span) ** 2).toFixed(6)};
-    float rest=${(-5.19 * span).toFixed(4)};
-    float x0=clamp(cameraPosition.x+aim.x*(rest-cameraPosition.z)/aim.z,${(-3.94 * span).toFixed(4)},${(3.94 * span).toFixed(4)});
-    float slope=2.*bend*x0;
-    float base=rest+bend*x0*x0+.03+.05/(1.+length(ray)*.05);
-    float k=(base+slope*(cameraPosition.x-x0)-cameraPosition.z)/(ray.z-slope*ray.x);
-    if(k<=0.) return usual;
-    return projectionMatrix*viewMatrix*vec4(cameraPosition+ray*k,1.);
-  }
 `
 const clip = 'if(max(abs(pane.x),abs(pane.y))>1.) discard;'
 
@@ -47,27 +32,26 @@ export function createOutside(scene) {
   const root = new T.Group()
   root.name = 'Contacts'
   scene.add(root)
+  const view = createView(root, onGlass, clip)
   const pulse = { value: 0 }
   const harm = { value: 0 }
   // With reduced motion explosions come without their white flash.
   const calm = { value: 0 }
-  const scrap = createShards(['#7a3d24', '#a39880', '#2b2b30', '#8c5a38'], 71),
-    tatters = createShards(['#352c50', '#463a69', '#6a5f8c'], 23)
+  const scrap = createShards(['#7a3d24', '#a39880', '#2b2b30', '#8c5a38'], 71)
   const solid = new T.ShaderMaterial({
     uniforms: { pulse, harm, ...air },
     vertexShader: `
       attribute vec4 tint; attribute vec2 hull;
       varying vec4 paint; varying vec2 build; varying vec3 n, toEye, shape, face;
-      ${onGlass}
       void main(){
         vec3 p=(modelMatrix*vec4(position,1.)).xyz;
         paint=tint; build=hull; shape=position; face=normal;
         n=mat3(modelMatrix)*normal; toEye=cameraPosition-p;
-        gl_Position=flatGlass(p,modelMatrix[3].xyz);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
       uniform float pulse, harm; uniform vec3 sun; uniform vec4 haze;
-      varying vec4 paint; varying vec2 build; varying vec3 n, toEye, shape, face; varying vec2 pane;
+      varying vec4 paint; varying vec2 build; varying vec3 n, toEye, shape, face;
       float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); }
       float soft(vec2 p){
         vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -80,7 +64,6 @@ export function createOutside(scene) {
         return min(s.x,s.y);
       }
       void main(){
-        ${clip}
         vec3 N=normalize(n), V=normalize(toEye);
         if(dot(N,V)<0.) N=-N;
         float ndv=max(0.,dot(N,V));
@@ -134,26 +117,11 @@ export function createOutside(scene) {
         }
         c=mix(c,haze.rgb,haze.a*(1.-exp(-length(toEye)*.016)));
         gl_FragColor=vec4(c,1.);
-        #include <colorspace_fragment>
       }`,
     side: T.DoubleSide,
     toneMapped: false,
   })
   solid.userData.animatedPanel = true
-  // The Veil dissolves into grains of light instead of turning transparent,
-  // so it still hides the stars behind whatever is left of it.
-  const fade = { value: 0 }
-  const cloak = solid.clone()
-  cloak.uniforms = { pulse, fade, harm, ...air }
-  cloak.fragmentShader = solid.fragmentShader
-    .replace('void main(){', `
-      uniform float fade;
-      float grain(vec2 p){ return fract(sin(dot(floor(p),vec2(12.99,78.23)))*43758.5); }
-      void main(){
-        float left=grain(gl_FragCoord.xy*.5)-fade*1.06;
-        if(left<-.03) discard;`)
-    .replace('gl_FragColor=', 'c+=vec3(.55,.38,1.)*smoothstep(.12,0.,left)*step(.01,fade)*1.6;\n        gl_FragColor=')
-  cloak.userData.animatedPanel = true
   // Wreckage shares the look of the hulls but every piece flies on its own.
   const rubble = solid.clone()
   rubble.vertexShader = solid.vertexShader
@@ -176,8 +144,15 @@ export function createOutside(scene) {
     const m = rubble.clone()
     m.uniforms = { pulse, ...air, harm: { value: 0 }, age: { value: 0 } }
     m.userData.animatedPanel = true
-    return keep(new T.Mesh(scrap, m), 6)
+    return sail(new T.Mesh(scrap, m))
   })
+  // Ships, rocks and wreckage share one space with true depth.
+  function sail(mesh) {
+    mesh.frustumCulled = false
+    mesh.visible = false
+    view.scene.add(mesh)
+    return mesh
+  }
   function keep(mesh, order) {
     mesh.renderOrder = order
     mesh.frustumCulled = false
@@ -186,9 +161,16 @@ export function createOutside(scene) {
     return mesh
   }
   const shapes = createShapes()
-  const weather = createWeather(root, onGlass, clip, solid)
-  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1, mine: 0.62, liner: 0.6, caller: 0.74, ally: 0.85 }
-  const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
+  const fleet = createFleet()
+  const weather = createWeather(root, onGlass, clip, solid, sail)
+  const size = { buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, slag: 1, liner: 0.6, caller: 0.74 }
+  const hulls = Array.from({ length: 8 }, () => sail(new T.Mesh(shapes.wreck, solid)))
+  const ships = Array.from({ length: 8 }, () => sail(fleet.mesh()))
+  // The two leaves of the Foundry's hatch turn on hinges beside the furnace.
+  const hinge = [1.98, 0, 1.27, 1.75]
+  let hatch = 0,
+    patrolling = false
+  const wrecks = Array.from({ length: 6 }, () => sail(fleet.mesh()))
   // The material is shared, so each hull sets its own damage as it is drawn.
   const sturdy = new Set(['drone', 'veil', 'foundry'])
   for (const mesh of hulls)
@@ -239,9 +221,9 @@ export function createOutside(scene) {
   const phaser = beam('#4fd8ff', 0.5)
   const supply = beam('#7dffd0', 0.34)
   // Ships that fly off and finds that come aboard have left the rules already.
-  const mover = keep(new T.Mesh(shapes.freighter, solid), 6)
+  const mover = sail(new T.Mesh(shapes.freighter, solid))
   let trip = null
-  const loot = keep(new T.Mesh(shapes.cache, solid), 6)
+  const loot = sail(new T.Mesh(shapes.cache, solid))
   loot.onBeforeRender = hulls[0].onBeforeRender
   const cutter = beam('#7dffd0', 0.3)
   let cutterAge = 9,
@@ -362,13 +344,26 @@ export function createOutside(scene) {
     if (old >= 0) live.splice(old, 1)
     live.push({ mesh, at, t: 0, span })
   }
-  // Leaves the pieces of a ship behind, drifting where it broke up.
+  // Leaves the pieces of a ship behind, drifting where it broke up. A ship from
+  // the fleet comes apart along its own plates.
   function scatter(contact) {
-    const mesh = debris.find((m) => !m.visible) || debris[0]
+    // The Foundry of the story loses plates but holds together as it burns.
+    const skin = contact.kind === 'foundry' && !patrolling ? null : skins[contact.role || contact.kind],
+      pool = skin ? wrecks : debris
+    const mesh = pool.find((m) => !m.visible) || pool[0]
     const old = live.findIndex((l) => l.mesh === mesh)
     if (old >= 0) live.splice(old, 1)
-    mesh.geometry = contact.kind === 'veil' ? tatters : scrap
-    mesh.scale.setScalar({ foundry: 2.7, veil: 1.5, slag: 0.5, mine: 0.4 }[contact.kind] || 1)
+    if (skin) {
+      fleet.dress(mesh, skin.model)
+      const u = mesh.material.uniforms
+      u.light.value.setRGB(...skin.light)
+      u.harm.value = 0.75
+      u.leaf.value.set(...hinge)
+      u.open.value = skin.model === 'foundry' ? hatch : 0
+      const last = ships.find((m) => m.userData.id === contact.id)
+      if (last) mesh.rotation.copy(last.rotation)
+    }
+    mesh.scale.setScalar(skin ? skin.size : { foundry: 2.7, slag: 0.5 }[contact.kind] || 1)
     mesh.visible = true
     live.push({ mesh, at: contact, t: 0, span: contact.kind === 'drone' ? 3.4 : 4.6 })
   }
@@ -456,6 +451,7 @@ export function createOutside(scene) {
     // Returns true while something outside is moving and needs a new frame.
     update(game, dt, t, sky, hidden, reduced, system) {
       const { state } = game
+      patrolling = state.patrolling
       const fighting = state.patrolling && !state.drill && state.stage === 'combat'
       weather.update(fighting && !hidden ? system : null, hidden ? 9 : dt, t, state.yaw, sky, reduced)
       calm.value = Number(!!reduced)
@@ -471,15 +467,36 @@ export function createOutside(scene) {
       if (furnace) pulse.value = furnace.open ? (reduced ? 1 : 0.85 + 0.25 * Math.sin(t * 9)) : -0.1
       if (state.stage === 'escape') pulse.value = reduced ? 1 : 0.8 + 0.6 * Math.sin(t * (22 - state.left * 0.4))
       for (let i = 0; i < hulls.length; i++) {
-        const mesh = hulls[i],
-          c = state.contacts[i]
+        const c = state.contacts[i],
+          skin = c && skins[c.look || c.role || c.kind],
+          mesh = skin ? ships[i] : hulls[i]
+        hulls[i].visible = ships[i].visible = false
         mesh.visible = !!c && !hidden && c.kind !== 'front'
         if (!mesh.visible) continue
-        mesh.geometry = shapes[c.look || c.role || c.kind]
-        mesh.material = c.kind === 'veil' ? cloak : solid
-        if (c.kind === 'veil') fade.value = c.fade
-        mesh.scale.setScalar(size[c.kind])
-        mesh.userData.harm = sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
+        const hurt = sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
+        if (skin) {
+          const u = mesh.material.uniforms
+          fleet.dress(mesh, skin.model)
+          mesh.userData.id = c.id
+          u.light.value.setRGB(...skin.light)
+          u.harm.value = hurt
+          u.fade.value = c.fade || 0
+          u.pulse.value = 1
+          u.open.value = u.molten.value = 0
+          if (skin.model === 'mine') u.pulse.value = pulse.value
+          if (skin.model === 'foundry') {
+            hatch += (Number(!!c.open || c.kind === 'core') - hatch) * Math.min(1, dt * (reduced ? 20 : 4.5))
+            u.leaf.value.set(...hinge)
+            u.open.value = hatch
+            u.molten.value = 1.93
+            u.clock.value = reduced ? 0 : t
+            u.pulse.value = c.kind === 'core' || c.open ? pulse.value : 0.8
+          }
+        } else {
+          mesh.geometry = shapes[c.look || c.role || c.kind]
+          mesh.userData.harm = hurt
+        }
+        mesh.scale.setScalar(skin?.size ?? size[c.kind])
         locate(c, state.yaw, sky, mesh.position)
         const spin = reduced ? 0 : t
         if (c.kind === 'drone' || c.kind === 'ally') mesh.rotation.set(0.12 * Math.sin(spin + c.id), 0.5 * Math.sin(spin * 0.4 + c.id), 0.2 * Math.sin(spin * 0.7 + c.id * 2))
@@ -501,7 +518,7 @@ export function createOutside(scene) {
       if (loot.visible) {
         // The container hangs below the drone that took it.
         locate(thief, state.yaw, sky, loot.position)
-        loot.position.y -= 1.7
+        loot.position.y -= 2.2
         loot.scale.setScalar(1.05)
         loot.rotation.set(0.1, reduced ? 0.4 : 0.4 + 0.3 * Math.sin(t * 0.9), 0.08)
       }
@@ -527,8 +544,8 @@ export function createOutside(scene) {
         const u = supply.material.uniforms
         u.from.value.set(0, -3.4, -26)
         locate(furnace, state.yaw, sky, u.to.value)
-        u.to.value.x += 10
-        u.to.value.y += 0.8
+        u.to.value.x += 11.6
+        u.to.value.y += 0.3
         u.power.value = (1 - 0.6 * furnace.strain) * (reduced ? 0.8 : 0.8 + 0.2 * Math.sin(t * 7))
         u.color.value.setRGB(1, 0.42, 0.16)
       } else if (supply.visible && state.beaming) {
@@ -553,12 +570,13 @@ export function createOutside(scene) {
         u.power.value = 0.6 * Math.min(1, trip.t * 3, (2.4 - trip.t) * 3)
         u.color.value.setRGB(0.55, 0.75, 1)
       }
+      view.mesh.visible = view.scene.children.some((m) => m.visible)
       const target = game.target()
       bracket.visible = !!target && !hidden && !target.hidden && target.kind !== 'marker' && target.kind !== 'front'
       if (bracket.visible) {
         locate(target, state.yaw, sky, bracket.material.uniforms.at.value)
         const far = bracket.material.uniforms.at.value.length()
-        bracket.material.uniforms.size.value = Math.min(target.kind === 'drone' ? 4.4 : target.kind === 'slag' ? 1.9 : target.kind === 'mine' ? 2.2 : target.kind === 'veil' ? 6.2 : target.kind === 'foundry' || target.kind === 'core' ? 11 : 5.4, far * 0.2)
+        bracket.material.uniforms.size.value = Math.min(target.kind === 'drone' ? 5 : target.kind === 'slag' ? 1.9 : target.kind === 'mine' ? 2.2 : target.kind === 'veil' ? 7 : target.kind === 'foundry' || target.kind === 'core' ? 13 : 5.4, far * 0.2)
         bracket.material.uniforms.age.value = Number(['drone', 'veil', 'foundry', 'slag', 'mine'].includes(target.kind) && game.solution() === 'Ready')
       }
       const plasma = state.contacts.find((c) => c.kind === 'front')

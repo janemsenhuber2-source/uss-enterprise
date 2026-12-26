@@ -17,7 +17,7 @@ const systems = {
 // The light and the haze that every hull outside shares.
 export const air = { sun: { value: new T.Color(1, 1, 1) }, haze: { value: new T.Vector4() } }
 
-export function createWeather(root, onGlass, clip, solid) {
+export function createWeather(root, onGlass, clip, solid, sail) {
   const uniforms = {
     kind: { value: 1 },
     amount: { value: 0 },
@@ -121,15 +121,12 @@ export function createWeather(root, onGlass, clip, solid) {
   stone.vertexShader = solid.vertexShader
     .replace('attribute vec2 hull;', 'attribute vec2 hull; attribute vec3 center; uniform float grown;')
     .replace('vec4(position,1.)', 'vec4(center+(position-center)*grown,1.)')
-    .replace('flatGlass(p,modelMatrix[3].xyz)', 'flatGlass(p,(modelMatrix*vec4(center,1.)).xyz)')
   stone.userData.animatedPanel = true
   const field = new T.Mesh(createField(), stone)
-  for (const [mesh, order] of [[pane, 5], [field, 6]]) {
-    mesh.renderOrder = order
-    mesh.frustumCulled = false
-    mesh.visible = false
-    root.add(mesh)
-  }
+  sail(field)
+  pane.renderOrder = 5
+  pane.frustumCulled = pane.visible = false
+  root.add(pane)
   const aim = new T.Matrix4(),
     tilt = new T.Euler()
   let amount = 0,
