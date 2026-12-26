@@ -367,7 +367,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     const side = game.angle(c)
     const where = say(c.name) + ' ' + say('at') + ' ' + km(game.range(c)) + ', ' + Math.abs(Math.round((side * 180) / Math.PI)) + '° ' + say(side < 0 ? 'left' : 'right')
     if (station === 'tactical' && game.guarded(c)) return where + '. ' + say('Covered by the guardian, hits count half.')
-    if (station === 'tactical' && c.scan < 1 && c.kind !== 'slag' && c.kind !== 'mine') return where + '. ' + say('Not scanned, hits count half.')
+    if (station === 'tactical' && c.scan < 1 && ['drone', 'veil', 'foundry'].includes(c.kind)) return where + '. ' + say('Not scanned, hits count half.')
     if (station !== 'science') return where
     if (c.scan < 1) return where + '. ' + (c.scan ? say('Scan') + ' ' + Math.round(c.scan * 100) + '%' : say('Not scanned'))
     return where + '. ' + say({
@@ -385,6 +385,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       foundry: 'Furnace mapped. Phasers hit it twice as hard.',
       slag: 'Molten metal in a thin crust. One hit bursts it.',
       core: 'The core is running away. It cannot be stopped.',
+      ally: 'Its cutters are switched off. It is telling the truth.',
       caller: c.fake ? 'Cutting arms under fresh paint. This is no supply ship.' : 'Cargo as declared. No weapons.',
       drone: 'Weak point found. Two phaser hits will do.',
       dart: 'Fast, with a thin hull. One phaser hit will do.',
@@ -735,7 +736,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         d = Math.min(r - 6, (game.range(c) * r) / 14)
       const x = Math.sin(a) * d,
         y = -Math.cos(a) * d
-      pen.fillStyle = c.role === 'guardian' ? '#7fdcff' : { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', foundry: '#ff7043', slag: '#ffd24a', mine: '#ff8a70', liner: '#f0d27a', caller: '#f0d27a', core: '#ff7043', front: '#54f0b0' }[c.kind]
+      pen.fillStyle = c.role === 'guardian' ? '#7fdcff' : { drone: '#ff9a4d', buoy: '#7dffd0', wreck: '#a9b4bd', freighter: '#f0d27a', echo: '#9fdcff', veil: '#cf9bff', post: '#ffd98a', marker: '#7dffd0', pod: '#ffdf94', cache: '#c5d49b', foundry: '#ff7043', slag: '#ffd24a', mine: '#ff8a70', liner: '#f0d27a', caller: '#f0d27a', ally: '#7dffd0', core: '#ff7043', front: '#54f0b0' }[c.kind]
       // Out of sight, the scope only shows the area it was last seen in.
       pen.globalAlpha = c.hidden ? 0.35 : 1
       pen.beginPath()
@@ -822,6 +823,15 @@ export function createStations(scene, room, ui, warp, reduced) {
     betrayed: () => 'It is a trap · Shields down',
     mended: () => 'Repair drone at work · Hull repaired',
     mapped: () => 'Readings received',
+    baited: () => 'The convoy is safe · One more drone next time',
+    detoured: () => 'The convoy changes course · Hull repaired',
+    convoyed: () => 'The convoy is safe · A refit is waiting',
+    pledged: () => 'The Avocet will remember this',
+    guided: () => 'Shields charged',
+    healed: () => 'The Avocet repairs the hull · 60%',
+    enlisted: () => 'The lone drone flies with you',
+    gifted: () => 'Spare plates on board · Hull repaired',
+    parted: () => 'The lone drone says goodbye',
     coded: () => 'Recall code saved',
     recalled: () => 'Recall code sent · One drone turns away',
     grateful: () => 'All opponents beaten · A refit is waiting',
@@ -1022,7 +1032,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   }
   // After these the other ship flies off, or something small comes aboard.
   // Engineering faces aft, so there it leaves time to turn around.
-  const leaving = new Set(['restarted', 'revived', 'dealt', 'topped', 'docked', 'vouched', 'bluffed'])
+  const leaving = new Set(['restarted', 'revived', 'dealt', 'topped', 'docked', 'vouched', 'bluffed', 'baited', 'detoured', 'pledged', 'guided', 'gifted', 'parted'])
   const boarding = new Set(['rescued', 'parts'])
   // How hard each event shakes the bridge.
   const blows = { mined: 0.6, shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, splash: 0.7, grabbed: 0.5, torn: 0.35, tripped: 0.25, tide: 0.4 }
@@ -1041,6 +1051,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (e.type === 'phaser') shots++
     if (e.type === 'evade') dodges++
     if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
+    if (e.type === 'helped') outside.help(e.from, e.contact)
     if (e.type === 'struck') outside.lance(e.contact, e.dodged)
     if (e.type === 'collapse' || e.type === 'chain') outside.collapse(e.contacts)
     if (leaving.has(e.type) && e.contact) outside.depart(e.contact, state.yaw, station === 'engineering' ? 3.5 : 0)

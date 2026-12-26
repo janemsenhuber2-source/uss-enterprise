@@ -193,6 +193,8 @@ export function createEncounter(random = Math.random) {
     lastHit = 99,
     aim = 0,
     beat = 0,
+    // Seconds until the friendly drone cuts again.
+    beside = 0,
     leaks = 0,
     // The contact under the scanner, how long the key is down, and the middle
     // of the field before it moves.
@@ -330,6 +332,12 @@ export function createEncounter(random = Math.random) {
       state.favor = null
       emit('recalled')
     }
+    // The one that followed the convoy. Whoever beats it has earned something.
+    if (state.favor === 'decoy' && state.patrolling && !state.ambush) {
+      count = Math.min(5, count + 1)
+      state.favor = null
+      state.reward = 'convoyed'
+    }
     for (let i = 0; i < count; i++) {
       const spread = count > 1 ? (i / (count - 1) - 0.5) * 1.3 : 0.2
       // The plain ones come first, so the specialists are never all in front.
@@ -382,6 +390,25 @@ export function createEncounter(random = Math.random) {
     // The others keep close to it at first and hold their fire.
     for (const o of drones()) if (!o.thief) o.cool += 7
     emit('stolen', { contact: { ...d } })
+  }
+  // A drone that changed sides stays close and joins every fight until one is won.
+  function join() {
+    if (state.favor !== 'ally') return
+    add('ally', 'Lone drone', state.yaw + 0.6, 5, 0.7)
+    beside = 3
+  }
+  function assistant(dt) {
+    const friend = state.stage === 'combat' && state.contacts.find((c) => c.kind === 'ally')
+    if (!friend) return
+    Object.assign(friend, polar(state.yaw + 0.55 * Math.sin(clock * 0.23 + 1.2), 4.4 + 0.6 * Math.sin(clock * 0.31)))
+    if ((beside -= dt) > 0) return
+    // It only cuts what it can reach, and leaves the last hit to the ship.
+    const prey = drones().filter((d) => d.kind !== 'slag' && !d.hidden && d.open !== false && d.hp > 12)
+    const c = prey.find((d) => d.id === state.selected) || prey[0]
+    if (!c) return
+    beside = 4
+    c.hp = Math.max(6, c.hp - 10 * (guarded(c) ? 0.5 : 1))
+    emit('helped', { contact: { ...c }, from: { ...friend } })
   }
   // A Veil fights in turns: in the open for a while, then out of sight.
   function stalk() {
@@ -494,9 +521,10 @@ export function createEncounter(random = Math.random) {
       if (at === HOME) return stage('patrol')
       if (state.secured.includes(at)) return stage('patrol')
       // Every third system hides a Veil, and every second one of those a Foundry.
-      if (state.wave % 6 === 5) return brew()
-      if (state.wave % 3 === 2) return stalk()
-      return attack(Math.min(5, 2 + Math.floor(state.wave / 3)), roster(state.wave))
+      if (state.wave % 6 === 5) brew()
+      else if (state.wave % 3 === 2) stalk()
+      else attack(Math.min(5, 2 + Math.floor(state.wave / 3)), roster(state.wave))
+      return join()
     }
     const plan = missions[state.mission]
     if (at !== plan.site) return
@@ -579,18 +607,22 @@ export function createEncounter(random = Math.random) {
     const full = Object.values(state.refit).every((n) => n >= 3)
     // Nobody offers a refit that the ship has no room for.
     const open = Object.keys(calls).filter((id) => id !== state.heard && !(id === 'trap' && state.heard === 'supply') && !(id === 'supply' && state.heard === 'trap')
-      && !(full && ['trader', 'distress'].includes(id)))
-    state.call = state.heard = open[Math.floor(random() * open.length)]
+      && !(full && ['trader', 'distress', 'convoy'].includes(id)))
+    // A promise that still waits is not replaced by the next one.
+    const free = open.filter((id) => !state.favor || !calls[id].answers.some((a) => favors[a.then]))
+    const choices = free.length ? free : open
+    state.call = state.heard = choices[Math.floor(random() * choices.length)]
     if (state.call === 'distress' || state.call === 'probe') return
     const wreck = state.call === 'signal'
-    state.selected = add(wreck ? 'wreck' : 'caller', calls[state.call].from, state.yaw + 0.25, wreck ? 5 : 4, 0.55, { fake: state.call === 'trap' }).id
+    const kind = { signal: 'wreck', deserter: 'ally' }[state.call] || 'caller'
+    state.selected = add(kind, calls[state.call].from, state.yaw + 0.25, wreck ? 5 : 4, 0.55, { fake: state.call === 'trap' }).id
   }
   const affordable = (i) => state.hull > (calls[state.call]?.answers[i]?.costs ?? 0) + 5
   function answer(i) {
     const choice = calls[state.call]?.answers[i]
     if (state.stage !== 'hail' || !choice || !affordable(i)) return false
     const trap = state.call === 'trap'
-    const contact = state.contacts.find((c) => c.kind === 'caller')
+    const contact = state.contacts.find((c) => c.kind === 'caller' || c.kind === 'ally')
     state.call = null
     state.contacts = []
     state.selected = null
@@ -606,11 +638,12 @@ export function createEncounter(random = Math.random) {
       // Whoever accepts a fight has time to get ready for it.
       if (reward) state.shield = 100
       attack(count, special)
+      join()
       return true
     }
+    state.hull -= choice.costs ?? 0
     switch (choice.then) {
       case 'deal':
-        state.hull -= choice.costs
         earn()
         return close('dealt')
       case 'charge':
@@ -638,9 +671,18 @@ export function createEncounter(random = Math.random) {
       case 'mend':
         mend(25)
         return close('mended')
+      case 'detour':
+        mend(10)
+        return close('detoured')
+      case 'guide':
+        state.shield = 100
+        return close('guided')
+      case 'plates':
+        mend(20)
+        return close('gifted')
       default:
         state.favor = choice.then
-        return close(choice.then === 'map' ? 'mapped' : 'coded')
+        return close({ map: 'mapped', code: 'coded', decoy: 'baited', healer: 'pledged', ally: 'enlisted' }[choice.then])
     }
   }
   function settle(kind, outcome) {
@@ -806,6 +848,12 @@ export function createEncounter(random = Math.random) {
     } else {
       state.hull -= blow * 0.85
       emit('hull')
+    }
+    // The hospital ship keeps its word once, even if this hit was the last.
+    if (state.hull < 25 && state.favor === 'healer') {
+      state.hull = 60
+      state.favor = null
+      emit('healed')
     }
     if (state.hull <= 0) lose()
   }
@@ -1210,6 +1258,7 @@ export function createEncounter(random = Math.random) {
       scan(h, ship.station)
       crewFire(h, ship.station)
       flyDrones(h)
+      assistant(h)
       flyShots(h)
       pulse(h)
       if (state.stage === 'lost') return
@@ -1348,6 +1397,12 @@ export function createEncounter(random = Math.random) {
     // Shots still on their way miss. A won fight stays won.
     state.shots = []
     emit('clear')
+    if (state.favor === 'ally' && state.patrolling) {
+      const contact = state.contacts.find((c) => c.kind === 'ally')
+      state.contacts = state.contacts.filter((c) => c !== contact)
+      state.favor = null
+      emit('parted', contact ? { contact: { ...contact } } : {})
+    }
     if (state.drill) {
       stage('drilled')
     } else if (state.patrolling) {

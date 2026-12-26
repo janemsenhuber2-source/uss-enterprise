@@ -187,7 +187,7 @@ export function createOutside(scene) {
   }
   const shapes = createShapes()
   const weather = createWeather(root, onGlass, clip, solid)
-  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1, mine: 0.62, liner: 0.6, caller: 0.55 }
+  const size = { drone: 0.98, buoy: 0.85, wreck: 0.9, freighter: 0.72, echo: 0.8, veil: 0.95, post: 0.8, marker: 1.2, pod: 0.75, cache: 0.7, foundry: 1.7, core: 1.7, slag: 1, mine: 0.62, liner: 0.6, caller: 0.55, ally: 0.85 }
   const hulls = Array.from({ length: 8 }, () => keep(new T.Mesh(shapes.wreck, solid), 6))
   // The material is shared, so each hull sets its own damage as it is drawn.
   const sturdy = new Set(['drone', 'veil', 'foundry'])
@@ -243,6 +243,9 @@ export function createOutside(scene) {
   let trip = null
   const loot = keep(new T.Mesh(shapes.cache, solid), 6)
   loot.onBeforeRender = hulls[0].onBeforeRender
+  const cutter = beam('#7dffd0', 0.3)
+  let cutterAge = 9,
+    cut = null
   const lance = beam('#c07bff', 1.5)
   const bolts = Array.from({ length: 8 }, () => beam('#ff8a2b', 0.62))
   const covers = Array.from({ length: 4 }, () => beam('#5fd4ff', 0.16))
@@ -412,6 +415,12 @@ export function createOutside(scene) {
       beamAim = contact
       burst(blasts, contact, destroyed ? { foundry: 25, veil: 15, slag: 8, mine: 9 }[contact.kind] || 11 : 3.2, destroyed ? (contact.kind === 'foundry' ? 2.8 : 1.9) : 0.55)
     },
+    // The friendly drone cuts into an opponent.
+    help(from, contact) {
+      cutterAge = 0
+      cut = { from, to: contact }
+      burst(blasts, contact, 2.4, 0.5)
+    },
     lance(contact, dodged) {
       lanceAge = 0
       lanceFrom = contact
@@ -473,7 +482,7 @@ export function createOutside(scene) {
         mesh.userData.harm = sturdy.has(c.kind) ? Math.max(0, 1 - c.hp / c.full) : 0
         locate(c, state.yaw, sky, mesh.position)
         const spin = reduced ? 0 : t
-        if (c.kind === 'drone') mesh.rotation.set(0.12 * Math.sin(spin + c.id), 0.5 * Math.sin(spin * 0.4 + c.id), 0.2 * Math.sin(spin * 0.7 + c.id * 2))
+        if (c.kind === 'drone' || c.kind === 'ally') mesh.rotation.set(0.12 * Math.sin(spin + c.id), 0.5 * Math.sin(spin * 0.4 + c.id), 0.2 * Math.sin(spin * 0.7 + c.id * 2))
         else if (c.kind === 'buoy') mesh.rotation.set(0.25, 0.45 + 0.12 * Math.sin(spin * 0.2), spin * 0.06)
         else if (c.kind === 'veil') mesh.rotation.set(0.1 * Math.sin(spin * 0.5), 0.35 * Math.sin(spin * 0.3), 0.16 * Math.sin(spin * 0.42))
         else if (c.kind === 'post') mesh.rotation.set(0.16, spin * 0.07, 0.22)
@@ -585,6 +594,14 @@ export function createOutside(scene) {
         u.to.value.set(lanceWide, lanceWide ? 5 : -3.4, lanceWide ? -9 : -26)
         u.power.value = Math.min(1, (0.6 - lanceAge) / 0.3)
       }
+      cutterAge += dt
+      cutter.visible = cutterAge < 0.5 && !hidden
+      if (cutter.visible) {
+        const u = cutter.material.uniforms
+        locate(cut.from, state.yaw, sky, u.from.value)
+        locate(cut.to, state.yaw, sky, u.to.value)
+        u.power.value = Math.min(1, (0.5 - cutterAge) / 0.2)
+      }
       beamAge += dt
       phaser.visible = beamAge < 0.42 && !hidden
       if (phaser.visible) {
@@ -617,7 +634,7 @@ export function createOutside(scene) {
         u.age.value = l.t
         locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
       }
-      return !hidden && (state.contacts.length > 0 || live.length > 0 || !!trip || weather.amount > 0 || phaser.visible || lance.visible)
+      return !hidden && (state.contacts.length > 0 || live.length > 0 || !!trip || weather.amount > 0 || phaser.visible || lance.visible || cutter.visible)
     },
   }
 }

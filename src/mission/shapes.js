@@ -50,10 +50,8 @@ function clad(list, seed, count, radius, from, to, colors, size = 0.3) {
 }
 
 // A lopsided salvage craft: a cargo drum, a cutting arm and one offset engine.
-function drone() {
-  const rust = '#7a3d24',
-    bone = '#a39880',
-    dark = '#26262b',
+function drone(rust = '#7a3d24', bone = '#a39880', eye = '#ffa531') {
+  const dark = '#26262b',
     list = []
   list.push(
     part(turned([[0.01, -1.55], [0.8, -1.5], [1.12, -1.1], [1.15, 0.9], [0.98, 1.18], [0.72, 1.24], [0.68, 1.05]]), rust, (g) => g.rotateX(ahead), { plate: 0.42 }),
@@ -61,7 +59,7 @@ function drone() {
     part(ring(1.17, 0.09), bone, at(0, 0, -0.75), { plate: 0.25 }),
     // The eye sits deep in its socket behind three guard bars.
     part(tube(0.72, 0.66, 0.36, 24, true), dark, (g) => g.rotateX(ahead).translate(0, 0, 1.08)),
-    part(ball(0.52), '#ffa531', at(0, 0, 0.92), lit),
+    part(ball(0.52), eye, at(0, 0, 0.92), lit),
     part(tube(0.42, 0.42, 1.7), bone, (g) => g.rotateX(ahead).translate(-0.5, 1.1, -0.2), { plate: 0.3 }),
   )
   for (const turn of [0.2, 2.3, 4.4])
@@ -509,7 +507,9 @@ export function createField(count = 70) {
 }
 
 export function createShapes() {
-  const shapes = Object.fromEntries(Object.entries({ drone, buoy, freighter, veil, post, pod, cache, foundry, slag, mine, liner, dart, guardian, gunner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
+  // The one that changed sides has washed off its rust.
+  const ally = () => drone('#2f6f6c', '#d6d2c2', '#7dffd0')
+  const shapes = Object.fromEntries(Object.entries({ drone, ally, buoy, freighter, veil, post, pod, cache, foundry, slag, mine, liner, dart, guardian, gunner, wreck }).map(([kind, build]) => [kind, mergeGeometries(build())]))
   shapes.core = shapes.foundry
   shapes.caller = shapes.freighter
   // An unscanned echo is only a glint until science knows what it is.

@@ -14,7 +14,7 @@ const ink = '#03101c',
   dim = '#3b6d86',
   orange = '#ff9a4d',
   red = '#ff6248'
-const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', slag: '#ffd24a', mine: '#ff8a70', liner: '#f0d27a', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a', caller: '#f0d27a' }
+const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', slag: '#ffd24a', mine: '#ff8a70', liner: '#f0d27a', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a', caller: '#f0d27a', ally: '#7dffd0' }
 const armed = ['drone', 'veil', 'foundry', 'slag', 'mine']
 const tone = (o) => (o.role === 'guardian' ? '#7fdcff' : tones[o.kind])
 const tau = Math.PI * 2

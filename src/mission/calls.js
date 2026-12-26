@@ -52,9 +52,36 @@ export const calls = {
       { label: 'Answer the call', effect: 'Two drones come, earn a refit', then: 'lure' },
     ],
   },
+  convoy: {
+    from: 'Convoy Heron',
+    line: 'Four ships, no escort, and something is following us. Can you draw it off?',
+    answers: [
+      { label: 'Draw it off', effect: 'One more drone next time, earn a refit', then: 'decoy' },
+      { label: 'Show them a detour', effect: 'They thank you, hull +10%', then: 'detour' },
+    ],
+  },
+  hospital: {
+    from: 'Hospital ship Avocet',
+    line: 'Eighty patients on board, and our hull is thinner than our blankets. Could you spare a few plates?',
+    answers: [
+      { label: 'Give them plates', effect: 'Hull −15%, they save you once', then: 'healer', costs: 15 },
+      { label: 'Guide them to Sol', effect: 'They charge your shields', then: 'guide' },
+    ],
+  },
+  deserter: {
+    from: 'Lone drone',
+    line: 'This unit does not want to cut ships any more. This unit requests other work.',
+    answers: [
+      { label: 'Take it along', effect: 'It fights for you in the next battle', then: 'ally' },
+      { label: 'Ask for spare plates', effect: 'Hull +20%', then: 'plates' },
+    ],
+  },
 }
-// Help that waits for the next fight.
+// What waits for the next fight. The Avocet waits until it is needed.
 export const favors = {
   map: 'The next opponents are already scanned.',
   code: 'The recall code will turn one drone away.',
+  decoy: 'One more drone will follow you into the next battle.',
+  healer: 'The Avocet will come when your hull is almost gone.',
+  ally: 'The lone drone is flying with you.',
 }

@@ -623,6 +623,66 @@ for (const { text } of Object.values(quirks)) assert(source.includes("'" + text 
   assert(seen.supply0.hull === 85 && seen.supply1.hull === 65)
   assert(got('trap0', 'betrayed') && !seen.trap0.owed && got('trap1', 'bluffed') && seen.trap1.hull === 50)
   assert(seen.probe0.favor === 'map' && seen.probe1.hull === 75)
+  assert(seen.convoy0.favor === 'decoy' && seen.convoy1.hull === 60)
+  assert(seen.hospital0.favor === 'healer' && seen.hospital0.hull === 35 && got('hospital1', 'guided'))
+  assert(seen.deserter0.favor === 'ally' && seen.deserter1.hull === 70)
+  // The convoy's pursuer makes the next group larger, and pays with a refit.
+  {
+    const game = createEncounter(seeded(3)), { state } = game
+    game.resume({ mission: 4, patrolling: true, wave: 3, favor: 'decoy' })
+    const ship = { system: 1, running: false, station: 'tactical' }
+    game.update(step, ship)
+    assert(state.contacts.length === 4 && !state.favor)
+    for (const c of state.contacts) Object.assign(c, { hp: 1, scan: 1 })
+    run(game, ship, () => state.stage !== 'combat', 90, () => game.fire())
+    assert(state.owed === 2 && game.drain().some((e) => e.type === 'convoyed'))
+  }
+  // The hospital ship saves the ship once, even from the last hit.
+  {
+    const game = createEncounter(seeded(3)), { state } = game
+    game.resume({ mission: 4, patrolling: true, wave: 3, favor: 'healer' })
+    const ship = { system: 1, running: false, station: 'captain' }
+    game.update(step, ship)
+    state.shieldsUp = false
+    state.hull = 1
+    run(game, ship, () => state.hull > 1 || state.stage === 'lost', 60)
+    assert(state.hull === 60 && !state.favor && state.stage === 'combat')
+    state.hull = 1
+    run(game, ship, () => state.stage === 'lost', 60)
+  }
+  // The lone drone joins every kind of fight, weakens opponents, never takes
+  // the last hit, survives a defeat and leaves after a victory.
+  for (const wave of [3, 2, 5]) {
+    const game = createEncounter(seeded(3)), { state } = game
+    game.resume({ mission: 4, patrolling: true, wave, favor: 'ally' })
+    const ship = { system: 1, running: false, station: 'captain' }
+    const friend = () => state.contacts.filter((c) => c.kind === 'ally').length
+    game.update(step, ship)
+    assert.equal(friend(), 1)
+    const helped = []
+    run(game, ship, () => state.stage === 'lost', 400, () => helped.push(...game.drain().filter((e) => e.type === 'helped')))
+    assert(helped.length > 3 && helped.every((e) => e.contact.hp >= 6 && e.contact.kind !== 'ally'), wave + ': ' + helped.length)
+    assert(state.favor === 'ally' && !friend())
+    game.retry()
+    assert.equal(friend(), 1)
+    ship.station = 'tactical'
+    const beat = () => {
+      for (const c of state.contacts) if (c.kind !== 'ally') Object.assign(c, { hp: 1, scan: 1, hidden: false, open: true })
+      state.hull = 100
+      game.select(1, true)
+      state.turn = game.target() ? Math.max(-1, Math.min(1, game.angle(game.target()) * 4)) : 0
+      game.fire()
+    }
+    run(game, ship, () => state.stage !== 'combat', 90, beat)
+    assert(!friend() && state.favor === null && game.drain().some((e) => e.type === 'parted'))
+  }
+  // A promise that still waits is not replaced by another one.
+  for (let seed = 1; seed < 60; seed++) {
+    const game = createEncounter(seeded(seed * 7919))
+    game.resume({ mission: 4, patrolling: true, wave: 1, favor: 'healer' })
+    game.surprise('hail')
+    assert(!calls[game.state.call].answers.some((a) => favors[a.then]), game.state.call)
+  }
   // The favors work once, in the next fight.
   for (const [favor, check] of [['map', (c) => c.length === 3 && c.every((d) => d.scan === 1)], ['code', (c) => c.length === 2]]) {
     const game = createEncounter(seeded(3))
