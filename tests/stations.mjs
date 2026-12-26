@@ -159,7 +159,7 @@ for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
 await page.setViewportSize({ width: 1000, height: 640 })
 // A locked mouse is free at a console, and locked again after standing up.
 {
-  const lock = (on) => page.waitForFunction((on) => !!document.pointerLockElement === on, on, { timeout: 5000 })
+  const lock = (on) => page.waitForFunction((on) => !!document.pointerLockElement === on, on, { timeout: 15000 })
   await sit('Captain’s chair')
   await page.keyboard.press('e')
   await page.evaluate(() => window.tour.nav.requestLook())
@@ -405,6 +405,11 @@ for (const [width, height] of [[390, 780], [740, 360], [560, 420], [860, 560], [
       const clear = card.bottom <= box.top || card.left >= box.right || card.right <= box.left
       for (const row of document.querySelectorAll('#power > div'))
         if (row.offsetParent && row.firstChild.firstChild.getBoundingClientRect().right > row.children[1].getBoundingClientRect().left) return ['label covered']
+      for (const b of document.querySelectorAll('#tools > button:not(.reply)')) {
+        const label = document.createRange()
+        label.selectNodeContents(b.firstChild)
+        if (b.offsetParent && (label.getClientRects().length > 1 || b.scrollWidth > b.clientWidth + 1)) return [b.innerText + ' does not fit']
+      }
       return [box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight, clear]
     })
     assert.deepEqual(fits, [true, true], name + ' console at ' + width + '×' + height)

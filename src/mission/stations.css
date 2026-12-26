@@ -109,7 +109,7 @@
   left: 50%;
   bottom: calc(var(--bottom) + 62px);
   transform: translateX(-50%);
-  width: min(640px, calc(100% - 32px));
+  width: min(690px, calc(100% - 32px));
   padding: 12px;
   display: flex;
   gap: 14px;
@@ -154,6 +154,8 @@
   #console[data-station='tactical'] #tools > button {
     height: 48px;
     line-height: 1.2;
+    padding-inline: 9px;
+    gap: 6px;
   }
 }
 #console button {
@@ -544,6 +546,18 @@
     display: none;
   }
 }
+/* Little room: the labels stay on one line, and the keys are in the help. */
+@media (max-height: 500px) {
+  #tools kbd {
+    display: none;
+  }
+  #console #tools > button:not(.reply) {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
 #refits {
   margin-top: 10px;
   display: grid;
@@ -613,6 +627,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .captain #refits button {
+    padding-inline: 4px;
+    font-size: 13px;
     display: block;
     text-align: center;
   }

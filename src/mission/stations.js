@@ -147,7 +147,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     b.oncontextmenu = (e) => e.preventDefault()
     return b
   }
-  const swap = () => press(station === 'helm' ? 'Move to Tactical' : 'Move to Helm', 'C', change)
+  const swap = () => press(station === 'helm' ? 'To Tactical' : 'To Helm', 'C', change)
   const fire = press('Fire phasers', 'Space', () => shoot()),
     shields = press('Raise shields', 'X', () => game.shields()),
     scan = hold('Hold to scan', 'Space', 'Space'),
