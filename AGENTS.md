@@ -69,7 +69,7 @@ Route distance in `src/course.js` changes cruise time. Keep the windshield, the 
 
 The Drydock finish uses `public/space/drydock.webp`. For paint changes, edit `scripts/bow.cjs` and check view **8**. The window’s saucer height and curvature are defined separately in `src/space.js`.
 
-The ships outside are modeled in Python and baked in Blender. Install `bpy` in a virtual environment, change a ship in `scripts/ships/ships.py` or `scripts/ships/friends.py`, check it with `python scripts/ships/build.py drone --look out.png` and run the same command without `--look` to write its files to `public/ships/`. A new ship also needs a line in `files` and one in `skins`, both in `src/mission/fleet.js`.
+The ships outside are modeled in Python and baked in Blender. Install `bpy` in a virtual environment, change a ship in `scripts/ships/ships.py` or `scripts/ships/friends.py`, check it with `python scripts/ships/build.py drone --look out.png` and run the same command without `--look` to write its files to `public/ships/` (vertices in the format of `scripts/ships/pack.py`). A new ship also needs a line in `files` and one in `skins`, both in `src/mission/fleet.js`.
 
 ## Tests
 

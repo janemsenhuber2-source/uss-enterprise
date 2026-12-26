@@ -61,25 +61,38 @@ export const skins = {
   convoy: { model: 'convoy', light: white, size: 0.74, metal: 0.4 },
 }
 
-function unpack(buffer) {
+// scripts/ships/pack.py stores the steps between vertices, folded so that small
+// negative ones stay small, and low and high bytes apart.
+export function unpack(buffer) {
   const [count, length] = new Uint32Array(buffer, 0, 2),
-    [reach] = new Float32Array(buffer, 8, 1)
-  const g = new T.BufferGeometry()
+    [reach] = new Float32Array(buffer, 8, 1),
+    bytes = new Uint8Array(buffer)
   let at = 12
-  const take = (Kind, size) => {
-    const list = new Kind(buffer, at, count * size)
-    at += list.byteLength
+  const take = (Kind, size, count) => {
+    const list = new Kind(count * size),
+      width = Kind.BYTES_PER_ELEMENT
+    for (let c = 0; c < size; c++) {
+      let value = 0
+      for (let i = 0, to = c; i < count; i++, to += size) {
+        let step = 0
+        for (let b = 0; b < width; b++) step |= bytes[at + i + b * count] << (8 * b)
+        value += (step >>> 1) ^ -(step & 1)
+        list[to] = value
+      }
+      at += count * width
+    }
     return list
   }
-  const place = take(Int16Array, 4)
-  // The fourth number of a place says which leaf of a hatch it belongs to.
-  g.setAttribute('place', new T.BufferAttribute(place, 4))
-  g.setAttribute('normal', new T.BufferAttribute(take(Int8Array, 4), 4, true))
-  g.setAttribute('tangent', new T.BufferAttribute(take(Int8Array, 4), 4, true))
-  g.setAttribute('uv', new T.BufferAttribute(take(Uint16Array, 2), 2, true))
-  g.setAttribute('center', new T.BufferAttribute(take(Int8Array, 4), 4, true))
-  g.setIndex(new T.BufferAttribute(new (count > 65535 ? Uint32Array : Uint16Array)(buffer, at, length), 1))
-  return { geometry: g, reach }
+  return {
+    // The fourth number of a place says which leaf of a hatch it belongs to.
+    place: [take(Int16Array, 4, count), 4],
+    normal: [take(Int8Array, 4, count), 4, true],
+    tangent: [take(Int8Array, 4, count), 4, true],
+    uv: [take(Uint16Array, 2, count), 2, true],
+    center: [take(Int8Array, 4, count), 4, true],
+    index: take(count > 65535 ? Uint32Array : Uint16Array, 1, length),
+    reach,
+  }
 }
 
 const vertexShader = /* glsl */ `
@@ -191,35 +204,58 @@ const fragmentShader = /* glsl */ `
 const blank = new T.DataTexture(new Uint8Array([90, 90, 95, 255]), 1, 1)
 blank.needsUpdate = true
 
+// Nobody sees a ship before the bridge stands. So the fleet waits for the
+// bridge and then fills in one model after the other.
+const ready = () =>
+  new Promise((done) => {
+    const { body } = document
+    const look = () => body.dataset.ready && (watch.disconnect(), done())
+    const watch = new MutationObserver(look)
+    watch.observe(body, { attributes: true, attributeFilter: ['data-ready'] })
+    look()
+  })
+
 export function createFleet() {
-  const images = new T.TextureLoader(),
-    loader = new T.FileLoader().setResponseType('arraybuffer')
-  const map = (path, color) => {
-    const t = images.load(path)
+  // The default manager reports the bridge as loaded and must not do so twice.
+  const manager = new T.LoadingManager(),
+    images = new T.ImageLoader(manager),
+    shapes = new T.FileLoader(manager).setResponseType('arraybuffer')
+  const map = (color) => {
+    const t = new T.Texture()
     t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace
     t.anisotropy = 4
-    t.flipY = true
     return t
   }
   const models = {}
-  for (const [name, [shape, color, data, normal]] of Object.entries(files)) {
-    const model = (models[name] = {
+  for (const name in files)
+    models[name] = {
       geometry: new T.BufferGeometry(),
       reach: { value: 1 },
-      paint: { value: map(color, true) },
-      finish: { value: map(data) },
-      relief: { value: map(normal) },
+      paint: { value: map(true) },
+      finish: { value: map() },
+      relief: { value: map() },
+    }
+  async function fill(name) {
+    const { geometry, reach, paint, finish, relief } = models[name],
+      [shape, ...pictures] = files[name]
+    const [packed, ...drawn] = await Promise.all([shapes.loadAsync(shape), ...pictures.map((p) => images.loadAsync(p))])
+    ;[paint, finish, relief].forEach(({ value }, i) => {
+      value.image = drawn[i]
+      value.needsUpdate = true
     })
-    // The vertices are packed with gzip, which halves them.
-    loader.load(shape, async (packed) => {
-      const plain = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))
-      const { geometry, reach } = unpack(await new Response(plain).arrayBuffer())
-      model.geometry = geometry
-      model.reach.value = reach
-    })
+    const plain = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))
+    const { index, reach: size, ...attributes } = unpack(await new Response(plain).arrayBuffer())
+    reach.value = size
+    // Last of all, because a ship appears as soon as it has a shape.
+    for (const key in attributes) geometry.setAttribute(key, new T.BufferAttribute(...attributes[key]))
+    geometry.setIndex(new T.BufferAttribute(index, 1))
   }
+  const loaded = ready().then(async () => {
+    for (const name in files) await fill(name).catch((error) => console.error('No model for ' + name, error))
+  })
   return {
     models,
+    loaded,
     // Every mesh has a material of its own, because damage and light differ.
     mesh() {
       const uniforms = { ...air, paint: { value: blank }, finish: { value: blank }, relief: { value: blank }, reach: { value: 1 }, open: { value: 0 }, leaf: { value: new T.Vector4() }, age: { value: 0 }, pulse: { value: 1 }, harm: { value: 0 }, fade: { value: 0 }, sheen: { value: 1 }, metal: { value: 0.8 }, molten: { value: 0 }, clock: { value: 0 }, light: { value: new T.Color(1, 1, 1) } }
@@ -237,7 +273,8 @@ export function createFleet() {
       u.open.value = 0
       mesh.scale.setScalar(size)
       mesh.geometry = model.geometry
-      for (const key of ['paint', 'finish', 'relief', 'reach']) u[key].value = model[key].value
+      for (const key of ['paint', 'finish', 'relief']) u[key].value = model[key].value
+      u.reach = model.reach
     },
   }
 }

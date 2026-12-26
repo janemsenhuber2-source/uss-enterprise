@@ -6,10 +6,8 @@
 """
 
 import argparse
-import gzip
 import math
 import os
-import struct
 import sys
 
 import bpy
@@ -18,6 +16,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit
 from friends import friends
+from pack import save
 from ships import ships
 
 ships = {**ships, **friends}
@@ -317,14 +316,8 @@ def write(name, o, images, center, door, out):
     place[order] = np.arange(len(order))
     rows, index = rows[order], place[index]
     k = len(rows)
-    with gzip.GzipFile(os.path.join(out, name + ".bin"), "wb", mtime=0) as f:
-        f.write(struct.pack("<IIf", k, len(index), reach))
-        f.write(rows[:, 0:4].astype("<i2").tobytes())
-        f.write(rows[:, 4:8].astype("i1").tobytes())
-        f.write(rows[:, 8:12].astype("i1").tobytes())
-        f.write(rows[:, 12:14].astype("<u2").tobytes())
-        f.write(rows[:, 14:18].astype("i1").tobytes())
-        f.write(index.astype("<u4" if k > 65535 else "<u2").tobytes())
+    parts = [rows[:, 0:4], rows[:, 4:8], rows[:, 8:12], rows[:, 12:14], rows[:, 14:18]]
+    save(os.path.join(out, name + ".bin"), parts, index, reach)
     print(name, k, "vertices", len(index) // 3, "triangles", {x: os.path.getsize(os.path.join(out, x)) // 1024 for x in sorted(os.listdir(out)) if x.startswith(name)})
 
 

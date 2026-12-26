@@ -8,12 +8,13 @@ Each rock is a cube blown up to a ball, with 6 tiles of the shared textures.
 The game picks its own number of triangles from the regular grid of each tile
 (src/mission/rocks.js), so GRID must match there."""
 
-import gzip
 import os
 import sys
 
 import numpy as np
 from PIL import Image
+
+from pack import save
 
 GRID, TILE, PAD, EDGE = 24, 340, 6, 60
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/ships")
@@ -239,20 +240,14 @@ def make(file, rocks):
     reach = float(np.abs(place).max())
     count = len(place)
     four = lambda x, w, top, kind: np.column_stack([np.round(x * top), np.full(count, w)]).astype(kind)
-    blob = b"".join(
-        [
-            np.array([count, len(index)], np.uint32).tobytes(),
-            np.array([reach], np.float32).tobytes(),
-            four(place / reach, 0, 32767, np.int16).tobytes(),
-            four(normal, 0, 127, np.int8).tobytes(),
-            four(tangent, 127, 127, np.int8).tobytes(),
-            np.round(uv * 65535).astype(np.uint16).tobytes(),
-            np.zeros((count, 4), np.int8).tobytes(),
-            np.array(index, np.uint16).tobytes(),
-        ]
-    )
-    with open(f"{OUT}/{file}.bin", "wb") as f:
-        f.write(gzip.compress(blob, 9, mtime=0))
+    parts = [
+        four(place / reach, 0, 32767, np.int16),
+        four(normal, 0, 127, np.int8),
+        four(tangent, 127, 127, np.int8),
+        np.round(uv * 65535).astype(np.uint16),
+        np.zeros((count, 4), np.int8),
+    ]
+    save(f"{OUT}/{file}.bin", parts, np.array(index), reach)
     print(file, count, "vertices", len(index) // 3, "triangles")
 
 
