@@ -61,6 +61,26 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+#orders {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#orders button {
+  justify-content: space-between;
+  padding: 0 8px 0 11px;
+  min-height: 38px;
+  border: 1px solid #91cde440;
+  background: #1c3548;
+}
+#orders button:hover {
+  background: #26506c;
+}
+#orders button[aria-pressed='true'] {
+  border-color: #6bd5ff;
+  background: #1c5b85;
+}
 .meter,
 #signal {
   height: 6px;
@@ -361,15 +381,59 @@
   #readout {
     margin-bottom: 4px;
   }
-  #console:has(#power) {
+  #console {
     left: max(12px, env(safe-area-inset-left));
     transform: none;
-    width: min(430px, calc(100% - 290px));
+    width: min(460px, calc(100% - 290px));
   }
 }
 @media (max-width: 700px) and (max-height: 700px) {
   .captain #mission p,
   .captain #condition {
     display: none;
+  }
+}
+@media (max-height: 500px) {
+  #orders {
+    margin-top: 5px;
+    gap: 4px;
+  }
+  #orders button {
+    min-height: 30px;
+  }
+  .captain #mission > button {
+    margin-top: 5px;
+    min-height: 32px;
+  }
+}
+@media (max-height: 500px) {
+  .captain #mission:has(#orders:not([hidden])) {
+    width: min(440px, calc(100% - 170px));
+  }
+  #orders {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #orders button {
+    justify-content: center;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  #orders kbd {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (max-width: 700px) {
+  #mission {
+    width: 210px;
+  }
+  #console {
+    width: calc(100% - 240px);
+  }
+  #console canvas {
+    display: none;
+  }
+  #power b {
+    font-size: 13px;
+    font-weight: 600;
   }
 }

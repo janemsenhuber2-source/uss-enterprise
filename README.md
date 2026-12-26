@@ -20,7 +20,9 @@ Follow the mission card at the top right. It names the next station and **Q** ta
 | Science | Scan contacts, retune signals. A scanned drone falls in half the hits. | **[** **]**, hold **Space**, **A** **D** |
 | Engineering | Share six units of power between engines, shields and weapons | **[** **]**, **A** **D**, **X** |
 
-Press **C** to swap between Helm and Tactical. The missions run in order: a survey buoy goes silent at Asterion, then a freighter calls for help near Neris. After that, every system beyond Sol has drones to clear, in growing numbers.
+From the captain’s chair you can also leave jobs to the crew: **T** attack, **B** scan, **C** approach, **X** shields. They work more slowly than you would.
+
+Press **C** at the front console to swap between Helm and Tactical. Progress is saved in the browser. **Start missions over** in the pause menu clears it. The interface follows the browser’s language, English or German, and the pause menu switches it. The missions run in order: a survey buoy goes silent at Asterion, then a freighter calls for help near Neris. After that, every system beyond Sol has drones to clear, in growing numbers.
 
 ## Run locally
 

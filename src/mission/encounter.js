@@ -16,7 +16,7 @@ const polar = (bearing, range) => ({ x: Math.sin(bearing) * range, y: Math.cos(b
 
 export const missions = {
   1: { site: SITE, first: 'survey', waves: [3] },
-  2: { site: 2, first: 'search', waves: [3, 2] },
+  2: { site: 2, first: 'search', waves: [2, 2] },
 }
 const goals = {
   survey: { station: 'science', title: 'Scan the buoy', text: 'Select Kestrel 9 and hold the scan until the reading is complete.' },
@@ -40,13 +40,16 @@ const goals = {
     complete: { station: null, title: 'Mission complete', text: 'The Marigold docked safely. Ready for a patrol?' },
   },
 }
-export const objective = ({ stage, mission }) => goals[stage] || goals[mission][stage]
+const sweep = { station: 'tactical', title: 'Clear the system', text: 'Drones ahead. Raise shields, pick a target and fire.' }
+export const objective = ({ stage, mission, patrolling }) =>
+  patrolling && stage === 'combat' ? sweep : goals[stage] || goals[mission][stage]
 
 export function createEncounter(random = Math.random) {
   let events = [],
     clock = 0,
     serial = 0,
     lastHit = 99,
+    aim = 0,
     system = HOME
   const state = {
     stage: 'depart',
@@ -57,6 +60,8 @@ export function createEncounter(random = Math.random) {
     // Six units of reactor power, up to four for each system. Two is normal.
     power: { engines: 2, shields: 2, weapons: 2 },
     assault: 0,
+    // Standing orders. The crew carries them out while a seat is empty.
+    orders: { attack: false, scan: false, approach: false },
     wave: 0,
     cleared: 0,
     time: 0,
@@ -216,6 +221,8 @@ export function createEncounter(random = Math.random) {
     state.shots = state.shots.filter((s) => !s.done)
   }
   function scan(dt, station) {
+    // Crew at the scanner look at the buoy first, not at the debris.
+    if (station !== 'science' && state.orders.scan && state.stage === 'survey') state.selected = goal()?.id ?? null
     const c = target()
     if (state.stage === 'restore') {
       state.carrier = 0.5 + 0.3 * Math.sin(clock * 0.55) + 0.1 * Math.sin(clock * 1.27)
@@ -228,8 +235,9 @@ export function createEncounter(random = Math.random) {
       stage('return')
       return
     }
-    if (!state.scanning || station !== 'science' || !c || c.scan >= 1) return
-    c.scan = Math.min(1, c.scan + (dt / (c.kind === 'drone' ? 2.2 : c.kind === 'echo' ? 3 : 4.5)) * (state.shieldsUp ? 0.6 : 1))
+    const manned = station === 'science'
+    if (!(manned ? state.scanning : state.orders.scan) || !c || c.scan >= 1) return
+    c.scan = Math.min(1, c.scan + ((manned ? dt : dt * 0.5) / (c.kind === 'drone' ? 2.2 : c.kind === 'echo' ? 3 : 4.5)) * (state.shieldsUp ? 0.6 : 1))
     if (c.scan < 1) return
     if (c.kind === 'echo' && !c.real) {
       state.contacts = state.contacts.filter((o) => o !== c)
@@ -254,6 +262,10 @@ export function createEncounter(random = Math.random) {
     // Without a pilot the crew slowly brings the selected target to the bow.
     if (station !== 'helm' && state.stage === 'combat' && target())
       turn = clamp(angle(target()) * 2.4, -0.55, 0.55)
+    if (station !== 'helm' && state.orders.approach && state.stage === 'approach' && goal()) {
+      turn = clamp(angle(goal()) * 2.4, -0.55, 0.55)
+      state.throttle = Math.abs(angle(goal())) < 0.35 ? 0.5 : 0
+    }
     state.yawRate += (turn * maxTurn * boost('engines') - state.yawRate) * (1 - Math.exp(-3 * dt))
     state.yaw = wrap(state.yaw + state.yawRate * dt)
     let wanted = state.throttle * maxSpeed * boost('engines')
@@ -271,6 +283,7 @@ export function createEncounter(random = Math.random) {
     }
     if (state.stage === 'approach' && buoy && range(buoy) <= holdRange + 0.1) {
       state.throttle = 0
+      state.orders.approach = false
       state.checkpoint = state.mission === 2 ? 'power' : 'restore'
       state.selected = buoy.id
       stage(state.checkpoint)
@@ -296,6 +309,7 @@ export function createEncounter(random = Math.random) {
       if (state.stage !== 'complete' && state.stage !== 'patrol') state.time += h
       steer(h, ship.station)
       scan(h, ship.station)
+      crewFire(h, ship.station)
       flyDrones(h)
       flyShots(h)
       if (state.stage === 'lost') return
@@ -309,6 +323,15 @@ export function createEncounter(random = Math.random) {
         attack(missions[2].waves[0])
       }
     }
+  }
+  function crewFire(dt, station) {
+    if (station === 'tactical' || !state.orders.attack || state.stage !== 'combat') return
+    if (target()?.kind !== 'drone') state.selected = drones()[0]?.id ?? null
+    // They take a moment longer over each shot than a player would.
+    aim = solution() === 'Ready' ? aim + dt : 0
+    if (aim < 1.4) return
+    aim = 0
+    fire()
   }
   function solution() {
     const c = target()
@@ -333,6 +356,8 @@ export function createEncounter(random = Math.random) {
     if (left.length) return true
     const next = state.patrolling ? 0 : missions[state.mission].waves[++state.assault]
     if (next) {
+      // The lull before the second group is long enough to recover a little.
+      state.shield = Math.min(100, state.shield + 50)
       attack(next)
       return true
     }
@@ -373,6 +398,11 @@ export function createEncounter(random = Math.random) {
       state.shieldsUp = !state.shieldsUp
       emit(state.shieldsUp ? 'raised' : 'lowered')
     },
+    order(id) {
+      state.orders[id] = !state.orders[id]
+      if (id === 'approach' && !state.orders.approach) state.throttle = 0
+      emit('order', { id, on: state.orders[id] })
+    },
     throttle(step) {
       state.throttle = clamp(Math.round((state.throttle + step) * 4) / 4, 0, 1)
     },
@@ -408,9 +438,20 @@ export function createEncounter(random = Math.random) {
       state.wave = state.cleared = 0
       stage('patrol')
     },
+    // Pick the story up at Sol, at the start of the mission reached last.
+    resume({ mission, patrolling, wave = 0, cleared = 0 }) {
+      if (patrolling) {
+        Object.assign(state, { mission: 2, patrolling: true, wave, cleared })
+        stage('patrol')
+      } else if (mission === 2) {
+        state.mission = 2
+        state.checkpoint = missions[2].first
+      }
+      events = []
+    },
     reset() {
       Object.assign(state, {
-        mission: 1, assault: 0, power: { engines: 2, shields: 2, weapons: 2 },
+        mission: 1, assault: 0, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
         checkpoint: 'survey', patrolling: false, wave: 0, cleared: 0, time: 0, hull: 100, shield: 100,
         shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0,
       })

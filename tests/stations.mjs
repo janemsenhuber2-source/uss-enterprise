@@ -49,11 +49,18 @@ await page.evaluate(() => {
   window.tour.warp.frame.system = 1
   window.step(0.1)
 })
+// Orders from the chair reach the crew.
+await page.keyboard.press('b')
+await step(2)
+let s = await state()
+assert(s.orders.scan && s.contacts[0].scan > 0.1, 'The crew scans')
+await page.keyboard.press('b')
+assert(!(await state()).orders.scan)
 await sit('Science 01')
 await page.keyboard.down('Space')
 await step(5)
 await page.keyboard.up('Space')
-let s = await state()
+s = await state()
 assert(s.stage === 'combat' && !s.scanning)
 await sit('Tactical')
 await page.keyboard.press('x')
@@ -84,14 +91,27 @@ await page.evaluate(() => {
 })
 s = await state()
 assert(s.stage === 'depart' || s.stage === 'survey')
-for (const [width, height] of [[390, 780], [740, 360]]) {
+for (const [width, height] of [[390, 780], [740, 360], [560, 420]]) {
   await page.setViewportSize({ width, height })
+  await page.evaluate(() => {
+    window.tour.warp.frame.system = 1
+    window.sit('Captain’s chair')
+  })
+  assert(
+    await page.evaluate(() => {
+      const box = document.getElementById('course').getBoundingClientRect()
+      return document.getElementById('mission').getBoundingClientRect().bottom <= box.top || document.getElementById('course').hidden
+    }),
+    'Orders cover the course panel at ' + width + '×' + height,
+  )
   for (const name of ['Helm', 'Tactical', 'Science 01', 'Engineering 01']) {
     await sit(name)
     const fits = await page.evaluate(() => {
       const box = document.getElementById('console').getBoundingClientRect()
       const card = document.getElementById('mission').getBoundingClientRect()
       const clear = card.bottom <= box.top || card.left >= box.right || card.right <= box.left
+      for (const row of document.querySelectorAll('#power > div'))
+        if (row.offsetParent && row.firstChild.firstChild.getBoundingClientRect().right > row.children[1].getBoundingClientRect().left) return ['label covered']
       return [box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight, clear]
     })
     assert.deepEqual(fits, [true, true], name + ' console at ' + width + '×' + height)

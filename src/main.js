@@ -4,6 +4,7 @@ import { createStrain } from './strain.js'
 import { flightPass } from './flight-pass.js'
 import { createWarp } from './warp.js'
 import { threshold } from './layout.js'
+import { switchLanguage, translatePage } from './language.js'
 import { setupOpening } from './opening.js'
 import * as T from 'three'
 import { buildRoom } from './room.js'
@@ -19,6 +20,8 @@ import { createStations } from './mission/stations.js'
 const canvas = document.getElementById('view')
 const loading = document.getElementById('loading')
 const inspection = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
+translatePage()
+document.getElementById('language').onclick = switchLanguage
 const opening = setupOpening(inspection)
 function start() {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })

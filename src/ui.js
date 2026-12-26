@@ -1,5 +1,6 @@
 import { setAmbience, setNightWatch, playAction } from './sound.js'
 import { positions } from './navigation.js'
+import { t } from './language.js'
 const icon = {
   views: '<path d="M3 7h4l2-3h6l2 3h4v12H3Z"/><circle cx="12" cy="13" r="3.5"/>',
   arrow: '<path d="m5 14 7-7 7 7"/>',
@@ -25,10 +26,11 @@ export function controls(effects) {
     help = el('help'),
     hint = el('hint'),
     dock = el('interface')
-  el('viewpoints').innerHTML = glyph('views') + 'Views' + glyph('arrow')
+  el('viewpoints').innerHTML = glyph('views') + t('Views') + glyph('arrow')
   const setButton = (id, label, key) => {
     const btn = el(id)
     btn.innerHTML = glyph(key)
+    label = t(label)
     btn.setAttribute('aria-label', label)
     btn.dataset.tip = label
   }
@@ -37,15 +39,15 @@ export function controls(effects) {
   setButton('sound', 'Enable ambience', 'silent')
   el('lockHint').hidden = !el('view').requestPointerLock
   function mouseHint(locked) {
-    el('lookHint').textContent = locked ? 'Move mouse to look' : 'Drag to look'
-    el('lockAction').textContent = locked ? 'Unlock mouse' : 'Lock mouse'
+    el('lookHint').textContent = t(locked ? 'Move mouse to look' : 'Drag to look')
+    el('lockAction').textContent = t(locked ? 'Unlock mouse' : 'Lock mouse')
     // Keep the launch hints in one place. Later toggles get a brief confirmation.
     if (hint.classList.contains('gone') && !el('experience').inert)
       notice(locked ? 'Mouse look · P to release' : 'Drag to look · P to lock')
   }
   function notice(label) {
     clearTimeout(timeout)
-    el('notice').textContent = label
+    el('notice').textContent = t(label)
     timeout = setTimeout(() => (el('notice').textContent = ''), 1890)
   }
   function dismiss() {
@@ -84,7 +86,7 @@ export function controls(effects) {
   }
   const buttons = positions.map(({ name }, i) => {
     const b = document.createElement('button')
-    b.innerHTML = '<span>' + name + '</span><kbd>' + (i + 1) + '</kbd>'
+    b.innerHTML = '<span>' + t(name) + '</span><kbd>' + (i + 1) + '</kbd>'
     b.onclick = () => {
       navigation.choose(i)
       dismiss()
@@ -122,10 +124,10 @@ export function controls(effects) {
       clearTimeout(timeout)
       el('notice').textContent = ''
     }
-    el('station').textContent = station.name
+    el('station').textContent = t(station.name)
     const door = station.type === 'door'
     touchIcon.setAttribute('d', door ? 'M3 21V3H21V21M12 3V21M9 11V13M15 11V13' : chairIcon)
-    el('verb').textContent = door ? 'Open bridge doors' : occupied ? 'Stand up' : 'Sit down'
+    el('verb').textContent = t(door ? 'Open bridge doors' : occupied ? 'Stand up' : 'Sit down')
   }
   seat.onclick = () => {
     if (document.pointerLockElement) return

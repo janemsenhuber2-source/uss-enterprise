@@ -1,6 +1,6 @@
 import './stations.css'
 import * as T from 'three'
-import { systems } from '../course.js'
+import { german, keyName, t as say } from '../language.js'
 import { missionSound } from '../sound.js'
 import { arc, createEncounter, objective, phaserRange } from './encounter.js'
 import { createOutside } from './outside.js'
@@ -36,7 +36,7 @@ const el = (tag, attrs = {}, ...children) => {
   node.append(...children)
   return node
 }
-const key = (label) => el('kbd', { text: label })
+const key = (label) => el('kbd', { 'data-key': label, text: keyName(label) })
 
 export function createStations(scene, ui, warp, reduced) {
   const game = createEncounter()
@@ -64,11 +64,22 @@ export function createStations(scene, ui, warp, reduced) {
   for (const [id, label] of [['hull', 'Hull'], ['shield', 'Shields']]) {
     const fill = el('i'),
       value = el('b')
-    meters[id] = { fill, value, row: el('div', { class: id }, el('span', { text: label }), el('span', { class: 'meter' }, fill), value) }
+    meters[id] = { fill, value, row: el('div', { class: id }, el('span', { text: say(label) }), el('span', { class: 'meter' }, fill), value) }
     bars.append(meters[id].row)
   }
+  // From the chair the captain can leave a job to the crew.
+  const orderKeys = { attack: 'T', scan: 'B', approach: 'C' },
+    names = { attack: 'Attack', scan: 'Scan', approach: 'Approach' },
+    buttons = {}
+  const orders = el('div', { id: 'orders', role: 'group', 'aria-label': say('Orders') })
+  for (const id of Object.keys(names)) {
+    buttons[id] = press(names[id], orderKeys[id], () => order(id))
+    orders.append(buttons[id])
+  }
+  const cover = press('Shields', 'X', () => game.shields())
+  orders.append(cover)
   const heading = el('div', { role: 'status', 'aria-live': 'polite' }, title, text)
-  const card = el('section', { id: 'mission', 'aria-label': 'Mission' }, heading, bars, place, again)
+  const card = el('section', { id: 'mission', 'aria-label': 'Mission' }, heading, bars, orders, place, again)
   screen.append(card)
   const alert = el('div', { id: 'alert', 'aria-hidden': 'true' })
   view.after(alert)
@@ -86,11 +97,11 @@ export function createStations(scene, ui, warp, reduced) {
 
   const focusView = () => view.focus({ preventScroll: true })
   function press(label, keyName, act) {
-    return el('button', { type: 'button', onclick: () => { act(); focusView() } }, el('span', { text: label }), key(keyName))
+    return el('button', { type: 'button', onclick: () => { act(); focusView() } }, el('span', { text: say(label) }), key(keyName))
   }
   // Works with a mouse, a finger and a keyboard focused on the button.
   function hold(label, keyName, code) {
-    const b = el('button', { type: 'button', class: 'hold' }, el('span', { text: label }), key(keyName))
+    const b = el('button', { type: 'button', class: 'hold' }, el('span', { text: say(label) }), key(keyName))
     const up = () => { held.delete(code); input() }
     b.onpointerdown = (e) => {
       e.preventDefault()
@@ -105,7 +116,9 @@ export function createStations(scene, ui, warp, reduced) {
   const swap = () => press(station === 'helm' ? 'Move to Tactical' : 'Move to Helm', 'C', change)
   const fire = press('Fire phasers', 'Space', () => shoot()),
     shields = press('Raise shields', 'X', () => game.shields()),
-    scan = hold('Hold to scan', 'Space', 'Space')
+    scan = hold('Hold to scan', 'Space', 'Space'),
+    down = hold('Tune down', 'A', 'KeyA'),
+    up = hold('Tune up', 'D', 'KeyD')
   const speed = el('output')
   const tuner = el('div', { id: 'tuner' }, el('i', { class: 'carrier' }), el('i', { class: 'needle' })),
     signal = el('div', { id: 'signal' }, el('i'))
@@ -117,7 +130,7 @@ export function createStations(scene, ui, warp, reduced) {
     const less = el('button', { type: 'button', text: '−', 'aria-label': 'Less power to ' + id, onclick: change(-1) }),
       more = el('button', { type: 'button', text: '+', 'aria-label': 'More power to ' + id, onclick: change(1) }),
       cells = el('span', { class: 'cells', role: 'img' }, ...Array.from({ length: 4 }, () => el('i')))
-    const row = el('div', {}, el('span', {}, el('b', { text: id[0].toUpperCase() + id.slice(1) }), el('small', { text: effect })), less, cells, more)
+    const row = el('div', {}, el('span', {}, el('b', { text: say(id[0].toUpperCase() + id.slice(1)) }), el('small', { text: say(effect) })), less, cells, more)
     grid.append(row)
     return { id, row, cells, less, more }
   })
@@ -129,9 +142,13 @@ export function createStations(scene, ui, warp, reduced) {
         speed, press('Faster', 'W', () => game.throttle(0.25)), swap())
     if (station === 'tactical') tools.append(fire, shields, swap())
     if (station === 'engineering') tools.append(grid, shields)
-    if (station === 'science') tools.append(tuner, signal, hold('Tune down', 'A', 'KeyA'), hold('Tune up', 'D', 'KeyD'), scan, press('Shields', 'X', () => game.shields()))
-    name.textContent = { helm: 'Helm', tactical: 'Tactical', science: 'Science', engineering: 'Engineering' }[station] || ''
+    if (station === 'science') tools.append(tuner, signal, down, up, scan, press('Shields', 'X', () => game.shields()))
+    name.textContent = say({ helm: 'Helm', tactical: 'Tactical', science: 'Science', engineering: 'Engineering' }[station] || '')
     drawn = ''
+  }
+  function order(id) {
+    game.order(id)
+    ui.notice((state.orders[id] ? 'Order given' : 'Order withdrawn') + ' · ' + names[id])
   }
   function command(seat) {
     station = seat ? seats.find(([test]) => test.test(seat.name))?.[1] || null : null
@@ -172,6 +189,13 @@ export function createStations(scene, ui, warp, reduced) {
     // The mouse may be locked to the view, so the card also answers to a key.
     if (k === 'KeyQ' && !place.hidden) {
       if (!e.repeat) go()
+      return true
+    }
+    if (!station && !orders.hidden) {
+      const [id] = Object.entries(orderKeys).find(([, o]) => 'Key' + o === k) || []
+      const act = id ? () => order(id) : k === 'KeyX' ? () => game.shields() : null
+      if (!act) return false
+      if (!e.repeat) act()
       return true
     }
     if (!station) return false
@@ -215,40 +239,45 @@ export function createStations(scene, ui, warp, reduced) {
     input()
   })
 
-  const km = (n) => n.toFixed(1) + ' km'
+  const km = (n) => (german ? n.toFixed(1).replace('.', ',') : n.toFixed(1)) + ' km'
   function describe(c) {
-    if (!c) return state.stage === 'depart' || state.stage === 'patrol' ? 'No contacts in range.' : 'No contact selected.'
+    if (!c) return say(state.stage === 'depart' || state.stage === 'patrol' ? 'No contacts in range.' : 'No contact selected.')
     const side = game.angle(c)
-    const where = km(game.range(c)) + ', ' + Math.abs(Math.round((side * 180) / Math.PI)) + '° ' + (side < 0 ? 'left' : 'right')
-    if (station !== 'science') return c.name + ' at ' + where
-    if (c.scan < 1) return c.name + ' at ' + where + (c.scan ? '. Scan ' + Math.round(c.scan * 100) + '%' : '. Not scanned')
-    return c.name + ' at ' + where + '. ' + {
+    const where = say(c.name) + ' ' + say('at') + ' ' + km(game.range(c)) + ', ' + Math.abs(Math.round((side * 180) / Math.PI)) + '° ' + say(side < 0 ? 'left' : 'right')
+    if (station !== 'science') return where
+    if (c.scan < 1) return where + '. ' + (c.scan ? say('Scan') + ' ' + Math.round(c.scan * 100) + '%' : say('Not scanned'))
+    return where + '. ' + say({
       buoy: state.stage === 'return' ? 'Transmitting.' : 'Power is on, antenna drifted off its carrier.',
       wreck: 'Hull plating cut with a salvage torch. No life signs.',
       freighter: state.stage === 'return' ? 'Under way.' : 'Reactor cold, crew of six safe on board.',
       drone: 'Weak point found. Two phaser hits will do.',
-    }[c.kind]
+    }[c.kind])
   }
   function refresh() {
     const goal = objective(state)
     const here = at()
     const fighting = state.stage === 'combat' && !warp.running
     card.hidden = !started
-    title.textContent = goal.title
+    title.textContent = say(goal.title)
     text.textContent = state.stage === 'complete'
-      ? goal.text + ' Time ' + Math.floor(state.time / 60) + ':' + String(Math.floor(state.time % 60)).padStart(2, '0')
-      : state.stage === 'patrol' && state.cleared ? state.cleared + ' drones cleared. Set a course to the next system beyond Sol.'
-        : state.patrolling && fighting ? 'Drones ahead at ' + systems[warp.frame.system].name + '. Raise shields, pick a target and fire.' : goal.text
+      ? say(goal.text) + ' ' + say('Time') + ' ' + Math.floor(state.time / 60) + ':' + String(Math.floor(state.time % 60)).padStart(2, '0')
+      : state.stage === 'patrol' && state.cleared ? state.cleared + ' ' + say('drones cleared. Set a course to the next system beyond Sol.')
+        : say(goal.text)
     const wanted = goal.station
     place.hidden = !wanted || here === wanted || warp.running
-    if (!place.hidden) place.firstChild.textContent = 'Go to ' + places[wanted]
+    if (!place.hidden) place.firstChild.textContent = say('Go to') + ' ' + say(places[wanted])
+    orders.hidden = !warp.active || warp.running || !state.contacts.length || !again.hidden
+    if (!orders.hidden) {
+      for (const [id, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', String(state.orders[id]))
+      cover.setAttribute('aria-pressed', String(state.shieldsUp))
+    }
     again.hidden = warp.running || !(state.stage === 'lost' || state.stage === 'complete')
-    again.firstChild.textContent = state.stage === 'lost' ? 'Try again' : state.mission === 1 ? 'Next mission' : 'Start patrol'
+    again.firstChild.textContent = say(state.stage === 'lost' ? 'Try again' : state.mission === 1 ? 'Next mission' : 'Start patrol')
     bars.hidden = !state.contacts.length && state.hull === 100 && state.stage !== 'lost'
     for (const id of ['hull', 'shield']) {
       const n = Math.max(0, Math.ceil(state[id]))
       meters[id].fill.style.transform = 'scaleX(' + n / 100 + ')'
-      meters[id].value.textContent = id === 'shield' && !state.shieldsUp ? 'Down' : n + '%'
+      meters[id].value.textContent = id === 'shield' && !state.shieldsUp ? say('Down') : n + '%'
       meters[id].row.classList.toggle('low', n <= 35)
     }
     meters.shield.row.classList.toggle('down', !state.shieldsUp)
@@ -259,26 +288,26 @@ export function createStations(scene, ui, warp, reduced) {
     const c = game.target()
     const tuning = station === 'science' && state.stage === 'restore'
     readout.textContent = tuning
-      ? state.shieldsUp ? 'Shields block the signal. Lower them first.' : 'Signal restored: ' + Math.round(state.signal * 100) + '%'
-      : station === 'engineering' ? 'Six units of reactor power. Two is normal.' : describe(c)
+      ? state.shieldsUp ? say('Shields block the signal. Lower them first.') : say('Signal restored:') + ' ' + Math.round(state.signal * 100) + '%'
+      : station === 'engineering' ? say('Six units of reactor power. Two is normal.') : describe(c)
     list.hidden = station === 'helm' || station === 'engineering' || tuning
     const shown = station === 'tactical' ? state.contacts.filter((o) => o.kind === 'drone') : state.contacts
     const names = shown.map((o) => o.id + o.name + (o.id === state.selected) + (o.scan >= 1)).join()
     if (names !== drawn) {
       drawn = names
       list.replaceChildren(...shown.map((o) => {
-        const b = el('button', { type: 'button', 'aria-pressed': String(o.id === state.selected), class: o.kind, text: o.name + (o.scan >= 1 ? ' ✓' : '') })
+        const b = el('button', { type: 'button', 'aria-pressed': String(o.id === state.selected), class: o.kind, text: say(o.name) + (o.scan >= 1 ? ' ✓' : '') })
         b.onclick = () => { game.choose(o.id); focusView() }
         return b
       }))
     }
     if (station === 'tactical') {
       const answer = game.solution()
-      fire.firstChild.textContent = answer === 'Ready' ? 'Fire phasers' : answer
+      fire.firstChild.textContent = say(answer === 'Ready' ? 'Fire phasers' : answer)
       fire.classList.toggle('ready', answer === 'Ready')
       fire.style.setProperty('--charge', state.charge)
     }
-    shields.firstChild.textContent = state.shieldsUp ? 'Lower shields' : 'Raise shields'
+    shields.firstChild.textContent = say(state.shieldsUp ? 'Lower shields' : 'Raise shields')
     shields.setAttribute('aria-pressed', String(state.shieldsUp))
     if (station === 'engineering')
       for (const r of rows) {
@@ -293,10 +322,10 @@ export function createStations(scene, ui, warp, reduced) {
     if (station === 'science') {
       tuner.hidden = signal.hidden = !tuning
       for (const b of tools.querySelectorAll('button')) {
-        const tune = b.textContent.startsWith('Tune')
+        const tune = b === down || b === up
         b.hidden = b === scan ? tuning : tune ? !tuning : !tuning
       }
-      tools.lastChild.firstChild.textContent = state.shieldsUp ? 'Lower shields' : 'Raise shields'
+      tools.lastChild.firstChild.textContent = say(state.shieldsUp ? 'Lower shields' : 'Raise shields')
       scan.disabled = !c || c.scan >= 1
       scan.style.setProperty('--charge', c?.scan || 0)
       tuner.firstChild.style.left = state.carrier * 100 + '%'
@@ -363,7 +392,34 @@ export function createStations(scene, ui, warp, reduced) {
     raised: () => 'Shields up',
     lowered: () => 'Shields down',
   }
+  // The story survives a reload. The saved step is always a fresh start at Sol.
+  const slot = 'first-light.story'
+  function save() {
+    const { mission, patrolling, wave, cleared } = state
+    try {
+      localStorage.setItem(slot, JSON.stringify({ mission, patrolling, wave, cleared }))
+    } catch {
+      // Without storage the story lasts for this visit.
+    }
+  }
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(slot))
+      if (saved) game.resume(saved)
+    } catch {
+      // An unreadable save starts the story from the beginning.
+    }
+  }
+  document.getElementById('newStory').onclick = () => {
+    try {
+      localStorage.removeItem(slot)
+    } catch {
+      // Nothing was saved.
+    }
+    document.getElementById('mainMenu').click()
+  }
   function react(e) {
+    if (e.type === 'stage' && (e.stage === 'depart' || e.stage === 'patrol')) save()
     missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type)
     if (messages[e.type]) ui.notice(messages[e.type](e))
     if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
@@ -406,6 +462,7 @@ export function createStations(scene, ui, warp, reduced) {
       started = false
       held.clear()
       game.reset()
+      load()
       command(null)
       refresh()
     },

@@ -1,6 +1,7 @@
 import './warp.css'
 import { approachFor } from './approach.js'
 import { arrivalRoll, settleSeconds } from './inertia.js'
+import { t } from './language.js'
 import { systems, duration, drop, exitHit, transitDelay, recovery, bearing, flightFrame } from './course.js'
 import { fadeEntryCue, playAction, flightTime, engageSound, releaseSound, endFlightSound } from './sound.js'
 
@@ -40,7 +41,7 @@ export function createWarp(ui, reduced, manual) {
       '<i class="planet" aria-hidden="true"></i><span>' +
       system.name +
       '<small>' +
-      system.body +
+      t(system.body) +
       '</small></span>'
     b.onclick = () => select(i)
     b.style.setProperty('--planet', system.color)
@@ -48,6 +49,7 @@ export function createWarp(ui, reduced, manual) {
     return b
   })
   function announce(message) {
+    message = t(message)
     if (status.textContent !== message) status.textContent = message
   }
   // The voyage belongs to the ship. Only the controls belong to the seat.
@@ -73,7 +75,7 @@ export function createWarp(ui, reduced, manual) {
       b.setAttribute('aria-pressed', String(target === i))
     }
     engage.disabled = !aboard || running || target === null || target === current
-    if (!running) announce(target === null ? 'Select destination' : 'Course to ' + systems[target].name)
+    if (!running) announce(target === null ? 'Select destination' : t('Course to') + ' ' + systems[target].name)
   }
   function select(i) {
     if (!isOpen() || running || !systems[i] || i === current) return

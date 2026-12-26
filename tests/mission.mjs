@@ -89,9 +89,6 @@ for (let seed = 1; seed <= 40; seed++) {
       tries++
       game.retry()
     }
-    // Scan a target first when there is none ready, as the hints suggest.
-    const c = game.target()
-    if (c) c.scan = 1
     game.fire()
   })
   retries += tries
@@ -113,8 +110,24 @@ for (let seed = 1; seed <= 40; seed++) {
   assert(state.stage === 'patrol' && !state.contacts.length)
 }
 console.log('Mission won in ' + wins + ' of 40 plain runs, average hull ' + Math.round(hulls / wins))
+assert(retries <= 12, 'The second fight should be fair too')
 console.log('Second mission needed ' + retries + ' retries')
 assert(wins >= 30 && wins <= 40, 'The first fight should be fair')
+
+// From the captain's chair the crew can fight and fly, but not as well.
+let lone = 0
+for (let seed = 1; seed <= 20; seed++) {
+  const game = createEncounter(seeded(seed * 104729)),
+    ship = { system: SITE, running: false, station: null },
+    { state } = game
+  game.update(step, ship)
+  for (const id of ['attack', 'scan', 'approach']) game.order(id)
+  game.shields()
+  run(game, ship, () => state.stage === 'restore' || state.stage === 'lost', 240)
+  if (state.stage === 'restore') lone++
+}
+console.log('Crew alone won ' + lone + ' of 20 fights')
+assert(lone >= 10)
 
 // Leaving mid-fight keeps the mission recoverable.
 const game = createEncounter(seeded(3))
@@ -132,4 +145,8 @@ assert.equal(game.state.stage, 'combat')
 run(game, { ...ship, station: null }, () => game.state.stage === 'lost', 200)
 game.reset()
 assert(game.state.stage === 'depart' && game.state.hull === 100)
+game.resume({ mission: 2 })
+assert(game.state.stage === 'depart' && game.state.mission === 2)
+game.resume({ patrolling: true, wave: 2 })
+assert(game.state.stage === 'patrol' && game.state.wave === 2)
 console.log('Retreat, defeat, retry and reset hold')

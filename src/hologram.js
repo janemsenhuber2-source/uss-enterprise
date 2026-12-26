@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { t as say } from './language.js'
 import { systems, ease, exitHit } from './course.js'
 
 const tau = Math.PI * 2
@@ -114,7 +115,7 @@ function paint(c, target, phase) {
   c.shadowBlur = 10
   c.font = 'bold 38px monospace'
   c.fillStyle = ice
-  c.fillText(phase.toUpperCase(), 323, 91)
+  c.fillText(say(phase).toUpperCase(), 323, 91)
   c.font = 'bold 73px sans-serif'
   c.letterSpacing = '6px'
   c.fillStyle = '#efffff'
@@ -122,7 +123,7 @@ function paint(c, target, phase) {
   c.letterSpacing = '1px'
   c.fillStyle = system.color
   c.font = 'bold 34px monospace'
-  c.fillText(system.body.toUpperCase(), 788, 172, 254)
+  c.fillText(say(system.body).toUpperCase(), 788, 172, 254)
   c.fillStyle = ice
   c.font = 'bold 26px monospace'
   c.fillText(system.id, 789, 91)

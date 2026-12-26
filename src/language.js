@@ -1,0 +1,136 @@
+// The interface is written in English. German text is looked up by the
+// English line, so a missing entry simply stays in English.
+const de = {
+  // Launch screen and menus
+  'Play opening': 'Vorspann ansehen', 'Enter bridge': 'Brücke betreten', 'Skip': 'Überspringen',
+  'Opening unavailable. You can still enter the bridge.': 'Der Vorspann ist nicht verfügbar. Du kannst die Brücke trotzdem betreten.',
+  'Loading bridge': 'Brücke wird geladen', 'Menu': 'Menü', 'Paused': 'Pause', 'Resume': 'Fortsetzen', 'Main menu': 'Hauptmenü',
+  'Deutsch': 'English',
+  'Night watch': 'Nachtwache', 'Fewer console sounds': 'Weniger Konsolentöne', 'Active bridge': 'Volle Besetzung',
+  'The main menu starts a new visit at Sol. Your mission is kept.': 'Im Hauptmenü beginnt ein neuer Besuch in Sol. Deine Mission bleibt erhalten.',
+  'Start missions over': 'Missionen neu beginnen',
+  // Moving around
+  'Walk': 'Gehen', 'Walk faster': 'Schneller gehen', 'Hold Shift': 'Umschalt halten', 'Look around': 'Umsehen', 'Mouse': 'Maus', 'or': 'oder', 'drag': 'ziehen', 'to': 'bis',
+  'Look up or down': 'Hoch oder runter sehen', 'PgUp · PgDn': 'Bild ↑ · Bild ↓', 'Mouse lock': 'Maus fangen', 'Pause menu': 'Pausenmenü',
+  'Open doors, sit or stand': 'Tür öffnen, setzen, aufstehen', 'Captain’s chair · destination': 'Kapitänssessel · Ziel',
+  'Engage / cancel from captain’s chair': 'Warp starten / abbrechen', 'Zoom': 'Zoom', 'Scroll': 'Mausrad', 'Reset zoom': 'Zoom zurücksetzen',
+  'Default zoom': 'Normaler Zoom', 'Viewpoints': 'Standorte', 'Views': 'Orte', 'Controls': 'Steuerung', 'Bridge overview': 'Blick über die Brücke',
+  'Replay opening': 'Vorspann wiederholen', 'Hide controls': 'Anzeigen ausblenden', 'Window HUD': 'Anzeige im Fenster', 'Lens flare': 'Linseneffekte',
+  'Move mouse to look': 'Maus bewegen zum Umsehen', 'Drag to look': 'Ziehen zum Umsehen', 'Drag to look around': 'Ziehen zum Umsehen',
+  'Lock mouse': 'Maus fangen', 'Unlock mouse': 'Maus lösen', 'Mouse look': 'Blick mit der Maus', 'P to release': 'P löst sie', 'P to lock': 'P fängt die Maus',
+  'Left thumb to walk · Drag to look': 'Linker Daumen: gehen · Ziehen: umsehen',
+  'Slide your left thumb to walk. Drag on the right to look. Tap Sit down at a station. Tap Stand up anytime, even in flight. Only the captain’s chair can plot, engage or cancel a course. Return to the chair before deceleration to cancel.':
+    'Gehe mit dem linken Daumen und ziehe rechts, um dich umzusehen. Tippe an einer Station auf Hinsetzen. Aufstehen kannst du jederzeit, auch im Flug. Nur im Kapitänssessel lässt sich ein Kurs setzen, starten oder abbrechen, und das nur vor dem Abbremsen.',
+  'Sit down': 'Hinsetzen', 'Stand up': 'Aufstehen', 'Open bridge doors': 'Türen öffnen', 'Move closer to a chair': 'Geh näher an einen Sitz',
+  'Captain’s chair': 'Kapitänssessel', 'Helm': 'Steuer', 'Science': 'Wissenschaft', 'Communications': 'Kommunikation', 'Engineering': 'Maschinenraum',
+  'Operations': 'Betrieb', 'Sensor array': 'Sensoren', 'Signal analysis': 'Signalanalyse', 'Tactical': 'Taktik', 'Looking aft': 'Blick nach achtern', 'Forward window': 'Frontfenster',
+  'Enable ambience': 'Ton einschalten', 'Mute ambience': 'Ton ausschalten', 'Audio is unavailable in this browser': 'Dieser Browser gibt keinen Ton aus',
+  'Enter fullscreen': 'Vollbild', 'Exit fullscreen': 'Vollbild beenden', 'Fullscreen is unavailable here': 'Vollbild ist hier nicht möglich',
+  // Course
+  'Earth': 'Erde', 'Ring giant': 'Ringplanet', 'Ice moon': 'Eismond', 'Twin suns': 'Doppelsonne', 'Black hole': 'Schwarzes Loch', 'Spiral arm': 'Spiralarm', 'Pulsar': 'Pulsar',
+  'In orbit ·': 'Im Orbit ·', 'Engage warp': 'Warp starten', 'Cancel': 'Abbrechen', 'Select destination': 'Ziel wählen', 'Select a destination first': 'Wähle zuerst ein Ziel',
+  'Course to': 'Kurs auf', 'Course cancelled': 'Kurs abgebrochen', 'Arrived': 'Angekommen', 'Course plotted': 'Kurs gesetzt', 'Aligning': 'Ausrichten', 'Charging': 'Lädt',
+  'Accelerating': 'Beschleunigen', 'At warp': 'Im Warp', 'Decelerating': 'Abbremsen', 'Arriving': 'Ankunft', 'Disengaging': 'Warp aus',
+  // Station help
+  'Helm · turn, speed': 'Steuer · drehen, Schub', 'Science · contact, scan': 'Wissenschaft · Kontakt, Scan', 'Tactical · target, fire': 'Taktik · Ziel, Feuer',
+  'Engineering · system, power': 'Maschinenraum · System, Energie', 'Hold Space': 'Leertaste halten', 'Shields': 'Schilde', 'Swap Helm and Tactical': 'Steuer und Taktik tauschen',
+  'Go to the next station': 'Zur nächsten Station', 'Captain · orders to the crew': 'Kapitän · Befehle an die Crew',
+  // Consoles
+  'Hull': 'Hülle', 'Down': 'Aus', 'Go to': 'Zu:', 'Tactical, front right': 'Taktik, vorn rechts', 'Helm, front left': 'Steuer, vorn links',
+  'Left': 'Links', 'Right': 'Rechts', 'Slower': 'Langsamer', 'Faster': 'Schneller', 'Move to Tactical': 'Zur Taktik', 'Move to Helm': 'Zum Steuer',
+  'Fire phasers': 'Phaser feuern', 'Raise shields': 'Schilde hoch', 'Lower shields': 'Schilde runter', 'Hold to scan': 'Halten: Scan',
+  'Tune down': 'Tiefer', 'Tune up': 'Höher', 'No target': 'Kein Ziel', 'Out of range': 'Zu weit weg', 'Turn right': 'Nach rechts drehen', 'Turn left': 'Nach links drehen',
+  'Engines': 'Antrieb', 'Weapons': 'Waffen', 'Speed and turning': 'Tempo und Wendigkeit', 'Protection and recovery': 'Schutz und Erholung', 'Phaser charging': 'Phaser laden schneller',
+  'Six units of reactor power. Two is normal.': 'Sechs Einheiten Reaktorenergie. Zwei sind normal.',
+  'No contacts in range.': 'Keine Kontakte in Reichweite.', 'No contact selected.': 'Kein Kontakt gewählt.', 'at': 'in', 'left': 'links', 'right': 'rechts',
+  'Scan': 'Scan', 'Not scanned': 'Nicht gescannt', 'Transmitting.': 'Sendet wieder.', 'Signal restored:': 'Signal wiederhergestellt:',
+  'Power is on, antenna drifted off its carrier.': 'Strom ist da, die Antenne hat ihre Frequenz verloren.',
+  'Hull plating cut with a salvage torch. No life signs.': 'Hüllenplatten, mit dem Schneidbrenner zerlegt. Kein Leben an Bord.',
+  'Weak point found. Two phaser hits will do.': 'Schwachstelle gefunden. Zwei Treffer genügen.',
+  'Under way.': 'Wieder unterwegs.', 'Reactor cold, crew of six safe on board.': 'Reaktor kalt, sechs Leute sicher an Bord.',
+  'Shields block the signal. Lower them first.': 'Die Schilde stören das Signal. Senke sie zuerst.',
+  'Drifting debris': 'Treibende Trümmer', 'Drone': 'Drohne', 'Echo': 'Echo',
+  'Red alert': 'Roter Alarm', 'Drones closing in': 'Drohnen im Anflug', 'Scan complete': 'Scan fertig', 'False echo': 'Falsches Echo', 'Only ice': 'Nur Eis',
+  'All drones destroyed': 'Alle Drohnen zerstört', 'Shields up': 'Schilde oben', 'Shields down': 'Schilde unten',
+  // Orders
+  'Orders': 'Befehle', 'Attack': 'Angreifen', 'Approach': 'Anfliegen', 'Order given': 'Befehl erteilt', 'Order withdrawn': 'Befehl zurückgenommen',
+  // Missions
+  'Find the silent buoy': 'Finde die stumme Boje', 'Survey buoy Kestrel 9 stopped transmitting. Set a course to Asterion.': 'Die Messboje Kestrel 9 sendet nicht mehr. Setz Kurs auf Asterion.',
+  'Scan the buoy': 'Scanne die Boje', 'Select Kestrel 9 and hold the scan until the reading is complete.': 'Wähle Kestrel 9 und halte den Scan, bis die Messung fertig ist.',
+  'Defend the ship': 'Verteidige das Schiff', 'Scavenger drones are attacking. Raise shields, pick a target and fire.': 'Plünderdrohnen greifen an. Schilde hoch, Ziel wählen, feuern.',
+  'Approach the buoy': 'Flieg zur Boje', 'Turn toward Kestrel 9 and close to 1.5 km. The ship brakes by itself.': 'Dreh auf Kestrel 9 und nähere dich auf 1,5 km. Das Schiff bremst von selbst.',
+  'Restore the signal': 'Stell das Signal wieder her', 'Lower the shields. Keep the tuner on the drifting carrier signal.': 'Senke die Schilde. Halte den Regler auf dem wandernden Signal.',
+  'Bring the data home': 'Bring die Daten heim', 'Kestrel 9 is transmitting again. Set a course to Sol.': 'Kestrel 9 sendet wieder. Setz Kurs auf Sol.',
+  'Mission complete': 'Mission erfüllt', 'The survey data reached Sol. A distress call is waiting.': 'Die Messdaten sind in Sol. Ein Notruf wartet.',
+  'Answer the distress call': 'Folge dem Notruf', 'The freighter Marigold lost power near an ice moon. Set a course to Neris.': 'Der Frachter Marigold treibt ohne Strom an einem Eismond. Setz Kurs auf Neris.',
+  'Find the Marigold': 'Finde die Marigold', 'The ice throws false echoes. Scan the contacts until one answers as a freighter.': 'Das Eis wirft falsche Echos. Scanne die Kontakte, bis sich einer als Frachter meldet.',
+  'Reach the freighter': 'Flieg zum Frachter', 'Turn toward the Marigold and close to 1.5 km. The ship brakes by itself.': 'Dreh auf die Marigold und nähere dich auf 1,5 km. Das Schiff bremst von selbst.',
+  'Cover the Marigold': 'Schirme die Marigold ab', 'Raise the shields and set their power to 4 to stretch them around the freighter.': 'Schilde hoch und Schildenergie auf 4, dann reichen sie um den Frachter herum.',
+  'Protect the Marigold': 'Beschütze die Marigold', 'Drones want the cargo. Hold them off while the freighter restarts its reactor.': 'Drohnen wollen die Ladung. Halte sie auf, bis der Reaktor des Frachters wieder läuft.',
+  'See them home': 'Bring sie heim', 'The Marigold has power and is under way. Set a course to Sol.': 'Die Marigold hat wieder Strom und fliegt. Setz Kurs auf Sol.',
+  'The Marigold docked safely. Ready for a patrol?': 'Die Marigold hat sicher angedockt. Bereit für eine Patrouille?',
+  'Clear the system': 'Räume das System',
+  'Patrol': 'Patrouille', 'Set a course to any system beyond Sol and clear it of drones.': 'Setz Kurs auf ein System außerhalb von Sol und räume dort mit den Drohnen auf.',
+  'Ship disabled': 'Schiff außer Gefecht', 'The hull gave way. Take another run at it.': 'Die Hülle hat nachgegeben. Versuch es noch einmal.',
+  'drones cleared. Set a course to the next system beyond Sol.': 'Drohnen zerstört. Setz Kurs auf das nächste System außerhalb von Sol.',
+  'Drones ahead. Raise shields, pick a target and fire.': 'Drohnen voraus. Schilde hoch, Ziel wählen, feuern.',
+  'Time': 'Zeit', 'Try again': 'Noch einmal', 'Next mission': 'Nächste Mission', 'Start patrol': 'Patrouille starten',
+}
+let chosen = null
+const storage = globalThis.localStorage
+try {
+  chosen = storage?.getItem('first-light.language')
+} catch {
+  // Private browsing. Fall back to the browser's language.
+}
+export const german = chosen ? chosen === 'de' : /^de\b/i.test(globalThis.document ? navigator.language : '')
+export function switchLanguage() {
+  try {
+    storage.setItem('first-light.language', german ? 'en' : 'de')
+  } catch {
+    return false
+  }
+  location.reload()
+  return true
+}
+const own = (s) => (Object.hasOwn(de, s) ? de[s] : null)
+export function t(line) {
+  if (!german || !line) return line
+  const whole = own(line)
+  if (whole) return whole
+  if (line.includes(' · ')) return line.split(' · ').map(t).join(' · ')
+  // Numbered seats and contacts, such as "Science 01" or "Drone B".
+  const numbered = line.match(/^(.+) (\d+|[A-E])$/)
+  return numbered && own(numbered[1]) ? own(numbered[1]) + ' ' + numbered[2] : line
+}
+
+// The keys sit in the same place on every keyboard but carry other symbols.
+// On a German one, "[" is "ü". Chromium can name them, elsewhere assume the
+// layout that goes with the browser's language.
+const codes = { '[': 'BracketLeft', ']': 'BracketRight', '−': 'Minus', '+': 'Equal' }
+const layout = /^de\b/i.test(globalThis.document ? navigator.language : '') ? { '[': 'Ü', ']': '+', '−': 'ß', '+': '´' } : {}
+const words = { Space: 'Leertaste' }
+export const keyName = (k) => layout[k] || (german && words[k]) || k
+function relabel() {
+  for (const k of document.querySelectorAll('kbd')) {
+    k.dataset.key ??= k.textContent
+    k.textContent = keyName(k.dataset.key)
+  }
+}
+export function translatePage() {
+  if (german) {
+    document.documentElement.lang = 'de'
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      const line = node.data.replace(/\s+/g, ' ').trim()
+      if (line && line !== t(line)) node.data = node.data.replace(node.data.trim(), () => t(line))
+    }
+    for (const node of document.querySelectorAll('[data-tip]')) node.dataset.tip = t(node.dataset.tip)
+  }
+  relabel()
+  navigator.keyboard?.getLayoutMap?.().then((map) => {
+    for (const [label, code] of Object.entries(codes)) if (map.get(code)) layout[label] = map.get(code).toUpperCase()
+    relabel()
+  }, () => {})
+}
