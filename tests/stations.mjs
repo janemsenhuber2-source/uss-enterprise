@@ -318,6 +318,43 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
   }
   await phone.close()
 }
+// A reload in the middle of a mission brings the player back to the same step,
+// and the fight waits until somebody has taken a seat.
+{
+  const visit = await browser.newPage({ viewport: { width: 700, height: 440 } })
+  visit.on('pageerror', (e) => errors.push(e.message))
+  const open = async (act) => {
+    await visit.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 90000 })
+    return visit.evaluate(act)
+  }
+  await visit.goto(server.resolvedUrls.local[0] + '?test')
+  await open(() => {
+    const { stations, warp, camera } = window.tour, { game } = stations, still = new camera.position.constructor()
+    game.reset()
+    game.resume({ mission: 2 })
+    stations.tick(0.05, 30, still, true)
+    game.state.checkpoint = 'combat'
+    game.state.power = { engines: 1, shields: 4, weapons: 1 }
+    warp.frame.system = 2
+    stations.tick(0.05, 30, still, true)
+  })
+  await visit.reload()
+  const back = await open(() => {
+    const { stations, nav, warp, camera } = window.tour, { state } = stations.game, still = new camera.position.constructor()
+    const wait = (n) => { for (let i = 0; i < n; i++) stations.tick(0.05, 30, still, true) }
+    const where = () => JSON.stringify(state.contacts.map((c) => [c.x, c.y]))
+    wait(1)
+    const before = where()
+    wait(200)
+    const out = { stage: state.stage, system: warp.frame.system, name: document.getElementById('location').textContent, power: state.power.shields, up: state.shieldsUp, hull: state.hull, still: before === where() }
+    nav.sit('Tactical')
+    wait(20)
+    return { ...out, moves: before !== where() }
+  })
+  assert.deepEqual(back, { stage: 'combat', system: 2, name: 'Neris', power: 4, up: true, hull: 100, still: true, moves: true })
+  await visit.close()
+  assert.deepEqual(errors, [])
+}
 await browser.close()
 await server.close()
 console.log('Consoles answer to keys and buttons and fit small screens')

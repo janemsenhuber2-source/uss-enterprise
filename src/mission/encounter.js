@@ -17,10 +17,10 @@ export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 const polar = (bearing, range) => ({ x: Math.sin(bearing) * range, y: Math.cos(bearing) * range })
 
 export const missions = {
-  1: { site: SITE, first: 'survey', waves: [3] },
-  2: { site: 2, first: 'search', waves: [2, 2] },
-  3: { site: 4, first: 'observe', waves: [1] },
-  4: { site: 3, first: 'trace', waves: [1] },
+  1: { site: SITE, first: 'survey', waves: [3], steps: ['survey', 'combat', 'approach', 'restore', 'return'] },
+  2: { site: 2, first: 'search', waves: [2, 2], steps: ['search', 'approach', 'power', 'combat', 'transfer', 'return'] },
+  3: { site: 4, first: 'observe', waves: [1], steps: ['observe', 'combat', 'approach', 'tow', 'return'] },
+  4: { site: 3, first: 'trace', waves: [1], steps: ['trace', 'combat', 'escape', 'return'] },
 }
 const goals = {
   survey: { station: 'science', title: 'Scan the buoy', text: 'Select Kestrel 9 and hold the scan until the reading is complete.' },
@@ -871,8 +871,18 @@ export function createEncounter(random = Math.random) {
       state.cleared = 0
       stage('patrol')
     },
-    // Pick the story up at Sol, at the start of the mission reached last.
-    resume({ mission, patrolling, wave = 0, streak = 0, cleared = 0, refit, owed = 0 }) {
+    // Everything a later visit needs to go on from the last step.
+    progress() {
+      const { wave, streak, cleared, refit, owed, power, cargo, hull, time, defeats } = state
+      const ship = { wave, streak, cleared, refit, owed }
+      // A finished mission is over, even if the next one was never opened.
+      if (state.stage === 'complete') return { ...ship, mission: Math.min(4, state.mission + 1), patrolling: state.mission === 4 }
+      if (state.patrolling) return { ...ship, mission: state.mission, patrolling: true }
+      return { ...ship, mission: state.mission, patrolling: false, checkpoint: state.checkpoint, there: state.stage !== 'depart', power: { ...power }, cargo, hull, time, defeats }
+    },
+    // Pick the story up where progress() left it. Returns the system the ship
+    // waits in. Saves from before there were steps begin their mission at Sol.
+    resume({ mission, patrolling, wave = 0, streak = 0, cleared = 0, refit, owed = 0, checkpoint, there, power, cargo, hull, time, defeats }) {
       // Refits and progress on patrol stay with the ship.
       Object.assign(state, { wave, streak, cleared, owed, refit: { ...state.refit, ...refit } })
       // A patrol saved before a later mission existed plays that one first.
@@ -886,6 +896,20 @@ export function createEncounter(random = Math.random) {
         state.checkpoint = missions[mission].first
       }
       events = []
+      const plan = missions[mission]
+      if (state.patrolling || !plan?.steps.includes(checkpoint)) return HOME
+      const whole = (n, most) => clamp(Math.floor(Number(n)) || 0, 0, most)
+      state.checkpoint = checkpoint
+      state.time = Math.max(0, Number(time) || 0)
+      state.defeats = whole(defeats, 99)
+      state.cargo = cargo === undefined ? 3 : whole(cargo, 3)
+      const units = Object.fromEntries(Object.keys(state.power).map((id) => [id, whole(power?.[id], 4)]))
+      if (units.engines + units.shields + units.weapons === 6) state.power = units
+      // Damage stays, except that every fight starts with a sound ship.
+      if (there && checkpoint !== 'combat') state.hull = whole(hull, 100) || 100
+      // Nobody should walk into a fight with the shields down.
+      state.shieldsUp = checkpoint === 'combat'
+      return there ? plan.site : HOME
     },
     reset() {
       Object.assign(state, {

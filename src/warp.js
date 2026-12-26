@@ -224,6 +224,16 @@ export function createWarp(ui, reduced, manual) {
     dirty = true
     update()
   }
+  // Put the ship into orbit somewhere without a flight, for a saved mission.
+  function place(i) {
+    if (running || !systems[i]) return
+    current = i
+    orbit = approachFor(0, i, 0)
+    baseBearing = bearing(84, i, 0, true)
+    frame = { system: i, bearing: baseBearing }
+    dirty = true
+    update()
+  }
   function shortcut(e) {
     if (!isOpen()) return false
     const k = e.code
@@ -267,6 +277,7 @@ export function createWarp(ui, reduced, manual) {
     roll,
     command,
     reset,
+    place,
     tick,
     shortcut,
     beforePause() {

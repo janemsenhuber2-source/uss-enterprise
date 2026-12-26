@@ -3,7 +3,7 @@ import * as T from 'three'
 import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { battleSound, missionSound } from '../sound.js'
-import { arc, blastRange, createEncounter, levels, objective, phaserRange, quirks, refits, surprises } from './encounter.js'
+import { arc, blastRange, createEncounter, levels, objective, phaserRange, quirks, refits } from './encounter.js'
 import { advise } from './guide.js'
 import { createOutside } from './outside.js'
 import { createDamage } from './damage.js'
@@ -51,7 +51,8 @@ export function createStations(scene, room, ui, warp, reduced) {
   const radio = createRadio()
   const jolt = createJolt()
   const damage = createDamage(scene, reduced)
-  let flashed = 9
+  let flashed = 9,
+    holding = false
   const light = createAlarm(room)
   const screens = createScreens()
   const experience = document.getElementById('experience'),
@@ -632,12 +633,11 @@ export function createStations(scene, room, ui, warp, reduced) {
     raised: () => 'Shields up',
     lowered: () => 'Shields down',
   }
-  // The story survives a reload. The saved step is always a fresh start at Sol.
+  // The story survives a reload. Every step of a mission is saved.
   const slot = 'first-light.story'
   function save() {
-    const { mission, patrolling, wave, streak, cleared, refit, owed } = state
     try {
-      localStorage.setItem(slot, JSON.stringify({ mission, patrolling, wave, streak, cleared, refit, owed }))
+      localStorage.setItem(slot, JSON.stringify(game.progress()))
     } catch {
       // Without storage the story lasts for this visit.
     }
@@ -710,11 +710,20 @@ export function createStations(scene, room, ui, warp, reduced) {
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(slot))
-      if (saved) game.resume(saved)
+      if (!saved) return
+      const at = game.resume(saved)
+      if (!at) return
+      warp.place(at)
+      // Nothing moves out there until the player has taken a seat.
+      holding = true
     } catch {
       // An unreadable save starts the story from the beginning.
     }
   }
+  // The time since the last step counts too.
+  window.addEventListener('pagehide', () => {
+    if (started) save()
+  })
   document.getElementById('newStory').onclick = () => {
     try {
       localStorage.removeItem(slot)
@@ -727,7 +736,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, tripped: 0.25 }
   function react(e) {
     if (e.type === 'refit') save()
-    if (e.type === 'stage' && (e.stage === 'depart' || e.stage === 'patrol' || surprises.includes(e.stage))) save()
+    if (e.type === 'stage') save()
     // The ship fires from its middle. Everything else is heard where it is.
     const placed = e.contact && (e.type !== 'phaser' || e.destroyed) && e.type !== 'scanned'
     missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type, placed ? Math.sin(game.angle(e.contact)) : 0)
@@ -750,7 +759,6 @@ export function createStations(scene, room, ui, warp, reduced) {
       void alert.offsetWidth
       alert.classList.add('hit')
     }
-    if (e.type === 'stage' && e.stage === 'lost') save()
     if (e.type === 'held' && e.streak > records.streak) enter({ streak: e.streak })
     if (e.type === 'stage' && e.stage === 'complete') {
       missionSound('success')
@@ -783,7 +791,8 @@ export function createStations(scene, room, ui, warp, reduced) {
         warpYaw = state.yaw
         state.yaw = 0
       }
-      game.update(started ? dt : 0, { system: warp.frame.system, running: warp.running, station })
+      if (station || warp.active || warp.running) holding = false
+      game.update(started && !holding ? dt : 0, { system: warp.frame.system, running: warp.running, station })
       for (const e of game.drain()) {
         react(e)
         radio.hear(e, state)
@@ -808,7 +817,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       return moving || jolt.active || damage.active || glow > 0 || Math.abs(state.yawRate) > 0.0005
     },
     reset() {
-      started = false
+      started = holding = false
       battleSound(null)
       screens.reset()
       shots = 0

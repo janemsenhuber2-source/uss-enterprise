@@ -1,7 +1,7 @@
 // Plays the first mission and a patrol without a browser.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createEncounter, HOME, SITE, holdRange, quirks } from '../src/mission/encounter.js'
+import { createEncounter, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
 import { advise, guideTexts } from '../src/mission/guide.js'
 import { createJolt } from '../src/mission/jolt.js'
 import { createRadio, lines } from '../src/mission/radio.js'
@@ -279,6 +279,42 @@ game.reset()
 game.resume({ mission: 4, patrolling: true, wave: 3, owed: 2, refit: { phasers: 2 } })
 assert(game.install('phasers') && !game.install('phasers') && game.install('plating') && !game.install('plating'))
 assert.deepEqual(game.state.refit, { phasers: 3, plating: 1, crew: 0 })
+// A saved mission goes on at any of its steps, in place and with its reactor.
+for (const [id, { site, steps }] of Object.entries(missions))
+  for (const checkpoint of steps) {
+    const first = createEncounter(seeded(9))
+    first.resume({ mission: Number(id) })
+    Object.assign(first.state, { checkpoint, stage: checkpoint, time: 81.5, hull: 62.4, defeats: 1, cargo: 2, power: { engines: 1, shields: 4, weapons: 1 } })
+    const saved = JSON.parse(JSON.stringify(first.progress()))
+    const later = createEncounter(seeded(9))
+    assert.equal(later.resume(saved), site)
+    later.update(0, { system: site, running: false, station: null })
+    const { state } = later
+    assert.equal(state.stage, checkpoint, 'Mission ' + id + ' resumes at ' + checkpoint)
+    assert(state.time === 81.5 && state.defeats === 1 && state.hull === (checkpoint === 'combat' ? 100 : 62) && state.shieldsUp === (checkpoint === 'combat'))
+    assert.deepEqual(state.power, { engines: 1, shields: 4, weapons: 1 })
+    if (checkpoint === 'transfer') assert.equal(state.cargo, 2, 'A lost container stays lost')
+    // After a retreat to Sol the ship waits there and keeps its step.
+    first.state.stage = 'depart'
+    assert.equal(createEncounter().resume(first.progress()), HOME)
+    assert.equal(first.progress().checkpoint, checkpoint)
+    // A finished mission opens the next one, and the last one the patrol.
+    first.state.stage = 'complete'
+    const next = createEncounter()
+    assert.equal(next.resume(first.progress()), HOME)
+    assert(Number(id) < 4 ? next.state.mission === Number(id) + 1 && next.state.stage === 'depart' && !next.state.time : next.state.patrolling)
+  }
+// Old saves name no step, and a damaged one never breaks the reactor.
+{
+  const game = createEncounter()
+  assert.equal(game.resume({ mission: 3, patrolling: false, wave: 0, streak: 0, cleared: 0, refit: {}, owed: 0 }), HOME)
+  assert(game.state.mission === 3 && game.state.checkpoint === 'observe' && game.state.stage === 'depart')
+  assert.equal(createEncounter().resume({ mission: 2, checkpoint: 'tow', there: true }), HOME)
+  game.reset()
+  game.resume({ mission: 2, checkpoint: 'power', there: true, power: { engines: 99, shields: 'x' }, cargo: -4, time: 'x' })
+  assert.deepEqual(game.state.power, { engines: 2, shields: 2, weapons: 2 })
+  assert(game.state.cargo === 0 && game.state.time === 0)
+}
 // Every surprise on patrol can go well or badly, and none can be fatal.
 function meet(kind, ready, seed = 5) {
   const game = createEncounter(seeded(seed))
