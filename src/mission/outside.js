@@ -3,6 +3,7 @@ import { span } from '../layout.js'
 import { feeding, wrap } from './encounter.js'
 import { createFleet, createView, skins } from './fleet.js'
 import { createJet, fire } from './jets.js'
+import { createSmoke } from './smoke.js'
 import { createIce, revealed } from './ice.js'
 import { createScope } from './scope.js'
 import { createShapes, createShards } from './shapes.js'
@@ -344,6 +345,7 @@ export function createOutside(scene) {
   const skinOf = (c) => skins[c.kind === 'echo' ? (c.real ? 'freighter' : 'ice') : c.look || c.role || c.kind]
   const scope = createScope({ root, fleet, skinOf })
   const ice = createIce({ keep, sail, fleet, locate, onGlass, clip })
+  const smoke = createSmoke({ sail, locate })
   let pictured = false
   const point = new T.Vector3()
   function burst(pool, at, size, span) {
@@ -500,6 +502,8 @@ export function createOutside(scene) {
           burn(mesh, skin, cold ? 0 : c.kind === 'drone' || c.kind === 'ally' ? 0.3 + Math.min(0.6, pace * 0.5) : 0.16, dt, reduced ? 0 : t)
           mesh.userData.id = c.id
           u.harm.value = hurt
+          // Smoke would give a hidden ship away.
+          if (!((c.fade || 0) > 0.3)) smoke.trail(c, skin.size * ({ foundry: 2.8, veil: 1.7 }[c.kind] || 1), hurt, dt, reduced)
           u.fade.value = c.fade || 0
           u.pulse.value = skin.follows ? pulse.value : 1
           u.clock.value = reduced ? 0 : t
@@ -529,6 +533,7 @@ export function createOutside(scene) {
         else if (echo || c.kind === 'freighter' || c.kind === 'caller') mesh.rotation.set(0.12, 0.85 + 0.05 * Math.sin(spin * 0.2), 0.1)
         else mesh.rotation.set(spin * 0.13, spin * 0.09, 0.4)
       }
+      smoke.update(state.yaw, sky, dt, hidden, !state.contacts.length && state.stage !== 'combat')
       ice.update(state, dt, t, state.yaw, sky, hidden, reduced)
       const chosen = hidden ? null : (state.stage === 'hail' && state.contacts.find((c) => c.kind === 'caller')) || state.contacts.find((c) => c.id === state.selected)
       pictured = scope.update(chosen, (c) => ships.find((m) => m.visible && m.userData.id === c.id), dt, t, reduced, state.stage === 'hail')
