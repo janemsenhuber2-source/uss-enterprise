@@ -948,3 +948,29 @@ for (const role of ['gunner', 'guardian']) {
   assert(hp(0, 'hard') === 60 && hp(3, 'hard') > hp(3, 'normal') && hp(3, 'normal') > hp(3, 'relaxed') && hp(3, 'relaxed') > 60)
   assert(hp(9, 'hard') === hp(5, 'hard') && hp(5, 'hard', 'drones') === 60)
 }
+// Every shot is announced, and a hit spoils the aim of a gunner.
+{
+  const game = createEncounter(seeded(79))
+  const { state } = game
+  const ship = { system: 0, running: false, station: 'tactical' }
+  game.resume({ mission: 4, patrolling: true })
+  game.practice('gunner')
+  let notice = 0,
+    bolts = 0
+  for (let t = 0; t < 60; t += step) {
+    state.hull = state.shield = 100
+    const near = Math.max(...state.contacts.map(game.aiming))
+    game.update(step, ship)
+    for (const e of game.drain()) if (e.type === 'bolt') {
+      bolts++
+      assert(near > 0.9 && notice > 1, 'Announced for ' + notice.toFixed(1) + ' s')
+    }
+    notice = near > 0 ? notice + step : 0
+  }
+  assert(bolts > 4)
+  const gunner = state.contacts.find((c) => c.role === 'gunner')
+  Object.assign(gunner, { x: Math.sin(state.yaw) * 4, y: Math.cos(state.yaw) * 4, cool: 1, hp: 60, scan: 0 })
+  Object.assign(state, { charge: 1, selected: gunner.id })
+  assert(game.aiming(gunner) > 0 && game.fire() && gunner.cool > 3 && !game.aiming(gunner))
+  assert(game.drain().some((e) => e.type === 'spoiled'))
+}

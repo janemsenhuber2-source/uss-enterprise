@@ -83,7 +83,7 @@ export function createScreens() {
   }
   const calm = ({ stage }) => feeding(stage) || stage === 'beam' || stage === 'hail'
   // The center and radius match the sweep that already runs on these screens.
-  function chart({ state, range, angle }) {
+  function chart({ state, range, angle, aiming }) {
     const { c } = wide,
       X = 424,
       Y = 237,
@@ -127,6 +127,8 @@ export function createScreens() {
         continue
       }
       mark(c, x, y, 9, o.role === 'guardian' ? 'veil' : o.kind, tone(o) || '#a9b4bd')
+      const near = aiming(o)
+      if (near) ring(c, x, y, 27, '#ffcf5c', 5, -tau / 4, -tau / 4 + near * tau)
       if (o.id === state.selected) ring(c, x, y, 20, white, 3)
     }
     mark(c, 0, 0, 9, 'drone', white)

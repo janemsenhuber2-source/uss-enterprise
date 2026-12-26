@@ -86,6 +86,18 @@ const pages = () => page.evaluate(async () => {
 assert.deepEqual(await pages(), [1, 1024, 960], 'The bridge screens follow the fight')
 await page.evaluate(() => window.tour.render(30))
 assert.equal(await page.locator('#contacts button').count(), 3)
+// The list shows where everybody is and who is about to attack.
+await page.evaluate(() => {
+  const { state } = window.tour.stations.game
+  const foes = state.contacts.filter((c) => c.kind === 'drone')
+  for (const [i, c] of foes.entries()) Object.assign(c, { x: i - 1, y: 5, cool: i ? 9 : 0.5 })
+  window.step(0.1)
+})
+assert.equal(await page.locator('#contacts .aiming').count(), 1)
+assert(await page.evaluate(() => {
+  const b = document.querySelector('#contacts .aiming')
+  return +b.style.getPropertyValue('--aim') > 0.5 && b.style.getPropertyValue('--way').endsWith('rad')
+}))
 await page.keyboard.press('c')
 assert.equal(await page.evaluate(() => window.tour.nav.seated.name), 'Helm')
 await page.keyboard.press('w')

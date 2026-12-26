@@ -315,6 +315,7 @@ const voices = {
   exposed: [['sine', 160, 780, 0.08, 0, 0.5], ['sine', 990, 990, 0.05, 0.4, 0.2]],
   lance: [['sawtooth', 70, 460, 0.045, 0, 2], ['sine', 140, 920, 0.05, 0, 2]],
   broken: [['triangle', 700, 120, 0.09, 0, 0.35]],
+  spoiled: [['triangle', 700, 120, 0.09, 0, 0.35]],
   struck: [['sawtooth', 240, 60, 0.12, 0, 0.7], ['air', 1200, 90, 0.3, 0, 0.8]],
   rescued: [['sine', 440, 440, 0.08, 0, 0.16], ['sine', 587, 587, 0.08, 0.14, 0.16], ['sine', 880, 880, 0.08, 0.28, 0.5]],
   mined: [['air', 700, 50, 0.36, 0, 0.9], ['sine', 74, 34, 0.24, 0, 0.8]],
@@ -360,7 +361,7 @@ const voices = {
 const lift = {
   radio: 2.8,
   refit: 1.8, phaser: 3, bolt: 2.4, shield: 1.4, miss: 3.5, alert: 2, raised: 1.8, lowered: 1.8, charged: 5.6, scanned: 2.6, clean: 4.8, evade: 1.6, evaded: 3.5, nimble: 8.5, echo: 2.2,
-  vanish: 1.9, reveal: 1.9, exposed: 1.9, lance: 2, broken: 2, struck: 1.5, order: 2.8, power: 2, clear: 2.2, success: 2,
+  vanish: 1.9, reveal: 1.9, exposed: 1.9, lance: 2, broken: 2, spoiled: 2, struck: 1.5, order: 2.8, power: 2, clear: 2.2, success: 2,
 }
 // Cues and the sound of a fight share one limiter, so a volley, a hit and an
 // explosion in the same moment stay clean. The gain behind it takes back what

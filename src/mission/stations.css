@@ -222,6 +222,36 @@
   border-color: #6bd5ff;
   background: #184567;
 }
+#contacts button {
+  position: relative;
+  overflow: hidden;
+}
+#contacts i {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-right: 7px;
+  border: solid transparent;
+  border-width: 0 4px 10px;
+  border-bottom-color: currentColor;
+  opacity: 0.6;
+  transform: rotate(var(--way, 0));
+}
+#contacts button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: #ffcf5c;
+  transform: scaleX(var(--aim, 0));
+  transform-origin: left;
+}
+#contacts .aiming {
+  border-color: #ffcf5c;
+}
+#contacts .aiming i {
+  opacity: 1;
+}
 #contacts .guardian {
   color: #a4e6ff;
 }
@@ -1467,5 +1497,12 @@
 @media (pointer: coarse), (max-width: 570px), (max-height: 370px) {
   :lang(de) #interface.travelling #course:has(#abort:not([hidden])) {
     padding-right: 114px;
+  }
+}
+/* The smallest phones keep the names on one row and leave the direction to
+   the scope and the readout. */
+@media (max-width: 359px) {
+  #contacts i {
+    display: none;
   }
 }

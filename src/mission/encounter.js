@@ -153,7 +153,7 @@ export const quirks = {
 export const roles = {
   dart: { name: 'Dart', hp: 30, blow: 8, pace: 0.6, speed: 1.9, swing: 0.55 },
   guardian: { name: 'Guardian', hp: 50, blow: 0, pace: 1, speed: 0.8, swing: 0.2, back: 1.5 },
-  gunner: { name: 'Gunner', hp: 60, blow: 32, pace: 1.9, speed: 0.7, swing: 0.2, back: 0.8 },
+  gunner: { name: 'Gunner', hp: 60, blow: 32, pace: 1.9, aim: 2.4, speed: 0.7, swing: 0.2, back: 0.8 },
 }
 const plain = { name: 'Drone', hp: 60, blow: 14, pace: 1, speed: 0.95, swing: 0.3 }
 // They turn up one at a time first. Later all three fly together.
@@ -1244,6 +1244,16 @@ export function createEncounter(random = Math.random) {
     aim = 0
     fire()
   }
+  // How close an opponent is to its next attack, from 0 to 1. The gunner takes
+  // longer to aim, and a hit in that time makes it start again.
+  function aiming(c) {
+    if (state.stage !== 'combat' && state.stage !== 'mines') return 0
+    if (c.kind === 'veil') return c.hidden ? 0 : c.lance
+    if (c.kind === 'slag' || c.kind === 'mine') return clamp((3.2 - range(c)) / 2.4, 0, 1)
+    const way = roles[c.role] || plain
+    if (c.kind !== 'drone' || c.thief || !way.blow || range(c) > 8) return 0
+    return clamp(1 - c.cool / (way.aim || 1.3), 0, 1)
+  }
   // While a guardian flies, its shield covers all the others.
   const guarded = (c) => c.kind === 'drone' && c.role !== 'guardian' && state.contacts.some((o) => o.role === 'guardian')
   function solution() {
@@ -1270,6 +1280,9 @@ export function createEncounter(random = Math.random) {
       c.lance = 0
       c.wait = 1
       emit('broken')
+    } else if (c.role === 'gunner' && aiming(c) > 0) {
+      c.cool = 3.5
+      if (c.hp > 0) emit('spoiled')
     }
     emit('phaser', { contact: { ...c }, destroyed })
     if (!destroyed) {
@@ -1352,6 +1365,7 @@ export function createEncounter(random = Math.random) {
     angle,
     target,
     solution,
+    aiming,
     guarded,
     answer,
     affordable,

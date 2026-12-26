@@ -389,7 +389,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       drone: 'Weak point found. Two phaser hits will do.',
       dart: 'Fast, with a thin hull. One phaser hit will do.',
       guardian: 'Its shield halves every hit on the others.',
-      gunner: 'Its cannon fires rarely but hits hard. Keep moving.',
+      gunner: 'Its cannon hits hard. Hit it while it aims, and the shot is lost.',
     }[c.role || c.kind])
   }
   // Something is about to hit that a maneuver would avoid.
@@ -490,9 +490,18 @@ export function createStations(scene, room, ui, warp, reduced) {
       list.replaceChildren(...shown.map((o) => {
         const b = el('button', { type: 'button', 'aria-pressed': String(o.id === state.selected), class: o.role || o.kind, text: say(o.name) + (o.scan >= 1 ? ' ✓' : '') })
         b.onclick = () => { game.choose(o.id); focusView() }
+        b.prepend(el('i', { 'aria-hidden': 'true' }))
         return b
       }))
     }
+    // A small arrow shows where each contact is. A bar fills before it attacks.
+    if (!list.hidden)
+      for (const [i, b] of [...list.children].entries()) {
+        const near = game.aiming(shown[i])
+        b.style.setProperty('--way', game.angle(shown[i]).toFixed(2) + 'rad')
+        b.style.setProperty('--aim', near.toFixed(2))
+        b.classList.toggle('aiming', near > 0)
+      }
     if (station === 'tactical') {
       const answer = game.solution()
       write(fire.firstChild, say(answer === 'Ready' ? 'Fire phasers' : answer))
@@ -712,6 +721,15 @@ export function createStations(scene, room, ui, warp, reduced) {
     pen.lineTo(6, 7)
     pen.lineTo(-6, 7)
     pen.fill()
+    // Shots on their way in run toward the ship.
+    pen.fillStyle = '#fff'
+    for (const shot of state.shots) {
+      const a = game.angle(shot.from),
+        d = Math.min(r - 6, (game.range(shot.from) * r) / 14) * (1 - Math.min(1, shot.t))
+      pen.beginPath()
+      pen.arc(Math.sin(a) * d, -Math.cos(a) * d, 4, 0, 7)
+      pen.fill()
+    }
     for (const c of state.contacts) {
       const a = game.angle(c),
         d = Math.min(r - 6, (game.range(c) * r) / 14)
@@ -737,6 +755,16 @@ export function createStations(scene, room, ui, warp, reduced) {
       else pen.rect(x - 5, y - 5, 10, 10)
       pen.fill()
       pen.globalAlpha = 1
+      // A thick ring closes around an opponent that is about to attack.
+      const near = game.aiming(c)
+      if (near) {
+        pen.strokeStyle = '#ffcf5c'
+        pen.lineWidth = 4
+        pen.beginPath()
+        pen.arc(x, y, 20, -Math.PI / 2, -Math.PI / 2 + near * Math.PI * 2)
+        pen.stroke()
+        pen.lineWidth = 2
+      }
       if (c.id !== state.selected) continue
       pen.strokeStyle = '#fff'
       pen.beginPath()
@@ -752,6 +780,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     exposed: () => 'Trail found · It is visible again',
     lance: () => 'Lance charging · Hit it now',
     broken: () => 'Lance broken off',
+    spoiled: () => 'Its shot is spoiled',
     scanned: (e) => 'Scan complete · ' + e.contact.name,
     clean: () => 'Clear reading',
     evaded: () => 'Evaded',

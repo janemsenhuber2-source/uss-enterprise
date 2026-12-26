@@ -301,6 +301,11 @@ export function createOutside(scene) {
             float inward=max(b.x,b.y), across=min(b.x,b.y);
             line=max(line,age*step(.62,inward)*step(inward,.86)*step(across,(inward-.62)*.42));
             c=mix(vec3(.45,.9,1.),vec3(1.,.55,.3),age)*line*.95;
+          }else if(mode>4.5){
+            // A muzzle that heats up inside a ring that closes on it.
+            float edge=.9-.62*age;
+            c=vec3(1.,.72,.3)*exp(-pow((d-edge)*26.,2.))*.8*min(1.,age*4.);
+            c+=vec3(1.,.5,.16)*exp(-d*(13.-5.*age))*1.5*age+vec3(1.,.9,.7)*exp(-d*26.)*age;
           }else if(mode>3.5){
             // Two folded curtains of plasma with threads running along them.
             float bend=.16*sin(q.x*4.+age*2.1)+.07*sin(q.x*9.-age*3.4);
@@ -328,6 +333,7 @@ export function createOutside(scene) {
   }
   const bracket = flare(1)
   const charge = flare(3)
+  const muzzles = Array.from({ length: 4 }, () => flare(5))
   const front = flare(4)
   const blasts = Array.from({ length: 6 }, () => flare(0))
   const ripples = Array.from({ length: 4 }, () => flare(2))
@@ -561,6 +567,15 @@ export function createOutside(scene) {
         locate(veil, state.yaw, sky, u.at.value)
         u.size.value = 3 + 4 * veil.lance
         u.age.value = veil.lance
+      }
+      const ready = hidden ? [] : state.contacts.filter((c) => c.kind === 'drone' && game.aiming(c) > 0)
+      for (const [i, mesh] of muzzles.entries()) {
+        mesh.visible = i < ready.length
+        if (!mesh.visible) continue
+        const u = mesh.material.uniforms
+        locate(ready[i], state.yaw, sky, u.at.value)
+        u.size.value = ready[i].role === 'gunner' ? 4.4 : 2.8
+        u.age.value = game.aiming(ready[i])
       }
       lanceAge += dt
       lance.visible = lanceAge < 0.6 && !hidden
