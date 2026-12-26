@@ -5,6 +5,8 @@ export function createJolt(random = Math.random) {
     age = 0,
     side = 1
   const jolt = {
+    count: 0,
+    force: 0,
     x: 0,
     y: 0,
     roll: 0,
@@ -14,6 +16,8 @@ export function createJolt(random = Math.random) {
     hit(strength) {
       // A second hit during the first adds to it, up to a limit.
       power = Math.min(1, power * Math.exp(-age * 4.2) + strength)
+      jolt.force = strength
+      jolt.count++
       side = random() < 0.5 ? -1 : 1
       age = 0
     },

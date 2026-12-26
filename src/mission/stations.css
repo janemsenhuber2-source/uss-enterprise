@@ -644,3 +644,19 @@
     display: none;
   }
 }
+#padHelp {
+  margin: 12px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #bed3e2;
+}
+#padHelp b {
+  color: #edf7ff;
+}
+/* The list of controls needs the whole right side. */
+#interface:has(#help:not([hidden])) #mission {
+  visibility: hidden;
+}
+#interface:has(#help:not([hidden])) #mission * {
+  visibility: hidden;
+}

@@ -1,5 +1,6 @@
 import { alarm } from './alarm.js'
 import './style.css'
+import { createGamepad } from './gamepad.js'
 import { drift } from './inertia.js'
 import { createStrain } from './strain.js'
 import { flightPass } from './flight-pass.js'
@@ -81,6 +82,7 @@ function start() {
   stations.bind(nav)
   ui.bind(nav)
   opening.bind(nav, ui, warp)
+  const gamepad = createGamepad(nav, stations, reduced)
   // Warm the bridge programs and textures during the loading frame. Once
   // warm, the closed lift is a complete occluder until a leaf starts moving.
   let warm = false
@@ -229,6 +231,7 @@ function start() {
     requestAnimationFrame(frame)
     const dt = (ms - last) * 0.001
     last = ms
+    if (document.body.dataset.ready && !document.hidden) gamepad.tick(Math.min(0.1, Math.max(0, dt)))
     if (document.hidden || pending || (opening.active && document.body.dataset.ready)) return
     gameTime += Math.min(0.25, dt)
     const flight = warp.tick(Math.max(0, dt))

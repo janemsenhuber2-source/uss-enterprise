@@ -39,6 +39,7 @@ npm run dev
 | Movement, seating, doors and menus | `src/navigation.js`, `src/entrance.js`, `src/ui.js` |
 | Course, warp effects and ship motion | `src/course.js`, `src/warp.js`, `src/inertia.js`, `src/drive.glsl`, `src/strain.js` |
 | Missions, combat rules, consoles and contacts | `src/mission/encounter.js`, `src/mission/stations.js`, `src/mission/outside.js` |
+| Gamepad | `src/gamepad.js` |
 | Red alert lighting and the jolt of a hit | `src/alarm.js`, `src/mission/jolt.js` |
 | Crew and radio lines during missions | `src/mission/radio.js` |
 | German text and key names per keyboard layout | `src/language.js` |
@@ -61,7 +62,7 @@ The Drydock finish uses `public/space/drydock.webp`. For paint changes, edit `sc
 - **Walkthrough** — Press **E** at the lift doors. Walk with **WASD**, look with the mouse and toggle pointer lock with **P**. Check a chair with **E**, pause and resume with **Esc**, then inspect the window with **8**. Check touch controls when changing movement or menus.
 - **Browser suite** — With the opening downloaded, use `npm run offline` to build the standalone walkthrough, then `npm test` to check navigation, seating, menus, audio and playback. The tests use Chromium. Set `CHROMIUM_PATH` if the executable is outside `/usr/bin/chromium`.
 - **Flight and sound** — Run `node tests/inertia.mjs` for motion limits and `node tests/warp.mjs` for all 42 routes, course timing, free movement, reduced motion and cancellation. Run `node tests/drive-audio.mjs` for cue hashes, loop continuity, synchronization and audio levels.
-- **Missions** — Run `node tests/mission.mjs` for the rules, all missions, retreat and defeat, without a browser. Run `node tests/mission-audio.mjs` for the loudness of the mission cues and `node tests/stations.mjs` for the consoles and keys in Chromium.
+- **Missions** — Run `node tests/mission.mjs` for the rules, all missions, retreat and defeat, without a browser. Run `node tests/mission-audio.mjs` for the loudness of the mission cues, `node tests/stations.mjs` for the consoles and keys in Chromium and `node tests/gamepad.mjs` for a simulated gamepad.
 - **Rendering** — `node tests/frame-cost.mjs` samples six views in software WebGL. Compare runs on the same machine.
 
 ## Game recordings

@@ -1,9 +1,9 @@
 import './stations.css'
 import * as T from 'three'
-import { german, keyName, t as say } from '../language.js'
+import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { missionSound } from '../sound.js'
-import { arc, blastRange, createEncounter, levels, objective, phaserRange, refits, surprises } from './encounter.js'
+import { arc, blastRange, createEncounter, levels, objective, phaserRange, quirks, refits, surprises } from './encounter.js'
 import { createOutside } from './outside.js'
 import { createJolt } from './jolt.js'
 import { createRadio } from './radio.js'
@@ -165,6 +165,8 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (station === 'engineering') tools.append(grid, shields)
     if (station === 'science') tools.append(tuner, signal, down, up, scan, press('Shields', 'X', () => game.shields()))
     name.textContent = say({ helm: 'Helm', tactical: 'Tactical', science: 'Science', engineering: 'Engineering' }[station] || '')
+    // Controls that were put away missed any change of key names.
+    relabel()
     drawn = null
   }
   function order(id) {
@@ -315,7 +317,12 @@ export function createStations(scene, room, ui, warp, reduced) {
     card.classList.toggle('timed', state.left > 0)
     write(title, say(goal.title))
     write(countdown, state.left ? ' ' + say('Time left:') + ' ' + Math.ceil(state.left) + ' s' : '')
-    write(text, state.stage === 'complete'
+    // On patrol the card tells what waits at the plotted system.
+    const ahead = state.stage === 'patrol' && !warp.running ? warp.destination : null
+    const local = state.patrolling && state.stage === 'combat' ? quirks[warp.frame.system] : null
+    write(text, quirks[ahead] && ahead !== warp.frame.system ? say(quirks[ahead].text)
+      : local && goal.title === 'Clear the system' ? say(local.text)
+      : state.stage === 'complete'
       ? say(goal.text) + ' ' + say('Time') + ' ' + clock(state.time)
       : state.stage === 'patrol' && state.cleared && state.hull > 50 ? state.cleared + ' ' + say('opponents beaten. Set a course to the next system beyond Sol.')
         : say(goal.text))
@@ -493,6 +500,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     parts: () => 'Spare parts · Hull repaired',
     weathered: () => 'Plasma front passed · Shields charged',
     battered: () => 'Plasma front passed · Hull damaged',
+    pulse: () => 'Pulse · Opponents stunned',
     hatch: () => 'Hatch open · Fire into it',
     collapse: () => (state.patrolling ? 'The Foundry is beaten' : 'Core failing · Get clear'),
     escaped: () => 'Clear of the blast · The Foundry is gone',
@@ -597,6 +605,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (e.type === 'collapse') outside.collapse(e.contacts)
     if (e.type === 'escaped') for (let i = 0; i < 4; i++) outside.ripple()
     if (blows[e.type] && !(e.type === 'struck' && e.dodged)) jolt.hit(blows[e.type])
+    if (e.type === 'pulse') outside.ripple()
     if (e.type === 'weathered') outside.ripple()
     if (e.type === 'shield') outside.ripple()
     if (e.type === 'hull' || e.type === 'battered') {
@@ -620,6 +629,10 @@ export function createStations(scene, room, ui, warp, reduced) {
     shortcut,
     game,
     jolt,
+    // Where the player gives orders from, or null on foot.
+    get place() {
+      return at()
+    },
     // The heading set at the helm turns the stars. Warp takes it back to zero.
     get yaw() {
       return warp.running ? warpYaw * Math.max(0, 1 - (warp.frame.t || 0) / 6) ** 2 : state.yaw

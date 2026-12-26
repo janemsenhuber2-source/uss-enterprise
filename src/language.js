@@ -11,6 +11,14 @@ const de = {
   'Start missions over': 'Missionen neu beginnen',
   'Difficulty': 'Schwierigkeit', 'Relaxed': 'Entspannt', 'Normal': 'Normal', 'Hard': 'Schwer',
   'Logbook': 'Logbuch', 'The buoy at Asterion': 'Die Boje bei Asterion', 'The Marigold': 'Die Marigold', 'Systems cleared in a row': 'Systeme in Folge geräumt', 'New best time': 'Neue Bestzeit',
+  'Ring dust scatters their fire. More shots miss you.': 'Ringstaub streut ihr Feuer. Mehr Schüsse gehen daneben.',
+  'Ice fog slows every scan, but they also find you later.': 'Eisnebel bremst jeden Scan, aber sie finden dich auch später.',
+  'Two suns charge the phasers faster. Shields recover at half speed.': 'Zwei Sonnen laden die Phaser schneller. Schilde erholen sich nur halb so schnell.',
+  'Gravity slows your turns, but damaged ships break up sooner.': 'Die Schwerkraft bremst deine Drehung, aber beschädigte Schiffe zerbrechen früher.',
+  'Nothing disturbs you here. Shields recover sooner and faster.': 'Hier stört dich nichts. Schilde erholen sich früher und schneller.',
+  'Each pulse of the star drains your shields and stuns opponents.': 'Jeder Puls des Sterns kostet Schildenergie und lähmt die Gegner.',
+  'Pulse': 'Puls', 'Opponents stunned': 'Gegner gelähmt',
+  'Gamepad': 'Gamepad', 'Sticks to walk and look. The hints on screen name the buttons.': 'Sticks zum Gehen und Umsehen. Die Hinweise im Bild nennen die Tasten.',
   // Radio
   'Kestrel 9 has power, but it does not say a word.': 'Kestrel 9 hat Strom, sagt aber kein Wort.',
   'Three cutters. They came for the buoy, and now they want us.': 'Drei Plünderer. Sie wollten die Boje, und jetzt wollen sie uns.',
@@ -175,11 +183,19 @@ export function t(line) {
 const codes = { '[': 'BracketLeft', ']': 'BracketRight', '−': 'Minus', '+': 'Equal' }
 const layout = /^de\b/i.test(globalThis.document ? navigator.language : '') ? { '[': 'Ü', ']': '+', '−': 'ß', '+': '´' } : {}
 const words = { Space: 'Leertaste' }
-export const keyName = (k) => layout[k] || (german && words[k]) || k
-function relabel() {
+// While a gamepad is in use, the same hints name its buttons.
+const pad = { Q: 'Y', X: 'X', E: 'B', Space: 'A', Enter: 'A', J: 'A', Esc: '☰', '[': 'LB', ']': 'RB', T: '▲', B: '◀', C: '▶', W: '▲', S: '▼', A: 'L◂', D: 'L▸' }
+let padInUse = false
+export function padLabels(on) {
+  padInUse = on
+  relabel()
+}
+export const keyName = (k) => (padInUse && pad[k]) || layout[k] || (german && words[k]) || k
+export function relabel() {
   for (const k of document.querySelectorAll('kbd')) {
     k.dataset.key ??= k.textContent
-    k.textContent = keyName(k.dataset.key)
+    // The list of controls explains the keyboard and keeps its names.
+    k.textContent = k.closest('#help') && padInUse ? k.textContent : keyName(k.dataset.key)
   }
 }
 export function translatePage() {

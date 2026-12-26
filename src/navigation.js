@@ -122,6 +122,7 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
   const pressed = new Set(),
     listeners = new Map()
   const velocity = new T.Vector2()
+  const padMove = new T.Vector2()
   const point = new T.Vector3(),
     touchMove = new T.Vector2()
   const bounds = obstacles(room.seats)
@@ -672,8 +673,8 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
     }
     move
       .set(
-        axis('KeyD', 'KeyA') + touchMove.x,
-        axis('KeyS', 'KeyW') + axis('ArrowDown', 'ArrowUp') + touchMove.y,
+        axis('KeyD', 'KeyA') + touchMove.x + padMove.x,
+        axis('KeyS', 'KeyW') + axis('ArrowDown', 'ArrowUp') + touchMove.y + padMove.y,
       )
       .clampLength(0, 1)
     if (move.lengthSq() > 0.002) {
@@ -770,6 +771,15 @@ export function navigation(camera, canvas, room, ui, warp, stations) {
     },
     requestLook,
     unlock,
+    // Analog walking and looking, in stick and radian units.
+    drive(x, y, lookX = 0, lookY = 0) {
+      padMove.set(x, y)
+      if (!lookX && !lookY) return
+      centering = null
+      yaw -= lookX
+      pitch -= lookY
+      gaze()
+    },
     get aperture() {
       return aperture
     },

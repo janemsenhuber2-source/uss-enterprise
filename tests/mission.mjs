@@ -1,7 +1,7 @@
 // Plays the first mission and a patrol without a browser.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createEncounter, HOME, SITE, holdRange } from '../src/mission/encounter.js'
+import { createEncounter, HOME, SITE, holdRange, quirks } from '../src/mission/encounter.js'
 import { createJolt } from '../src/mission/jolt.js'
 import { createRadio, lines } from '../src/mission/radio.js'
 
@@ -354,6 +354,18 @@ radio.hear({ type: 'hull' }, scene)
 assert(radio.tick(1) && radio.line[0] === 'Engineering')
 radio.hear({ type: 'hull' }, scene)
 assert(!radio.tick(6) && !radio.line, 'The hull warning comes once a fight')
+// Local rules only apply on patrol.
+function duel(mission, patrolling, at) {
+  const game = createEncounter(seeded(21))
+  game.resume({ mission, patrolling })
+  const ship = { system: at, running: false, station: 'tactical' }
+  game.update(step, ship)
+  game.shields()
+  for (let t = 0; t < 12; t += step) game.update(step, ship)
+  return game.drain().filter((e) => e.type === 'pulse').length
+}
+assert(duel(4, true, 6) === 1 && duel(4, true, 5) === 0 && duel(1, false, 6) === 0)
+for (const { text } of Object.values(quirks)) assert(source.includes("'" + text + "'"), 'No German for: ' + text)
 // A hit shakes the bridge briefly, within limits, and comes to rest.
 const jolt = createJolt(seeded(9))
 let far = 0

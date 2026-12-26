@@ -82,6 +82,16 @@ export const refits = {
 }
 // How hard a hit lands. Everything else stays the same on every level.
 export const levels = { relaxed: 0.6, normal: 1, hard: 1.3 }
+// On patrol every system bends the rules of a fight in its own way, by its
+// number in src/course.js. Factors that are not named stay at 1.
+export const quirks = {
+  1: { text: 'Ring dust scatters their fire. More shots miss you.', cover: 0.2 },
+  2: { text: 'Ice fog slows every scan, but they also find you later.', scan: 0.55, lull: 4 },
+  3: { text: 'Two suns charge the phasers faster. Shields recover at half speed.', charge: 1.35, mend: 0.5 },
+  4: { text: 'Gravity slows your turns, but damaged ships break up sooner.', turn: 0.75, damage: 1.35 },
+  5: { text: 'Nothing disturbs you here. Shields recover sooner and faster.', mend: 2, calm: 3.5 },
+  6: { text: 'Each pulse of the star drains your shields and stuns opponents.', pulse: 11 },
+}
 // What may turn up once a system is clear.
 export const surprises = ['pod', 'cache', 'storm']
 export function createEncounter(random = Math.random) {
@@ -90,6 +100,7 @@ export function createEncounter(random = Math.random) {
     serial = 0,
     lastHit = 99,
     aim = 0,
+    beat = 0,
     system = HOME
   const state = {
     stage: 'depart',
@@ -134,6 +145,7 @@ export function createEncounter(random = Math.random) {
     selected: null,
   }
   const emit = (type, data = {}) => events.push({ type, ...data })
+  const quirk = (name, normal = 1) => (state.patrolling && quirks[system]?.[name]) || normal
   const find = (id) => state.contacts.find((c) => c.id === id)
   const target = () => find(state.selected)
   const range = (c) => Math.hypot(c.x, c.y)
@@ -158,7 +170,7 @@ export function createEncounter(random = Math.random) {
       const spread = count > 1 ? (i / (count - 1) - 0.5) * 1.3 : 0.2
       add('drone', 'Drone ' + 'ABCDE'[i], state.yaw + spread, 11 + i, 0.35 + 0.22 * (i % 3), {
         slot: spread * 0.75,
-        cool: 4 + i * 1.7 + random(),
+        cool: 4 + i * 1.7 + random() + quirk('lull', 0),
       })
     }
     state.selected = drones()[0].id
@@ -215,6 +227,7 @@ export function createEncounter(random = Math.random) {
     state.scanning = false
     state.signal = state.left = 0
     state.ambush = false
+    beat = 0
     state.speed = state.throttle = state.turn = state.yawRate = state.yaw = 0
     if (state.patrolling) {
       if (at === HOME) return stage('patrol')
@@ -416,13 +429,24 @@ export function createEncounter(random = Math.random) {
       emit('bolt')
     }
   }
+  function pulse(dt) {
+    const every = quirk('pulse', 0)
+    if (!every || state.stage !== 'combat' || (beat += dt) < every) return
+    beat = 0
+    if (state.shieldsUp) state.shield = Math.max(0, state.shield - 12)
+    for (const d of drones()) {
+      if (d.kind === 'drone') d.cool += 2.5
+      else if (d.lance > 0) d.lance = 0
+    }
+    emit('pulse')
+  }
   function flyShots(dt) {
     for (const shot of state.shots) {
       shot.t += dt / shot.span
       if (shot.t < 1 || state.stage === 'lost') continue
       shot.done = true
       // A moving ship is harder to hit, which gives the helm a job in a fight.
-      if (random() > 0.15 + 0.45 * Math.min(1.2, state.speed / maxSpeed)) hurt()
+      if (random() > quirk('cover', 0) + 0.15 + 0.45 * Math.min(1.2, state.speed / maxSpeed)) hurt()
       else emit('miss')
     }
     state.shots = state.shots.filter((s) => !s.done)
@@ -448,7 +472,7 @@ export function createEncounter(random = Math.random) {
     }
     const manned = station === 'science'
     if (!(manned ? state.scanning : state.orders.scan) || !c || c.scan >= 1) return
-    c.scan = Math.min(1, c.scan + ((manned ? dt : dt * 0.5 * (1 + 0.25 * state.refit.crew)) / (hostile(c) ? 2.2 : c.kind === 'echo' ? 3 : 4.5)) * (state.shieldsUp ? 0.6 : 1))
+    c.scan = Math.min(1, c.scan + ((manned ? dt : dt * 0.5 * (1 + 0.25 * state.refit.crew)) / (hostile(c) ? 2.2 : c.kind === 'echo' ? 3 : 4.5)) * (state.shieldsUp ? 0.6 : 1) * quirk('scan'))
     if (c.scan < 1) return
     if (c.kind === 'veil') {
       // Scanning in the open marks the weak point, scanning the trail exposes it.
@@ -502,7 +526,7 @@ export function createEncounter(random = Math.random) {
       turn = clamp(angle(goal()) * 2.4, -0.55, 0.55)
       state.throttle = Math.abs(angle(goal())) < 0.35 ? 0.5 : 0
     }
-    state.yawRate += (turn * maxTurn * boost('engines') - state.yawRate) * (1 - Math.exp(-3 * dt))
+    state.yawRate += (turn * maxTurn * boost('engines') * quirk('turn') - state.yawRate) * (1 - Math.exp(-3 * dt))
     state.yaw = wrap(state.yaw + state.yawRate * dt)
     let wanted = state.throttle * maxSpeed * boost('engines')
     const buoy = goal()
@@ -575,12 +599,13 @@ export function createEncounter(random = Math.random) {
       crewFire(h, ship.station)
       flyDrones(h)
       flyShots(h)
+      pulse(h)
       if (state.stage === 'lost') return
       if (state.charge < 1) {
-        state.charge = Math.min(1, state.charge + (h / recharge) * boost('weapons') * (state.shieldsUp ? 0.8 : 1))
+        state.charge = Math.min(1, state.charge + (h / recharge) * boost('weapons') * (state.shieldsUp ? 0.8 : 1) * quirk('charge'))
         if (state.charge === 1) emit('charged')
       }
-      if (lastHit > 5) state.shield = Math.min(100, state.shield + 4 * boost('shields') * h)
+      if (lastHit > quirk('calm', 5)) state.shield = Math.min(100, state.shield + 4 * boost('shields') * quirk('mend') * h)
       if (state.stage === 'power' && state.power.shields >= 4 && state.shieldsUp) {
         state.checkpoint = 'combat'
         attack(missions[2].waves[0])
@@ -613,7 +638,7 @@ export function createEncounter(random = Math.random) {
     const c = target()
     state.charge = 0
     // A scanned drone gives up its weak point and falls in two hits.
-    c.hp -= (c.scan >= 1 ? 30 : 15) * (1 + 0.15 * state.refit.phasers)
+    c.hp -= (c.scan >= 1 ? 30 : 15) * (1 + 0.15 * state.refit.phasers) * quirk('damage')
     const destroyed = c.hp <= 0
     if (c.lance > 0) {
       c.lance = 0
