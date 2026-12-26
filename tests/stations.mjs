@@ -150,7 +150,7 @@ for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
   assert(!(await shown('#refits')))
 }
 // A damaged system is repaired in Engineering, by key or by button.
-for (const [width, height] of [[1000, 640], [390, 780], [740, 360], [320, 568]]) {
+for (const [width, height] of [[1000, 640], [390, 780], [740, 360], [320, 568], [568, 320]]) {
   await page.setViewportSize({ width, height })
   await page.evaluate(() => {
     const { game } = window.tour.stations
@@ -171,8 +171,13 @@ for (const [width, height] of [[1000, 640], [390, 780], [740, 360], [320, 568]])
   assert((await shown('#mend')) && !(await page.locator('#tools > button:last-child').isVisible()))
   const fits = await page.evaluate(() => {
     const box = (o) => document.querySelector(o).getBoundingClientRect(),
-      [card, desk, strip, less] = ['#mission', '#console', '.harmed .relays', '.harmed button'].map(box)
-    return (card.bottom <= desk.top || card.left >= desk.right) && strip.right <= less.left && strip.bottom <= desk.bottom
+      [card, desk, strip, less] = ['#mission', '#console', '.harmed .relays', '.harmed button'].map(box),
+      [lamps, mend, name] = ['#mend .relays', '#mend', '.harmed b'].map(box)
+    // Either beside the name of the system or on the button, never both.
+    const placed = strip.width
+      ? !lamps.width && strip.right <= less.left && strip.top >= name.bottom - 2 && strip.bottom <= desk.bottom
+      : lamps.width && lamps.left >= mend.left + 4 && lamps.right <= mend.right - 4
+    return (card.bottom <= desk.top || card.left >= desk.right) && placed
   })
   assert(fits, 'Repairs fit ' + width + '×' + height)
   for (let i = 0; i < 80 && (await state()).damage; i++) {

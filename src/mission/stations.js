@@ -172,6 +172,11 @@ export function createStations(scene, room, ui, warp, reduced) {
     return { fill, row: el('div', {}, el('span', { text: say(label) }), el('div', { class: 'meter' }, fill)) }
   }
   const mend = press('Replace relay', 'Space', () => game.mend())
+  const lamps = () => el('span', { class: 'relays', role: 'img', 'aria-label': say('Relays') }, ...Array.from({ length: relays.count }, () => el('i')))
+  // On small screens the relays sit on the button instead of beside their system.
+  const nearby = lamps()
+  nearby.setAttribute('aria-hidden', 'true')
+  mend.append(nearby)
   mend.id = 'mend'
   const heat = gauge('Heat'),
     reactor = gauge('Reactor'),
@@ -193,7 +198,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       cells = el('span', { class: 'cells', role: 'img' }, ...Array.from({ length: 4 }, () => el('i')))
     const row = el('div', {}, el('span', {}, el('b', { text: say(id[0].toUpperCase() + id.slice(1)) }), el('small', { text: say(effect) })), less, cells, more)
     // While the system is damaged, its relays take the place of the note.
-    const strip = el('span', { class: 'relays', role: 'img', 'aria-label': say('Relays') }, ...Array.from({ length: relays.count }, () => el('i')))
+    const strip = lamps()
     row.firstChild.append(strip)
     grid.append(row)
     return { id, row, strip, cells, less, more }
@@ -560,10 +565,11 @@ export function createStations(scene, room, ui, warp, reduced) {
           out = harm?.id === r.id
         r.row.classList.toggle('harmed', out)
         if (out)
-          for (const [i, relay] of [...r.strip.children].entries()) {
-            relay.className = harm.row[i] ? '' : 'burnt'
-            if (i === harm.at) relay.classList.add('lit')
-          }
+          for (const strip of [r.strip, nearby])
+            for (const [i, relay] of [...strip.children].entries()) {
+              relay.className = harm.row[i] ? '' : 'burnt'
+              if (i === harm.at) relay.classList.add('lit')
+            }
         r.row.classList.toggle('chosen', r.id === circuit)
         r.cells.setAttribute('aria-label', n + ' of 4')
         for (const [i, cell] of [...r.cells.children].entries()) cell.classList.toggle('on', i < n)
