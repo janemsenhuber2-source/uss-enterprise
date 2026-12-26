@@ -163,7 +163,7 @@ export function createOutside(scene) {
   }
   const shapes = createShapes()
   const fleet = createFleet()
-  const weather = createWeather(root, onGlass, clip, solid, sail)
+  const weather = createWeather(root, onGlass, clip, fleet, sail)
   const size = { echo: 0.8, marker: 1.2 }
   const hulls = Array.from({ length: 8 }, () => sail(new T.Mesh(shapes.echo, solid)))
   const ships = Array.from({ length: 8 }, () => sail(fleet.mesh()))

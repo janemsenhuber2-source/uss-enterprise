@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { span } from '../layout.js'
-import { createField } from './shapes.js'
+import { createRocks } from './rocks.js'
+import { seeded } from './shapes.js'
 
 // On patrol every system bends the rules of a fight in its own way, and the
 // space beyond the window shows how. `star` is where the heart of the system
@@ -17,7 +18,7 @@ const systems = {
 // The light and the haze that every hull outside shares.
 export const air = { sun: { value: new T.Color(1, 1, 1) }, haze: { value: new T.Vector4() } }
 
-export function createWeather(root, onGlass, clip, solid, sail) {
+export function createWeather(root, onGlass, clip, fleet, sail) {
   const uniforms = {
     kind: { value: 1 },
     amount: { value: 0 },
@@ -113,16 +114,9 @@ export function createWeather(root, onGlass, clip, solid, sail) {
     }),
   )
   pane.material.userData.animatedPanel = true
-  // Rocks drift past in a wide ring around the ship.
-  const stone = solid.clone()
-  const light = { value: new T.Color() },
-    grown = { value: 0 }
-  stone.uniforms = { ...solid.uniforms, harm: { value: 0 }, ...air, sun: light, grown }
-  stone.vertexShader = solid.vertexShader
-    .replace('attribute vec2 hull;', 'attribute vec2 hull; attribute vec3 center; uniform float grown;')
-    .replace('vec4(position,1.)', 'vec4(center+(position-center)*grown,1.)')
-  stone.userData.animatedPanel = true
-  const field = new T.Mesh(createField(), stone)
+  const rocks = createRocks(fleet, seeded(507)),
+    field = rocks.group,
+    light = new T.Color()
   sail(field)
   pane.renderOrder = 5
   pane.frustumCulled = pane.visible = false
@@ -167,8 +161,8 @@ export function createWeather(root, onGlass, clip, solid, sail) {
       air.haze.value.set(...here.haze)
       air.haze.value.w *= eased
       if (!field.visible) return
-      light.value.setRGB(...here.rocks.map((v, i) => v * here.sun[i]))
-      grown.value = eased
+      light.setRGB(...here.rocks.map((v, i) => v * here.sun[i]))
+      rocks.update(light, eased, reduced ? 0 : t)
       field.position.y = 1.7
       field.rotation.copy(tilt)
       field.rotateY(reduced ? 0 : t * 0.006)

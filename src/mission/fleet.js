@@ -25,6 +25,7 @@ export const files = {
   hospital: ['./ships/hospital.bin', './ships/hospital-color.webp', './ships/hospital-data.webp', './ships/hospital-normal.webp'],
   convoy: ['./ships/convoy.bin', './ships/convoy-color.webp', './ships/convoy-data.webp', './ships/convoy-normal.webp'],
   slag: ['./ships/slag.bin', './ships/slag-color.webp', './ships/slag-data.webp', './ships/slag-normal.webp'],
+  rocks: ['./ships/rocks.bin', './ships/rocks-color.webp', './ships/rocks-data.webp', './ships/rocks-normal.webp'],
   wreck: ['./ships/wreck.bin', './ships/wreck-color.webp', './ships/wreck-data.webp', './ships/wreck-normal.webp'],
 }
 
