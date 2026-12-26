@@ -137,6 +137,22 @@ await page.evaluate(() => {
 })
 await sit('Helm')
 assert.match(await page.locator('#readout').innerText(), /^Distance 8\.0 km of 26 km\. Turn (left|right)$/)
+// The logbook keeps the best time and ignores a slower one.
+const finish = (time) => page.evaluate((time) => {
+  const { state } = window.tour.stations.game
+  window.tour.warp.frame.system = 3
+  window.step(0.1)
+  Object.assign(state, { stage: 'return', time })
+  window.tour.warp.frame.system = 0
+  window.step(0.1)
+  window.tour.stations.game.reset()
+  window.tour.stations.game.resume({ mission: 4 })
+  return JSON.parse(localStorage.getItem('first-light.records')).times[4]
+}, time)
+assert(Math.abs((await finish(200)) - 200) < 1)
+assert(Math.abs((await finish(300)) - 200) < 1)
+assert(Math.abs((await finish(150)) - 150) < 1)
+assert.equal(await page.locator('#logbook dd').nth(3).textContent(), '2:30')
 await page.evaluate(() => localStorage.removeItem('first-light.story'))
 // The main menu starts the story again.
 await page.evaluate(() => {

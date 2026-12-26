@@ -298,7 +298,7 @@ export function createStations(scene, ui, warp, reduced) {
     card.hidden = !started
     title.textContent = say(goal.title)
     text.textContent = state.stage === 'complete'
-      ? say(goal.text) + ' ' + say('Time') + ' ' + Math.floor(state.time / 60) + ':' + String(Math.floor(state.time % 60)).padStart(2, '0')
+      ? say(goal.text) + ' ' + say('Time') + ' ' + clock(state.time)
       : state.stage === 'patrol' && state.cleared && state.hull > 50 ? state.cleared + ' ' + say('opponents beaten. Set a course to the next system beyond Sol.')
         : say(goal.text) + (state.left ? ' ' + say('Time left:') + ' ' + Math.ceil(state.left) + ' s' : '')
     const wanted = goal.station
@@ -460,12 +460,49 @@ export function createStations(scene, ui, warp, reduced) {
   // The story survives a reload. The saved step is always a fresh start at Sol.
   const slot = 'first-light.story'
   function save() {
-    const { mission, patrolling, wave, cleared, refit, owed } = state
+    const { mission, patrolling, wave, streak, cleared, refit, owed } = state
     try {
-      localStorage.setItem(slot, JSON.stringify({ mission, patrolling, wave, cleared, refit, owed }))
+      localStorage.setItem(slot, JSON.stringify({ mission, patrolling, wave, streak, cleared, refit, owed }))
     } catch {
       // Without storage the story lasts for this visit.
     }
+  }
+  // Best results outlast the story, so starting over leaves something to beat.
+  const book = 'first-light.records'
+  let records = { times: {}, streak: 0 }
+  try {
+    const kept = JSON.parse(localStorage.getItem(book))
+    if (kept) records = { times: { ...kept.times }, streak: Number(kept.streak) || 0 }
+  } catch {
+    // An unreadable logbook starts empty.
+  }
+  const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
+  const entries = [['The buoy at Asterion', 1], ['The Marigold', 2], ['Halden Post', 3], ['The Foundry', 4]].map(([label, mission]) => ({ mission, value: el('dd'), label }))
+  const longest = el('dd')
+  document.getElementById('pauseNightWatch').before(
+    el('details', { id: 'logbook' }, el('summary', { text: say('Logbook') }),
+      el('dl', {}, ...entries.flatMap(({ label, value }) => [el('dt', { text: say(label) }), value]), el('dt', { text: say('Systems cleared in a row') }), longest)),
+  )
+  function chronicle() {
+    for (const { mission, value } of entries) value.textContent = records.times[mission] ? clock(records.times[mission]) : '–'
+    longest.textContent = records.streak || '–'
+  }
+  function enter(change) {
+    Object.assign(records, change)
+    chronicle()
+    try {
+      localStorage.setItem(book, JSON.stringify(records))
+    } catch {
+      // Without storage the logbook lasts for this visit.
+    }
+  }
+  chronicle()
+  function finish() {
+    const { mission, time } = state,
+      best = records.times[mission]
+    if (best && best <= time) return
+    enter({ times: { ...records.times, [mission]: time } })
+    if (best) ui.notice('New best time · ' + clock(time))
   }
   function load() {
     try {
@@ -499,7 +536,12 @@ export function createStations(scene, ui, warp, reduced) {
       void alert.offsetWidth
       alert.classList.add('hit')
     }
-    if (e.type === 'stage' && e.stage === 'complete') missionSound('success')
+    if (e.type === 'stage' && e.stage === 'lost') save()
+    if (e.type === 'held' && e.streak > records.streak) enter({ streak: e.streak })
+    if (e.type === 'stage' && e.stage === 'complete') {
+      missionSound('success')
+      finish()
+    }
   }
   build()
   return {

@@ -521,3 +521,57 @@
     text-align: center;
   }
 }
+
+#logbook {
+  margin-top: 10px;
+  text-align: left;
+  font-size: 14px;
+  background: #13263a;
+  border: 1px solid #add9ff2e;
+  border-radius: 12px;
+}
+#logbook summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 550;
+  border-radius: 12px;
+  cursor: pointer;
+}
+#logbook summary::-webkit-details-marker {
+  display: none;
+}
+#logbook summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid #a5d8ff;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#logbook[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+#logbook summary:hover {
+  background: #1c3850;
+}
+#logbook dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 16px;
+  margin: 0;
+  padding: 4px 14px 14px;
+}
+#logbook dt {
+  color: #c3d3e4;
+}
+#logbook dd {
+  justify-self: end;
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

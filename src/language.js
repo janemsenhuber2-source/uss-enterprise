@@ -9,6 +9,7 @@ const de = {
   'Night watch': 'Nachtwache', 'Fewer console sounds': 'Weniger Konsolentöne', 'Active bridge': 'Volle Besetzung',
   'The main menu starts a new visit at Sol. Your mission is kept.': 'Im Hauptmenü beginnt ein neuer Besuch in Sol. Deine Mission bleibt erhalten.',
   'Start missions over': 'Missionen neu beginnen',
+  'Logbook': 'Logbuch', 'The buoy at Asterion': 'Die Boje bei Asterion', 'The Marigold': 'Die Marigold', 'Systems cleared in a row': 'Systeme in Folge geräumt', 'New best time': 'Neue Bestzeit',
   // Moving around
   'Walk': 'Gehen', 'Walk faster': 'Schneller gehen', 'Hold Shift': 'Umschalt halten', 'Look around': 'Umsehen', 'Mouse': 'Maus', 'or': 'oder', 'drag': 'ziehen', 'to': 'bis',
   'Look up or down': 'Hoch oder runter sehen', 'PgUp · PgDn': 'Bild ↑ · Bild ↓', 'Mouse lock': 'Maus fangen', 'Pause menu': 'Pausenmenü',

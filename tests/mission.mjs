@@ -333,6 +333,7 @@ for (let leg = 0; leg < 10; leg++) {
   })
   long.install(['plating', 'phasers', 'crew'][leg % 3])
 }
+assert(defeats ? long.state.streak < 10 : long.state.streak === 10, 'A defeat ends the run')
 console.log('Ten patrol legs, ' + defeats + ' defeats')
 assert(defeats <= 10)
 console.log('Retreat, defeat, retry and reset hold')

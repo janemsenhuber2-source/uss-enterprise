@@ -108,6 +108,8 @@ export function createEncounter(random = Math.random) {
     // Standing orders. The crew carries them out while a seat is empty.
     orders: { attack: false, scan: false, approach: false },
     wave: 0,
+    // Systems cleared since the ship was last disabled.
+    streak: 0,
     cleared: 0,
     time: 0,
     yaw: 0,
@@ -346,7 +348,7 @@ export function createEncounter(random = Math.random) {
     if (state.hull <= 0) lose()
   }
   function lose() {
-    state.hull = state.left = 0
+    state.hull = state.left = state.streak = 0
     state.contacts = []
     state.shots = []
     state.selected = null
@@ -642,6 +644,8 @@ export function createEncounter(random = Math.random) {
       state.ambush = false
       if (!again) {
         state.wave++
+        state.streak++
+        emit('held', { streak: state.streak })
         earn()
         if (random() < 0.7) {
           const next = surprises.filter((kind) => kind !== state.met)
@@ -733,9 +737,9 @@ export function createEncounter(random = Math.random) {
       stage('patrol')
     },
     // Pick the story up at Sol, at the start of the mission reached last.
-    resume({ mission, patrolling, wave = 0, cleared = 0, refit, owed = 0 }) {
+    resume({ mission, patrolling, wave = 0, streak = 0, cleared = 0, refit, owed = 0 }) {
       // Refits and progress on patrol stay with the ship.
-      Object.assign(state, { wave, cleared, owed, refit: { ...state.refit, ...refit } })
+      Object.assign(state, { wave, streak, cleared, owed, refit: { ...state.refit, ...refit } })
       // A patrol saved before a later mission existed plays that one first.
       if (patrolling && mission < 4) mission++
       else if (patrolling) {
@@ -751,7 +755,7 @@ export function createEncounter(random = Math.random) {
     reset() {
       Object.assign(state, {
         mission: 1, assault: 0, owed: 0, met: null, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
-        checkpoint: 'survey', patrolling: false, wave: 0, cleared: 0, time: 0, hull: 100, shield: 100,
+        checkpoint: 'survey', patrolling: false, wave: 0, streak: 0, cleared: 0, time: 0, hull: 100, shield: 100,
         shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0,
       })
       system = HOME
