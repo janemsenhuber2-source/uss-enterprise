@@ -245,7 +245,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   const holds = ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight']
   function begin() {
     holding = false
-    shots = 0
+    shots = dodges = 0
     damage.reset()
     document.getElementById('resumeGame').click()
   }
@@ -606,6 +606,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   let guiding = true,
     shots = 0,
     pointed = null,
+    dodges = 0,
     placed = 0,
     zoom = 1
   const spots = {
@@ -621,6 +622,8 @@ export function createStations(scene, room, ui, warp, reduced) {
     right: () => tools.children[1],
     faster: () => tools.children[4],
     tuner: () => tuner,
+    swap: () => tools.lastChild,
+    evade: () => evade,
   }
   function point(control) {
     if (control === pointed) return
@@ -633,7 +636,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     const covered = document.querySelector('#interface .sheet:not([hidden])')
     const buoy = state.contacts.find((c) => c.kind === 'buoy')
     const step = guiding && started && !covered && advise(state, {
-      here: at(), destination: warp.destination, solution: game.solution(), off: buoy ? game.angle(buoy) : 0, shots, running: warp.running,
+      here: at(), destination: warp.destination, solution: game.solution(), off: buoy ? game.angle(buoy) : 0, shots, dodges, threat: threatened(), running: warp.running,
     })
     const control = step ? spots[step.at]() : null
     const visible = control?.getClientRects().length ? control : null
@@ -670,7 +673,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   const lesson = el('button', { type: 'button', id: 'introduction', onclick: () => teach(!guiding) }, el('span', { text: say('Introduction in the first mission') }), el('b'))
   function teach(on, keep = true) {
     guiding = on
-    shots = 0
+    shots = dodges = 0
     lesson.setAttribute('aria-pressed', String(on))
     lesson.lastChild.textContent = say(on ? 'On' : 'Off')
     if (!keep) return
@@ -989,6 +992,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type, placed ? Math.sin(game.angle(e.contact)) : 0)
     if (messages[e.type]) ui.notice(messages[e.type](e))
     if (e.type === 'phaser') shots++
+    if (e.type === 'evade') dodges++
     if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
     if (e.type === 'struck') outside.lance(e.contact, e.dodged)
     if (e.type === 'collapse' || e.type === 'chain') outside.collapse(e.contacts)
@@ -1084,7 +1088,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       finale.close()
       battleSound(null)
       screens.reset()
-      shots = 0
+      shots = dodges = 0
       held.clear()
       game.reset()
       radio.reset()

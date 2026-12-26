@@ -906,6 +906,7 @@ export function createEncounter(random = Math.random) {
   // The bow swings out and back, so the target ends up where it was.
   function dodge() {
     if (!agile()) return false
+    fight.dodges++
     state.evade = evasion.span
     state.side = state.turn ? Math.sign(state.turn) : -state.side
     emit('evade')

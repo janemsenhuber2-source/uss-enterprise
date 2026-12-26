@@ -691,10 +691,11 @@ for (const { text } of Object.values(quirks)) assert(source.includes("'" + text 
   assert.equal(after({ blind: 5 }), 'scan')
   assert.equal(after({ way: 5 }), 'move')
   assert.equal(after({}, { power: { shields: 1 } }), 'power')
-  assert.equal(after({}), 'level')
-  assert.equal(after({}, { level: 'relaxed' }), null)
+  assert.equal(after({}), 'dodge')
+  assert.equal(after({ dodges: 1 }), 'level')
+  assert.equal(after({ dodges: 1 }, { level: 'relaxed' }), null)
   assert.equal(after({ slag: 2, way: 5 }, {}, 'slag'), 'move', 'No advice comes twice in a row')
-  assert.equal(after({ slag: 2 }, { level: 'relaxed' }, 'slag'), 'slag', 'unless nothing else fits')
+  assert.equal(after({ slag: 2, dodges: 1 }, { level: 'relaxed' }, 'slag'), 'slag', 'unless nothing else fits')
   for (const words of Object.values(adviceTexts)) assert(source.includes("'" + words + "'"), 'No German for: ' + words)
 }
 // Lost attempts soften the same mission, never a patrol.
@@ -733,16 +734,18 @@ for (const { text } of Object.values(quirks)) assert(source.includes("'" + text 
   assert(pulsed)
 }
 // The introduction speaks German, stays in the first mission and leaves the
-// player alone after two shots.
+// player alone after two shots and one evasive maneuver.
 for (const text of guideTexts) assert(source.includes("'" + text + "'"), 'No German for: ' + text)
 {
   const { state } = createEncounter(seeded(5))
-  const now = { here: null, destination: null, solution: 'Ready', off: 0, shots: 0, running: false }
+  const now = { here: null, destination: null, solution: 'Ready', off: 0, shots: 0, dodges: 0, threat: false, running: false }
   const asks = (change, view) => advise({ ...state, ...change }, { ...now, ...view })?.at
   assert(asks({}) === 'place' && asks({}, { here: 'captain' }) === 'asterion' && asks({}, { here: 'captain', destination: 1 }) === 'engage')
   assert(asks({ stage: 'combat' }, { here: 'tactical' }) === 'shields')
   assert(asks({ stage: 'combat', shieldsUp: true }, { here: 'tactical' }) === 'fire')
-  assert(!asks({ stage: 'combat', shieldsUp: true }, { here: 'tactical', shots: 2 }))
+  const later = (view) => asks({ stage: 'combat', shieldsUp: true }, { shots: 2, ...view })
+  assert(later({ here: 'tactical' }) === 'swap' && later({ here: 'helm' }) === 'evade' && later({ here: 'helm', dodges: 1 }) === 'swap')
+  assert(!later({ here: 'tactical', dodges: 1 }) && !later({ here: 'helm', dodges: 2 }) && !later({ here: 'science' }))
   assert(asks({ stage: 'approach' }, { here: 'helm', off: -1 }) === 'left' && !asks({ stage: 'approach', throttle: 0.5 }, { here: 'helm' }))
   assert(!asks({ mission: 2 }) && !asks({ patrolling: true }) && !asks({}, { running: true }))
 }

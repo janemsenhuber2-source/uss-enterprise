@@ -12,10 +12,14 @@ const steps = {
   home: { at: 'sol', text: 'The job is done. Choose Sol to fly home.' },
   engage: { at: 'engage', text: 'The course is set. Start the warp.' },
   buoy: { at: 'buoy', text: 'Select Kestrel 9 first.' },
-  scan: { at: 'scan', text: 'Hold this until the scan is complete.' },
+  scan: { at: 'scan', text: 'Hold this to scan. Let go while the white line is in the marked field to finish sooner.' },
   shields: { at: 'shields', text: 'Raise the shields before the first hit.' },
   wait: { at: 'fire', text: 'The phasers are charging. The crew turns the ship to your target.' },
   fire: { at: 'fire', text: 'The target is in your sights. Fire!' },
+  swap: { at: 'swap', text: 'From the Helm you can dodge their shots. Switch over.' },
+  ready: { at: 'evade', text: 'Wait until the console warns you. Then dodge with this.' },
+  evade: { at: 'evade', text: 'Now! For a moment everything misses the ship.' },
+  back: { at: 'swap', text: 'Well flown! Go back to Tactical and fire.' },
   left: { at: 'left', text: 'Hold this until the buoy lies straight ahead.' },
   right: { at: 'right', text: 'Hold this until the buoy lies straight ahead.' },
   thrust: { at: 'faster', text: 'Give thrust. The ship brakes by itself.' },
@@ -27,10 +31,13 @@ export const guideTexts = Object.values(steps).flatMap((s) => (s.text ? s : Obje
 // How many shots are explained before the player is left to fight alone.
 const lessons = 2
 // here is the station or 'captain', off is the angle to the buoy.
-export function advise({ stage, mission, patrolling, shieldsUp, throttle, contacts, selected }, { here, destination, solution, off, shots, running }) {
+export function advise({ stage, mission, patrolling, shieldsUp, throttle, contacts, selected }, { here, destination, solution, off, shots, dodges, threat, running }) {
   if (mission !== 1 || patrolling || running) return null
   const seat = { depart: 'captain', survey: 'science', combat: 'tactical', approach: 'helm', restore: 'science', return: 'captain' }[stage]
   if (!seat) return null
+  // One maneuver is practiced, then the player is free to fight.
+  if (stage === 'combat' && here === 'helm' && shots >= lessons && dodges < 2)
+    return dodges ? steps.back : threat ? steps.evade : steps.ready
   if (here !== seat) {
     if (stage === 'combat') return shots < lessons ? steps.battle : null
     // The button is explained on the way to the chair. Later only the next
@@ -42,7 +49,7 @@ export function advise({ stage, mission, patrolling, shieldsUp, throttle, contac
   if (stage === 'survey') return contacts.find((c) => c.id === selected)?.kind === 'buoy' ? steps.scan : steps.buoy
   if (stage === 'combat') {
     if (!shieldsUp) return steps.shields
-    if (shots >= lessons) return null
+    if (shots >= lessons) return dodges ? null : steps.swap
     return solution === 'Ready' ? steps.fire : steps.wait
   }
   if (stage === 'restore') return shieldsUp ? steps.lower : steps.tune

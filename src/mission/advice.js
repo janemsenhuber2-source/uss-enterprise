@@ -14,6 +14,8 @@ export const tally = () => ({
   // Shots fired, how many without a scan, and how many a guardian softened.
   shots: 0,
   blind: 0,
+  // Evasive maneuvers flown.
+  dodges: 0,
   softened: 0,
 })
 // In the order in which they matter. The first that applies is told.
@@ -57,6 +59,10 @@ const lessons = {
   power: {
     text: 'The shields had too little power. Give them at least 2 in Engineering.',
     when: (_, { power }) => power.shields < 2,
+  },
+  dodge: {
+    text: 'Dodge from the Helm. When the console warns you, evade, and the shots miss.',
+    when: (t) => !t.dodges,
   },
   level: {
     text: 'If the fights are too hard, choose a lower difficulty in the pause menu.',
