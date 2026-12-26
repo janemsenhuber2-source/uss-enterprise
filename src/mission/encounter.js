@@ -514,12 +514,13 @@ export function createEncounter(random = Math.random) {
     const choice = calls[state.call]?.answers[i]
     if (state.stage !== 'hail' || !choice || !affordable(i)) return false
     const trap = state.call === 'trap'
+    const contact = state.contacts.find((c) => c.kind === 'caller')
     state.call = null
     state.contacts = []
     state.selected = null
     const mend = (n) => (state.hull = Math.min(100, state.hull + n))
     const close = (outcome) => {
-      emit(outcome)
+      emit(outcome, contact ? { contact } : {})
       stage('patrol')
       return true
     }
@@ -567,11 +568,12 @@ export function createEncounter(random = Math.random) {
     }
   }
   function settle(kind, outcome) {
+    const contact = goal() || state.contacts.find((c) => c.kind === kind)
     state.contacts = state.contacts.filter((c) => c.kind !== kind)
     state.selected = state.contacts[0]?.id ?? null
     state.left = state.throttle = 0
     state.orders.approach = false
-    emit(outcome)
+    emit(outcome, contact ? { contact: { ...contact } } : {})
     stage('patrol')
   }
   function wait(dt) {
@@ -675,6 +677,8 @@ export function createEncounter(random = Math.random) {
       return stage('search')
     }
     if (state.checkpoint !== 'transfer' && state.checkpoint !== 'return') state.cargo = 3
+    // The freighter is on its way home already.
+    if (state.checkpoint === 'return') return stage('return')
     const near = state.checkpoint !== 'approach'
     state.selected = add('freighter', 'Marigold', near ? 0.3 : 0.6, near ? holdRange : 8, 0.35, { scan: 1 }).id
     if (state.checkpoint === 'combat') attack(plan.waves[0])
@@ -925,7 +929,9 @@ export function createEncounter(random = Math.random) {
       return settle('liner', 'revived')
     }
     state.checkpoint = 'return'
-    emit('restarted')
+    emit('restarted', { contact: { ...goal() } })
+    state.contacts = []
+    state.selected = null
     stage('return')
   }
   function steer(dt, station) {

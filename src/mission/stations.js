@@ -330,7 +330,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     return where + '. ' + say({
       buoy: state.stage === 'return' ? 'Transmitting.' : 'Power is on, antenna drifted off its carrier.',
       wreck: 'Hull plating cut with a salvage torch. No life signs.',
-      freighter: state.stage === 'return' ? 'Under way.' : 'Reactor cold, crew of six safe on board.',
+      freighter: 'Reactor cold, crew of six safe on board.',
       veil: 'Weak point found. Phasers hit it twice as hard.',
       cache: state.stage === 'cache' ? 'Sealed from outside. The scan will tell.' : 'Empty.',
       mine: 'A contact fuse and a small thruster. One hit is enough.',
@@ -836,6 +836,10 @@ export function createStations(scene, room, ui, warp, reduced) {
     }
     document.getElementById('mainMenu').click()
   }
+  // After these the other ship flies off, or something small comes aboard.
+  // Engineering faces aft, so there it leaves time to turn around.
+  const leaving = new Set(['restarted', 'revived', 'dealt', 'topped', 'docked', 'vouched', 'bluffed'])
+  const boarding = new Set(['rescued', 'parts'])
   // How hard each event shakes the bridge.
   const blows = { mined: 0.6, shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, splash: 0.7, grabbed: 0.5, torn: 0.35, tripped: 0.25, tide: 0.4 }
   function react(e) {
@@ -854,6 +858,8 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (e.type === 'phaser') outside.phaser(e.contact, e.destroyed)
     if (e.type === 'struck') outside.lance(e.contact, e.dodged)
     if (e.type === 'collapse' || e.type === 'chain') outside.collapse(e.contacts)
+    if (leaving.has(e.type) && e.contact) outside.depart(e.contact, state.yaw, station === 'engineering' ? 3.5 : 0)
+    if (boarding.has(e.type) && e.contact) outside.fetch(e.contact)
     if (e.type === 'escaped') outside.farewell(e.contact)
     if (e.type === 'escaped') for (let i = 0; i < 4; i++) outside.ripple()
     if (blows[e.type] && !e.dodged) jolt.hit(blows[e.type])

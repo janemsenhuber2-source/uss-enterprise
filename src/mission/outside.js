@@ -235,6 +235,9 @@ export function createOutside(scene) {
   }
   const phaser = beam('#4fd8ff', 0.5)
   const supply = beam('#7dffd0', 0.34)
+  // Ships that fly off and finds that come aboard have left the rules already.
+  const mover = keep(new T.Mesh(shapes.freighter, solid), 6)
+  let trip = null
   const loot = keep(new T.Mesh(shapes.cache, solid), 6)
   loot.onBeforeRender = hulls[0].onBeforeRender
   const lance = beam('#c07bff', 1.5)
@@ -354,6 +357,42 @@ export function createOutside(scene) {
     mesh.visible = true
     live.push({ mesh, at: contact, t: 0, span: contact.kind === 'drone' ? 3.4 : 4.6 })
   }
+  const home = new T.Vector3(0, -3.6, -25)
+  function travel(state, dt, t, sky, reduced) {
+    const { c } = trip
+    trip.t += dt
+    mover.geometry = shapes[c.kind]
+    mover.userData.harm = 0
+    if (trip.aboard) {
+      const k = Math.min(1, trip.t / 2.4)
+      locate(c, state.yaw, sky, mover.position).lerp(home, k * k * (3 - 2 * k))
+      mover.scale.setScalar(size[c.kind] * (1 - 0.7 * k * k))
+      mover.rotation.set(0.4 * k + 0.3, 0.5 + k, 0.9 * (1 - k))
+      if (k === 1) trip = null
+      return
+    }
+    // Both ways to see a heading: from the bow of this ship, and as a turn of
+    // the model, whose own bow points toward the window at zero.
+    pulse.value = 1
+    const k = Math.min(1, Math.max(0, trip.t) / 4.5)
+    const start = c.kind === 'liner' ? 1.02 : 0.85
+    const heading = trip.yaw + Math.PI - (start + (2.72 - start) * k * k * (3 - 2 * k))
+    if (trip.t > 0) trip.speed = Math.min(0.7, trip.speed + 0.09 * dt)
+    c.x += Math.sin(heading) * trip.speed * dt
+    c.y += Math.cos(heading) * trip.speed * dt
+    c.h += (0.62 - c.h) * Math.min(1, dt * 0.25)
+    locate(c, state.yaw, sky, mover.position)
+    const lean = Math.sin(Math.PI * k) * 0.22
+    mover.rotation.set(0.1 * (1 - k), Math.PI - wrap(heading - state.yaw), 0.1 * (1 - k) - lean)
+    const jump = Math.max(0, (trip.t - 8.5) / 0.5)
+    const s = size[c.kind]
+    if (reduced) mover.scale.setScalar(s * Math.max(0.001, 1 - jump))
+    else mover.scale.set(s * Math.max(0.05, 1 - jump), s * Math.max(0.05, 1 - jump), s * (1 + 9 * jump * jump))
+    if (jump < 1) return
+    if (!reduced) burst(ripples, { ...c }, 5, 0.5)
+    mover.visible = false
+    trip = null
+  }
   return {
     phaser(contact, destroyed) {
       if (destroyed) scatter(contact)
@@ -371,6 +410,14 @@ export function createOutside(scene) {
         burst(blasts, c, c.kind === 'foundry' ? 24 : 9, c.kind === 'foundry' ? 2.8 : 1.6)
         scatter(c)
       }
+    },
+    // The ship turns its bow away from the window, speeds up and jumps.
+    depart(contact, yaw, wait = 0) {
+      trip = { c: { ...contact }, t: -wait, yaw, speed: 0 }
+    },
+    // A beam pulls the find below the window, where the hangar is.
+    fetch(contact) {
+      trip = { c: { ...contact }, t: 0, aboard: true }
     },
     // The Foundry burns out slowly, for whoever turns around to look.
     farewell(contact) {
@@ -441,6 +488,9 @@ export function createOutside(scene) {
         locate(wards[i], state.yaw, sky, u.to.value)
         u.power.value = reduced ? 0.5 : 0.5 + 0.15 * Math.sin(t * 3 + i * 2)
       }
+      mover.visible = !!trip && !hidden
+      if (hidden) trip = null
+      if (trip) travel(state, dt, t, sky, reduced)
       const freighter = state.contacts.find((c) => c.kind === 'freighter' || c.kind === 'liner')
       const post = state.contacts.find((c) => c.kind === 'post')
       supply.visible = !hidden && ((feeding(state.stage) && state.flow > 0.03 && !!freighter) || (state.beaming > 0 && !!post) || !!furnace?.grab)
@@ -466,6 +516,14 @@ export function createOutside(scene) {
         locate(freighter, state.yaw, sky, u.to.value)
         u.power.value = state.flow * (reduced ? 0.8 : 0.75 + 0.25 * Math.sin(t * 13))
         u.color.value.setRGB(0.3 + 0.7 * state.heat, 1 - 0.55 * state.heat, 0.8 - 0.6 * state.heat)
+      }
+      if (trip?.aboard) {
+        const u = supply.material.uniforms
+        supply.visible = true
+        u.from.value.set(0, -3.4, -26)
+        u.to.value.copy(mover.position)
+        u.power.value = 0.6 * Math.min(1, trip.t * 3, (2.4 - trip.t) * 3)
+        u.color.value.setRGB(0.55, 0.75, 1)
       }
       const target = game.target()
       bracket.visible = !!target && !hidden && !target.hidden && target.kind !== 'marker' && target.kind !== 'front'
@@ -531,7 +589,7 @@ export function createOutside(scene) {
         u.age.value = l.t
         locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
       }
-      return !hidden && (state.contacts.length > 0 || live.length > 0 || phaser.visible || lance.visible)
+      return !hidden && (state.contacts.length > 0 || live.length > 0 || !!trip || phaser.visible || lance.visible)
     },
   }
 }

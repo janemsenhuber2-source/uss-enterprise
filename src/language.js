@@ -119,7 +119,7 @@ const de = {
   'Power is on, antenna drifted off its carrier.': 'Strom ist da, die Antenne hat ihre Frequenz verloren.',
   'Hull plating cut with a salvage torch. No life signs.': 'Hüllenplatten, mit dem Schneidbrenner zerlegt. Kein Leben an Bord.',
   'Weak point found. Two phaser hits will do.': 'Schwachstelle gefunden. Zwei Treffer genügen.',
-  'Under way.': 'Wieder unterwegs.', 'Reactor cold, crew of six safe on board.': 'Reaktor kalt, sechs Leute sicher an Bord.',
+  'Reactor cold, crew of six safe on board.': 'Reaktor kalt, sechs Leute sicher an Bord.',
   'Shields block the signal. Lower them first.': 'Die Schilde stören das Signal. Senke sie zuerst.',
   'Drifting debris': 'Treibende Trümmer', 'Drone': 'Drohne', 'Echo': 'Echo',
   'Skip introduction': 'Einführung überspringen', 'Introduction in the first mission': 'Einführung in Mission 1', 'On': 'An', 'Off': 'Aus',

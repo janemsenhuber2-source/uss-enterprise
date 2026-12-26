@@ -370,7 +370,8 @@ function meet(kind, ready, seed = 5) {
   game.state.hull = 50
   game.update(step, ship)
   run(game, ship, () => game.state.stage !== kind, 90, () => ready?.(game, ship))
-  return { game, types: game.drain().map((e) => e.type) }
+  const events = game.drain()
+  return { game, events, types: events.map((e) => e.type) }
 }
 const fly = (game) => {
   game.state.turn = Math.max(-1, Math.min(1, game.angle(game.target()) * 4))
@@ -418,6 +419,7 @@ met = meet('liner', (game, ship) => {
   else if (game.state.heat < 0.15) game.state.sending = true
 })
 assert(met.types.includes('revived') && met.game.state.owed === 1 && !met.game.state.contacts.length)
+assert(met.events.find((e) => e.type === 'revived').contact.kind === 'liner', 'The liner can be seen flying off')
 met = meet('liner')
 assert(met.types.includes('evacuated') && !met.game.state.owed)
 const outcomes = new Set()
