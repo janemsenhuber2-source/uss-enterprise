@@ -139,6 +139,40 @@ for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
   assert(s.refit.plating === 1 && s.refit.phasers === 1 && !s.owed)
   assert(!(await shown('#refits')))
 }
+// A damaged system is repaired in Engineering, by key or by button.
+for (const [width, height] of [[1000, 640], [390, 780], [740, 360], [320, 568]]) {
+  await page.setViewportSize({ width, height })
+  await page.evaluate(() => {
+    const { game } = window.tour.stations
+    game.reset()
+    window.tour.warp.frame.system = 0
+    window.step(0.1)
+    game.resume({ mission: 4, patrolling: true, wave: 3 })
+    window.tour.warp.frame.system = 1
+    window.sit('Tactical')
+    window.step(0.1)
+    game.state.damage = { id: 'weapons', row: [true, false, true, true, true, false], at: 0, time: 0, stall: 0, crew: 0 }
+    window.step(0.05)
+  })
+  assert(await shown('#condition .harm'))
+  await page.locator('#goStation').click()
+  await step(0.05)
+  assert.equal(await page.locator('#console').getAttribute('data-station'), 'engineering')
+  assert((await shown('#mend')) && !(await page.locator('#tools > button:last-child').isVisible()))
+  const fits = await page.evaluate(() => {
+    const box = (o) => document.querySelector(o).getBoundingClientRect(),
+      [card, desk, strip, less] = ['#mission', '#console', '.harmed .relays', '.harmed button'].map(box)
+    return (card.bottom <= desk.top || card.left >= desk.right) && strip.right <= less.left && strip.bottom <= desk.bottom
+  })
+  assert(fits, 'Repairs fit ' + width + '×' + height)
+  for (let i = 0; i < 80 && (await state()).damage; i++) {
+    const on = await page.evaluate(() => { const d = window.tour.stations.game.state.damage; return !d.stall && !d.row[d.at] })
+    if (on && width === 1000) await page.keyboard.press('Space')
+    else if (on) await page.locator('#mend').click()
+    await step(0.05)
+  }
+  assert(!(await state()).damage && !(await shown('#mend')) && !(await shown('#condition .harm')))
+}
 // A call offers two answers, in every layout, by key or by button.
 for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
   await page.setViewportSize({ width, height })

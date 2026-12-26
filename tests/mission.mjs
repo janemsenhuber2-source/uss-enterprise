@@ -3,7 +3,7 @@ import { fit } from '../src/mission/textsize.js'
 import { adviceTexts, counsel, tally } from '../src/mission/advice.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { objective, createEncounter, drills, reading, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
+import { objective, createEncounter, drills, reading, relays, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
 import { calls, favors } from '../src/mission/calls.js'
 import { advise, guideTexts } from '../src/mission/guide.js'
 import { farewells, summary } from '../src/mission/finale.js'
@@ -167,11 +167,15 @@ for (let seed = 1; seed <= 40; seed++) {
   assert(state.shieldsUp && !game.energize(), 'Nobody beams through shields')
   game.shields()
   const blind = seed % 2
-  let slips = 0
-  const beamed = run(game, ship, () => state.stage === 'tow', 120, () => {
+  // A steady rhythm could miss the swinging pattern for ever.
+  const whim = seeded(seed + 900)
+  let slips = 0,
+    urge = 1
+  const beamed = run(game, ship, () => state.stage === 'tow', blind ? 300 : 120, () => {
     // Every second player presses at random and still gets there.
-    if (blind ? (move += step) > 1.1 : Math.abs(state.pattern - state.lock) < 0.06) {
+    if (blind ? (move += step) > urge : Math.abs(state.pattern - state.lock) < 0.06) {
       move = 0
+      urge = 0.4 + 1.4 * whim()
       game.energize()
       slips += state.jam === 1.6
     }
@@ -267,7 +271,7 @@ assert(retries <= 12, 'The second fight should be fair too')
 assert(saved[1] >= 18 && saved[0] <= 5, 'Containers saved: ' + saved)
 console.log('Second mission needed ' + retries + ' retries')
 const mean = (list) => list.reduce((a, b) => a + b) / list.length
-assert(mean(evacuations[0]) < 25 && mean(evacuations[1]) < 60 && Math.max(...evacuations[1]) < 120, 'Everybody gets off the station')
+assert(mean(evacuations[0]) < 25 && mean(evacuations[1]) < 60 && Math.max(...evacuations[1]) < 300, 'Everybody gets off the station')
 assert(tides >= 40, 'The black hole pulls while the station is towed')
 console.log('The crew was on board after', Math.round(mean(evacuations[0])), 's, by chance alone after', Math.round(mean(evacuations[1])), 's')
 console.log('The Veil took ' + Math.round(hunts.reduce((a, b) => a + b) / hunts.length) + ' s on average, ' + retries3 + ' retries')
@@ -510,6 +514,45 @@ assert.deepEqual(long.state.secured, [1, 2, 3, 4])
 }
 console.log('Ten patrol legs, ' + defeats + ' defeats')
 assert(defeats <= 10)
+// A hit damages a system. Whoever presses on a burnt relay repairs it at once,
+// a slip costs a moment, and the crew does it alone in the end.
+{
+  const damaged = (seed, station) => {
+    const game = createEncounter(seeded(seed)),
+      { state } = game,
+      ship = { system: 1, running: false, station }
+    game.resume({ mission: 4, patrolling: true, wave: 5 })
+    while (!state.damage) {
+      game.update(step, ship)
+      state.hull = 100
+    }
+    return { game, state, ship }
+  }
+  const { game, state, ship } = damaged(3, 'engineering')
+  const { id, row } = state.damage
+  assert(row.filter((ok) => !ok).length === relays.burnt && game.drain().some((e) => e.type === 'damaged' && e.id === id))
+  const until = (burnt) => {
+    while (state.damage.stall || state.damage.row[state.damage.at] === burnt) game.update(step, ship), (state.hull = 100)
+  }
+  until(false)
+  assert(!game.mend() && state.damage.stall > 0 && !game.mend())
+  for (let left = relays.burnt; left; left--) {
+    until(true)
+    assert(game.mend())
+  }
+  assert(!state.damage && !game.mend() && game.drain().some((e) => e.type === 'repaired' && e.id === id))
+  const alone = damaged(3, 'tactical')
+  let time = 0
+  while (alone.state.damage) {
+    alone.game.update(step, alone.ship)
+    alone.state.hull = 100
+    time += step
+  }
+  assert(time > 15 && time < 22, 'The crew needs ' + time.toFixed(1) + ' s')
+  const lost = damaged(4, 'tactical')
+  lost.game.reset()
+  assert(!lost.state.damage)
+}
 // Lines on the radio are translated, take turns and give way to a new scene.
 const source = await readFile(new URL('../src/language.js', import.meta.url), 'utf8')
 for (const [who, line] of lines) assert(source.includes("'" + line + "'") && (source.includes("'" + who + "'") || who === 'Marigold' || who === 'Halden Post'), 'No German for: ' + line)

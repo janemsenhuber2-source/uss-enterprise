@@ -19,7 +19,7 @@ Follow the mission card at the top right. It names the next station and **Q** ta
 | Tactical (front right) | Pick a target, fire phasers, raise shields | **[** **]**, **Space**, **X** |
 | Science | Scan contacts, retune signals. A scanned drone falls in half the hits. | **[** **]**, hold **Space**, **A** **D** |
 | Communications | Answer calls on patrol. Each answer has its own outcome, and some callers lie. | **A** **D** |
-| Engineering | Share six units of power between engines, shields and weapons | **[** **]**, **A** **D**, **X** |
+| Engineering | Share six units of power between engines, shields and weapons. Repair a damaged system: press while the light is on a burnt relay. | **[** **]**, **A** **D**, **X**, **Space** |
 
 From the captain’s chair you can also leave jobs to the crew: **T** attack, **B** scan, **C** approach, **X** shields. They work more slowly than you would.
 

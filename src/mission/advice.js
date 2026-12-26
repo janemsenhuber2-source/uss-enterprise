@@ -17,6 +17,11 @@ export const tally = () => ({
   // Evasive maneuvers flown.
   dodges: 0,
   softened: 0,
+  // Seconds with a damaged system, the last one hit, and until when the next
+  // hit does no such damage.
+  harm: 0,
+  harmed: null,
+  spared: 0,
 })
 // In the order in which they matter. The first that applies is told.
 const lessons = {
@@ -51,6 +56,10 @@ const lessons = {
   scan: {
     text: 'Scan your opponents first. After that every hit counts double.',
     when: (t) => t.shots > 1 && t.blind > 0.5 * t.shots,
+  },
+  repair: {
+    text: 'A damaged system held you back. Repair it yourself in Engineering, that is much faster.',
+    when: (t) => t.harm > 0.4 * t.time,
   },
   move: {
     text: 'Keep the ship moving. At full thrust far fewer shots hit it.',

@@ -178,13 +178,17 @@ export const drills = {
 // Stages in which Engineering sends power to another ship.
 export const feeding = (stage) => stage === 'transfer' || stage === 'liner'
 export const chainRange = 1.05
+// Damage in Engineering: some of six relays burn out. A light runs along them,
+// and whoever presses while it is on a burnt one replaces it. The crew does the
+// same work alone, only slower.
+export const relays = { count: 6, burnt: 3, pass: 0.36, stall: 0.6, crew: 7 }
 const blank = () => ({ times: {}, cargo: null, defeats: 0 })
 // The ship as it leaves the dock for the first time.
 const fresh = () => ({
   drill: null, replay: false, mission: 1, checkpoint: 'survey', patrolling: false, missed: false, advice: null, ambush: false,
   assault: 0, owed: 0, met: null, heard: null, favor: null, secured: [], rounds: 0, wave: 0, streak: 0, defeats: 0, cleared: 0, time: 0,
   refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
-  hull: 100, shield: 100, shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3, tale: blank(),
+  damage: null, hull: 100, shield: 100, shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0, sending: false, cargo: 3, tale: blank(),
 })
 export function createEncounter(random = Math.random) {
   let events = [],
@@ -289,6 +293,9 @@ export function createEncounter(random = Math.random) {
     tale: blank(),
     // Containers still on the freighter.
     cargo: 3,
+    // The system that a hit has damaged, with its relays, the one the light is
+    // on, the seconds it stands still after a slip, and the crew's progress.
+    damage: null,
     contacts: [],
     shots: [],
     selected: null,
@@ -299,7 +306,7 @@ export function createEncounter(random = Math.random) {
   const target = () => find(state.selected)
   const range = (c) => Math.hypot(c.x, c.y)
   const angle = (c) => wrap(Math.atan2(c.x, c.y) - state.yaw)
-  const boost = (id) => 0.5 + state.power[id] * 0.25
+  const boost = (id) => (0.5 + state.power[id] * 0.25) * (state.damage?.id === id ? 0.65 : 1)
   const goal = () => state.contacts.find((c) => ['buoy', 'freighter', 'post', 'pod', 'foundry', 'liner'].includes(c.kind))
   const hostile = (c) => c.kind === 'drone' || c.kind === 'veil' || c.kind === 'foundry' || c.kind === 'slag' || c.kind === 'mine'
   const drones = () => state.contacts.filter(hostile)
@@ -308,6 +315,7 @@ export function createEncounter(random = Math.random) {
   const haste = () => waits[state.level] * (1 - 0.06 * seasoned())
   function stage(next) {
     if (state.stage === next) return
+    state.damage = null
     if (next === 'combat' || next === 'mines') fight = tally()
     state.stage = next
     emit('stage', { stage: next })
@@ -838,6 +846,7 @@ export function createEncounter(random = Math.random) {
   const mercy = () => (state.patrolling ? 1 : (state.mission === 1 ? 0.8 : 1) * 0.85 ** Math.min(3, state.defeats))
   function hurt(blow = 14) {
     lastHit = 0
+    const before = state.hull
     blow *= levels[state.level] * mercy()
     const force = blow * (1 - 0.12 * state.refit.plating) * (1.3 - 0.15 * state.power.shields)
     if (state.shieldsUp && state.shield > 0) {
@@ -855,7 +864,47 @@ export function createEncounter(random = Math.random) {
       state.favor = null
       emit('healed')
     }
-    if (state.hull <= 0) lose()
+    if (state.hull <= 0) return lose()
+    if (state.hull < before || state.shield < 60) harm()
+  }
+  // A hit on the hull or through weak shields knocks out a system.
+  function harm() {
+    if (state.stage !== 'combat' || state.damage || held() || fight.time < fight.spared) return
+    // The first mission is for learning, and in the last the crane is enough.
+    if (!state.drill && !state.patrolling && (state.mission === 1 || state.mission === 4)) return
+    const ids = Object.keys(state.power).filter((id) => id !== fight.harmed)
+    const id = (fight.harmed = ids[Math.floor(random() * ids.length)])
+    const row = Array(relays.count).fill(true)
+    for (let left = relays.burnt; left; ) {
+      const i = Math.floor(random() * relays.count)
+      if (row[i]) left--
+      row[i] = false
+    }
+    state.damage = { id, row, at: 0, time: 0, stall: 0, crew: 0 }
+    emit('damaged', { id })
+  }
+  function replace(i) {
+    const { id, row } = state.damage
+    row[i] = true
+    if (!row.every(Boolean)) return emit('fused')
+    state.damage = null
+    fight.spared = fight.time + 25
+    emit('repaired', { id })
+  }
+  function repair(dt, station) {
+    const d = state.damage
+    if (!d) return
+    fight.harm += dt
+    d.stall = Math.max(0, d.stall - dt)
+    if (station === 'engineering') {
+      if (!d.stall) d.time += dt
+      d.at = Math.floor(d.time / relays.pass) % relays.count
+      return
+    }
+    d.crew += (dt * (1 + 0.25 * state.refit.crew) * (state.level === 'relaxed' ? 1.5 : 1)) / relays.crew
+    if (d.crew < 1) return
+    d.crew = 0
+    replace(d.row.indexOf(false))
   }
   function lose() {
     state.advice = counsel(fight, state, state.advice)
@@ -1257,6 +1306,7 @@ export function createEncounter(random = Math.random) {
       wait(h)
       scan(h, ship.station)
       crewFire(h, ship.station)
+      repair(h, ship.station)
       flyDrones(h)
       assistant(h)
       flyShots(h)
@@ -1498,6 +1548,18 @@ export function createEncounter(random = Math.random) {
       if (Object.values(state.refit).every((n) => n >= 3)) state.owed = 0
       emit('refit', { id })
       return true
+    },
+    // Replace the relay under the light. A slip costs a moment.
+    mend() {
+      const d = state.damage
+      if (!d || d.stall) return false
+      if (!d.row[d.at]) {
+        replace(d.at)
+        return true
+      }
+      d.stall = relays.stall
+      emit('sparked')
+      return false
     },
     // Move a unit of power, borrowing from the best supplied other system.
     setPower(id, step) {

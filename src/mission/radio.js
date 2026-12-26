@@ -77,6 +77,8 @@ const moments = {
   tide: ['Helm', 'That thing is pulling at us. I need a steady hand.'],
   slag: ['Tactical', 'Now it is throwing its slag at us!', 'More slag, straight at us!'],
   grabbed: ['Engineering', 'Its crane has us. Give me everything on the engines!'],
+  damaged: ['Engineering', 'Burnt relays down here. We are on it, but a steady hand would help.', 'That one hit the relays. Give us half a minute, or come and help.'],
+  repaired: ['Engineering', 'Good as new. Well, good as yesterday.', 'Everything is back. Please stop letting them shoot at it.'],
   torn: ['Helm', 'We are free. That will leave a mark.'],
   vanish: ['Science', 'I lost it. Give me a moment with the scanner.', 'Gone again. It cannot have gone far.', 'There is nothing on the scope. That worries me more.'],
 }

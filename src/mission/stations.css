@@ -436,6 +436,45 @@
   color: #a7c0d4;
   font-size: 12px;
 }
+#power .harmed {
+  background: #6b2c1a80;
+  box-shadow: inset 3px 0 #ff7d52;
+}
+.relays {
+  display: none;
+}
+#power .harmed small {
+  display: none;
+}
+#power .harmed .relays {
+  display: flex;
+  gap: 4px;
+  margin-top: 3px;
+}
+.relays i {
+  width: 18px;
+  height: 13px;
+  border-radius: 3px;
+  background: #58b7d8;
+}
+/* A burnt relay is hollow, so it stands out without its color as well. */
+.relays .burnt {
+  background: none;
+  box-shadow: inset 0 0 0 2px #ff7d52;
+}
+.relays .lit {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+#condition .harm:not([hidden]) {
+  color: #ffb08f;
+}
+#condition .harm .meter i {
+  background: #ff7d52;
+}
+#condition .harm[hidden] {
+  display: none;
+}
 #power button {
   padding: 0;
   min-height: 36px;
@@ -1159,7 +1198,7 @@
   /* The jobs done again and again get the whole width. */
   [data-station='tactical'] #tools > :first-child,
   [data-station='helm'] #tools > :last-child,
-  [data-station='engineering'] #tools > :last-child,
+  [data-station='engineering'] #tools > :is(#mend, :last-child),
   [data-station='science'] #tools > :last-child {
     grid-column: 1 / -1;
   }
@@ -1214,7 +1253,7 @@
   [data-station='engineering'] #tools > #power {
     grid-column: span 4;
   }
-  [data-station='engineering'] #tools > :last-child {
+  [data-station='engineering'] #tools > :is(#mend, :last-child) {
     grid-column: span 2;
     align-self: stretch;
   }

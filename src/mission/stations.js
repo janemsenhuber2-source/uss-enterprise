@@ -3,7 +3,7 @@ import * as T from 'three'
 import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { battleSound, missionSound, sampleVolume, setVolume } from '../sound.js'
-import { feeding, arc, blastRange, createEncounter, groups, drills, evasion, levels, objective, phaserRange, quirks, reading, refits, sectorSize } from './encounter.js'
+import { feeding, arc, blastRange, createEncounter, groups, drills, evasion, levels, objective, phaserRange, quirks, reading, refits, relays, sectorSize } from './encounter.js'
 import { calls, favors } from './calls.js'
 import { advise } from './guide.js'
 import { adviceTexts } from './advice.js'
@@ -15,6 +15,7 @@ import { createRadio } from './radio.js'
 import { createScreens } from './screens.js'
 import { createTextSize } from './textsize.js'
 
+const systems = { engines: 'Engines', shields: 'Shields', weapons: 'Weapons' }
 const seats = [
   [/^Helm$/, 'helm'],
   [/^Tactical$/, 'tactical'],
@@ -92,6 +93,14 @@ export function createStations(scene, room, ui, warp, reduced) {
     meters[id] = { fill, value, row: el('div', { class: id }, el('span', { text: say(label) }), el('span', { class: 'meter' }, fill), value) }
     bars.append(meters[id].row)
   }
+  // Only there while a system is damaged.
+  {
+    const fill = el('i'),
+      value = el('b')
+    meters.harm = { fill, value, row: el('div', { class: 'harm' }, el('span'), el('span', { class: 'meter' }, fill), value) }
+    meters.harm.row.hidden = true
+    bars.append(meters.harm.row)
+  }
   // From the chair the captain can leave a job to the crew.
   const orderKeys = { attack: 'T', scan: 'B', approach: 'C' },
     names = { attack: 'Attack', scan: 'Scan', approach: 'Approach' },
@@ -162,6 +171,8 @@ export function createStations(scene, room, ui, warp, reduced) {
     const fill = el('i')
     return { fill, row: el('div', {}, el('span', { text: say(label) }), el('div', { class: 'meter' }, fill)) }
   }
+  const mend = press('Replace relay', 'Space', () => game.mend())
+  mend.id = 'mend'
   const heat = gauge('Heat'),
     reactor = gauge('Reactor'),
     feed = el('div', { id: 'feed' }, heat.row, reactor.row)
@@ -181,8 +192,11 @@ export function createStations(scene, room, ui, warp, reduced) {
       more = el('button', { type: 'button', text: '+', 'aria-label': 'More power to ' + id, onclick: change(1) }),
       cells = el('span', { class: 'cells', role: 'img' }, ...Array.from({ length: 4 }, () => el('i')))
     const row = el('div', {}, el('span', {}, el('b', { text: say(id[0].toUpperCase() + id.slice(1)) }), el('small', { text: say(effect) })), less, cells, more)
+    // While the system is damaged, its relays take the place of the note.
+    const strip = el('span', { class: 'relays', role: 'img', 'aria-label': say('Relays') }, ...Array.from({ length: relays.count }, () => el('i')))
+    row.firstChild.append(strip)
     grid.append(row)
-    return { id, row, cells, less, more }
+    return { id, row, strip, cells, less, more }
   })
   // Two answers to a call, each with what it brings.
   const replies = ['A', 'D'].map((k, i) => {
@@ -199,7 +213,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       tools.append(hold('Left', 'A', 'KeyA'), hold('Right', 'D', 'KeyD'), press('Slower', 'S', () => game.throttle(-0.25)),
         speed, press('Faster', 'W', () => game.throttle(0.25)), evade, swap())
     if (station === 'tactical') tools.append(fire, shields, swap())
-    if (station === 'engineering') tools.append(grid, feed, send, shields)
+    if (station === 'engineering') tools.append(grid, feed, send, mend, shields)
     if (station === 'comms') tools.append(...replies.map((r) => r.b))
     if (station === 'science') tools.append(tuner, signal, down, up, beam, scan, press('Shields', 'X', () => game.shields()))
     name.textContent = say({ helm: 'Helm', tactical: 'Tactical', science: 'Science', engineering: 'Engineering', comms: 'Communications' }[station] || '')
@@ -217,8 +231,13 @@ export function createStations(scene, room, ui, warp, reduced) {
     input()
   }
   const at = () => station || (warp.active ? 'captain' : null)
-  function go() {
+  // Where the next job is. Whoever is already there is sent to the repairs.
+  const calling = () => {
     const { station: wanted } = objective(state)
+    return state.damage && at() === wanted ? 'engineering' : wanted
+  }
+  function go() {
+    const wanted = calling()
     if (wanted) nav.sit(chairs[wanted])
     focusView()
   }
@@ -331,6 +350,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         input()
         return true
       }
+      if (k === 'Space' && state.damage) return once(() => game.mend())
       const ids = rows.map((r) => r.id)
       if (k === 'BracketRight' || k === 'BracketLeft')
         return once(() => (circuit = ids[(ids.indexOf(circuit) + (k === 'BracketRight' ? 1 : 2)) % 3]))
@@ -431,7 +451,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         : state.stage === 'lost' && state.advice ? say(state.missed ? 'They got away.' : 'The hull gave way.') + ' ' + say(adviceTexts[state.advice])
         : say(goal.text))
     card.classList.toggle('fallen', state.stage === 'lost')
-    const wanted = goal.station
+    const wanted = calling()
     place.hidden = !wanted || here === wanted || warp.running
     if (!place.hidden) write(place.firstChild, say('Go to') + ' ' + say(places[wanted]))
     if (state.secured !== marked.list || state.secured.length !== marked.count) mark()
@@ -459,6 +479,13 @@ export function createStations(scene, room, ui, warp, reduced) {
       meters[id].row.classList.toggle('low', n <= 35)
     }
     meters.shield.row.classList.toggle('down', !state.shieldsUp)
+    const { damage: broken } = state
+    meters.harm.row.hidden = !broken
+    if (broken) {
+      write(meters.harm.row.firstChild, say(systems[broken.id]))
+      meters.harm.fill.style.transform = 'scaleX(' + broken.row.filter(Boolean).length / relays.count + ')'
+      write(meters.harm.value, broken.row.filter(Boolean).length + '/' + relays.count)
+    }
     alert.classList.toggle('on', fighting)
     panel.hidden = !station || warp.running
     screen.classList.toggle('stationed', !panel.hidden)
@@ -482,6 +509,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       : station === 'helm' && state.stage === 'escape' ? flight(c)
       : sending ? say(state.jam ? 'The line tripped. It is cooling down.' : state.heat > 0.7 ? 'Almost too hot. Let go.' : 'Reactor:') + (state.jam || state.heat > 0.7 ? '' : ' ' + Math.round(state.signal * 100) + '%')
       : station === 'engineering' && hold ? say(state.power.engines < 4 ? 'The crane holds us. Engines to 4.' : 'Tearing loose:') + (state.power.engines < 4 ? '' : ' ' + Math.round(hold.strain * 100) + '%')
+      : station === 'engineering' && state.damage ? say('Press when the light is on a burnt relay.')
       : station === 'engineering' ? say('Six units of reactor power. Two is normal.') : describe(c))
     list.hidden = station === 'helm' || station === 'engineering' || station === 'comms' || tuning
     const shown = station === 'tactical' ? state.contacts.filter((o) => ['drone', 'veil', 'foundry', 'slag', 'mine'].includes(o.kind)) : state.contacts
@@ -514,6 +542,12 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (station === 'engineering') {
       grid.hidden = shields.hidden = sending
       feed.hidden = send.hidden = !sending
+      // Repairs need the hand that would work the shields. X still does.
+      const { damage: harm } = state
+      mend.hidden = sending || !harm
+      if (harm) shields.hidden = true
+      mend.classList.toggle('ready', !!harm && !harm.stall && !harm.row[harm.at])
+      mend.disabled = harm?.stall > 0
       if (sending) {
         heat.fill.style.transform = 'scaleX(' + state.heat + ')'
         reactor.fill.style.transform = 'scaleX(' + state.signal + ')'
@@ -522,7 +556,14 @@ export function createStations(scene, room, ui, warp, reduced) {
         write(send.firstChild, say(state.jam ? 'Cooling down' : 'Hold to send power'))
       }
       for (const r of rows) {
-        const n = state.power[r.id]
+        const n = state.power[r.id],
+          out = harm?.id === r.id
+        r.row.classList.toggle('harmed', out)
+        if (out)
+          for (const [i, relay] of [...r.strip.children].entries()) {
+            relay.className = harm.row[i] ? '' : 'burnt'
+            if (i === harm.at) relay.classList.add('lit')
+          }
         r.row.classList.toggle('chosen', r.id === circuit)
         r.cells.setAttribute('aria-label', n + ' of 4')
         for (const [i, cell] of [...r.cells.children].entries()) cell.classList.toggle('on', i < n)
@@ -840,6 +881,8 @@ export function createStations(scene, room, ui, warp, reduced) {
     splash: (e) => (e.dodged ? 'Slag bomb dodged' : 'Slag on the hull'),
     grabbed: () => 'Caught by the crane · Engines to 4',
     torn: () => 'Loose again',
+    damaged: (e) => systems[e.id] + ' damaged · Repair in Engineering',
+    repaired: (e) => systems[e.id] + ' repaired',
     collapse: () => (state.patrolling ? 'The Foundry is beaten' : 'Core failing · Get clear'),
     escaped: () => 'Clear of the blast · The Foundry is gone',
     raised: () => 'Shields up',

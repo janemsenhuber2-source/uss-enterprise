@@ -357,13 +357,17 @@ const voices = {
   energized: [['sine', 880, 1320, 0.05, 0, 1.7], ['sine', 1109, 1661, 0.04, 0.15, 1.5], ['sine', 1318, 1976, 0.035, 0.3, 1.4], ['air', 3200, 5200, 0.06, 0, 1.7]],
   beamed: [['sine', 659, 659, 0.07, 0, 0.16], ['sine', 988, 988, 0.07, 0.13, 0.35]],
   slipped: [['triangle', 392, 247, 0.1, 0, 0.35], ['air', 1500, 500, 0.12, 0, 0.3]],
+  damaged: [['air', 3400, 900, 0.2, 0, 0.3], ['triangle', 247, 165, 0.11, 0.12, 0.3], ['triangle', 247, 165, 0.11, 0.5, 0.4]],
+  fused: [['triangle', 196, 196, 0.12, 0, 0.07], ['sine', 784, 784, 0.08, 0.05, 0.13]],
+  sparked: [['air', 5200, 2000, 0.2, 0, 0.12], ['triangle', 150, 110, 0.12, 0, 0.2]],
+  repaired: [['triangle', 196, 196, 0.12, 0, 0.07], ['sine', 392, 523, 0.09, 0.08, 0.2], ['sine', 784, 784, 0.08, 0.26, 0.35]],
   tide: [['sine', 62, 38, 0.26, 0, 1.3], ['air', 240, 90, 0.2, 0, 1.2]],
   finale: [[0, 262], [0, 392], [0.5, 349], [0.5, 523], [1, 440], [1, 659], [1.6, 523], [1.6, 784], [1.6, 330]].map(([delay, hz]) => ['triangle', hz, hz, 0.06, delay, delay < 1.6 ? 0.9 : 2.6]),
   success: [['sine', 392, 392, 0.07, 0, 0.3], ['sine', 494, 494, 0.07, 0.2, 0.3], ['sine', 740, 740, 0.07, 0.4, 0.7]],
 }
 // Measured against the bridge ambience with tests/mission-audio.mjs.
 const lift = {
-  radio: 2.8,
+  radio: 2.8, fused: 1.7, sparked: 1.9,
   refit: 1.8, phaser: 3, bolt: 2.4, shield: 1.4, miss: 3.5, alert: 2, raised: 1.8, lowered: 1.8, charged: 5.6, scanned: 2.6, assisted: 2.6, marked: 2.6, clean: 4.8, evade: 1.6, evaded: 3.5, nimble: 8.5, echo: 2.2,
   vanish: 1.9, reveal: 1.9, exposed: 1.9, lance: 2, broken: 2, spoiled: 2, struck: 1.5, order: 2.8, power: 2, clear: 2.2, success: 2,
 }
