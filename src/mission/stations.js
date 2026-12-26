@@ -386,13 +386,16 @@ export function createStations(scene, room, ui, warp, reduced) {
   const km = (n) => (german ? n.toFixed(1).replace('.', ',') : n.toFixed(1)) + ' km'
   // Red alert rules in a fight and between mines.
   const alarmed = () => state.stage === 'combat' || state.stage === 'mines'
+  // Where space is short the marked button already tells who is meant.
+  const compact = matchMedia('(max-width: 700px), (max-height: 500px)')
   function describe(c) {
     if (!c) return say(state.stage === 'depart' || state.stage === 'patrol' ? 'No contacts in range.' : 'No contact selected.')
     if (c.hidden) return say(station === 'science' ? 'The Veil is out of sight. Scan its trail to expose it.' : 'The Veil is out of sight.') + (c.scan ? ' ' + Math.round(c.scan * 100) + '%' : '')
     const side = game.angle(c)
-    const where = say(c.name) + ' ' + say('at') + ' ' + km(game.range(c)) + ', ' + Math.abs(Math.round((side * 180) / Math.PI)) + '° ' + say(side < 0 ? 'left' : 'right')
-    if (station === 'tactical' && game.guarded(c)) return where + '. ' + say('Covered by the guardian, hits count half.')
-    if (station === 'tactical' && c.scan < 1 && ['drone', 'veil', 'foundry'].includes(c.kind)) return where + '. ' + say('Not scanned, hits count half.')
+    const brief = compact.matches && station === 'tactical'
+    const where = (brief ? '' : say(c.name) + ' ' + say('at') + ' ') + km(game.range(c)) + ', ' + Math.abs(Math.round((side * 180) / Math.PI)) + '° ' + say(side < 0 ? 'left' : 'right')
+    if (station === 'tactical' && game.guarded(c)) return where + '. ' + say(brief ? 'Covered: half effect.' : 'Covered by the guardian, hits count half.')
+    if (station === 'tactical' && c.scan < 1 && ['drone', 'veil', 'foundry'].includes(c.kind)) return where + '. ' + say(brief ? 'Not scanned: half effect.' : 'Not scanned, hits count half.')
     if (station !== 'science') return where
     if (c.scan < 1) return where + '. ' + (c.scan ? say('Scan') + ' ' + Math.round(c.scan * 100) + '%' : say('Not scanned'))
     return where + '. ' + say({
@@ -522,7 +525,12 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (names !== drawn) {
       drawn = names
       list.replaceChildren(...shown.map((o) => {
-        const b = el('button', { type: 'button', 'aria-pressed': String(o.id === state.selected), class: o.role || o.kind, text: say(o.name) + (o.scan >= 1 ? ' ✓' : '') })
+        const b = el('button', { type: 'button', 'aria-pressed': String(o.id === state.selected), class: o.role || o.kind })
+        // The letter stands on its own, so that small screens can put it on top.
+        const [, name, letter] = say(o.name).match(/^(.*?)( [A-Z])?$/)
+        const tag = (letter || '') + (o.scan >= 1 ? ' ✓' : '')
+        b.append(el('span', { class: 'name', text: name }), el('span', { class: 'tag', text: tag }))
+        b.classList.toggle('tagged', !!letter)
         b.onclick = () => { game.choose(o.id); focusView() }
         b.prepend(el('i', { 'aria-hidden': 'true' }))
         return b

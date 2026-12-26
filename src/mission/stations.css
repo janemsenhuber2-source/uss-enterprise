@@ -246,6 +246,12 @@
   transform: scaleX(var(--aim, 0));
   transform-origin: left;
 }
+#contacts button {
+  gap: 0;
+}
+#contacts .tag {
+  white-space: pre;
+}
 #contacts .aiming {
   border-color: #ffcf5c;
 }
@@ -269,6 +275,11 @@
 }
 #contacts .veil {
   color: #dcb8ff;
+}
+/* Text and background fade on different clocks when a computer is slow, and
+   the label would vanish for a moment. These buttons switch at once. */
+#console #tools > button {
+  transition: none;
 }
 #console #tools button.ready {
   background: #d8f3ff;
@@ -1160,6 +1171,35 @@
     min-height: 40px;
   }
 }
+/* All targets share one row: arrow and letter on top, the name below. */
+@media (max-width: 700px), (max-height: 500px) {
+  #console[data-station='tactical'] #contacts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+  }
+  #console[data-station='tactical'] #contacts button {
+    padding: 3px 4px 5px;
+    line-height: 1.15;
+  }
+  [data-station='tactical'] .tagged {
+    flex-wrap: wrap;
+    align-content: center;
+  }
+  [data-station='tactical'] .tagged .name {
+    order: 1;
+    flex: 1 0 100%;
+    font-size: 12px;
+  }
+  [data-station='tactical'] .tagged i {
+    margin-right: 3px;
+  }
+}
+/* The seat button names the station already. */
+@media (max-height: 500px) {
+  [data-station='tactical'] header {
+    display: none;
+  }
+}
 @media (max-width: 480px), (max-height: 500px) {
   #power .harmed .relays {
     display: none;
@@ -1177,6 +1217,12 @@
   }
   #mend .relays i {
     height: 18px;
+  }
+  #mend.ready .lit {
+    outline-color: #0a2638;
+  }
+  #mend.ready .burnt {
+    box-shadow: inset 0 0 0 2px #c2401a;
   }
 }
 @media (max-height: 500px) {

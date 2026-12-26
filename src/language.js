@@ -339,6 +339,7 @@ const de = {
   'Lights! Listen to them cheer. Our chief engineer is coming over with a gift.': 'Licht! Hört ihr sie jubeln? Unsere Technikchefin kommt mit einem Geschenk rüber.',
   'A tender is taking everybody off. Thank you for trying.': 'Ein Versorger holt alle ab. Danke für den Versuch.',
   'Dart': 'Jäger', 'Guardian': 'Wächter', 'Gunner': 'Kanonier', 'Shot weakened': 'Schuss abgeschwächt', 'Take out the guardian': 'Schalte den Wächter aus',
+  'Covered: half effect.': 'Geschützt: halbe Wirkung.', 'Not scanned: half effect.': 'Nicht gescannt: halbe Wirkung.',
   'Covered by the guardian, hits count half.': 'Vom Wächter geschützt: halbe Wirkung.', 'Not scanned, hits count half.': 'Nicht gescannt: halbe Wirkung.',
   'Fast, with a thin hull. One phaser hit will do.': 'Schnell, mit dünner Hülle. Ein Treffer genügt.', 'Its shield halves every hit on the others.': 'Sein Schild halbiert jeden Treffer auf die anderen.',
   'Its cannon hits hard. Hit it while it aims, and the shot is lost.': 'Seine Kanone trifft hart. Triff ihn beim Zielen, dann verliert er den Schuss.',

@@ -96,6 +96,17 @@ const pages = () => page.evaluate(async () => {
 assert.deepEqual(await pages(), [1, 1024, 960], 'The bridge screens follow the fight')
 await page.evaluate(() => window.tour.render(30))
 assert.equal(await page.locator('#contacts button').count(), 3)
+// In a flat window the targets share one row and leave most of the view free.
+const before = page.viewportSize()
+await page.setViewportSize({ width: 720, height: 480 })
+await step(0.05)
+const flat = await page.evaluate(() => {
+  const rows = new Set([...document.querySelectorAll('#contacts button')].map((b) => b.offsetTop))
+  return [rows.size, document.getElementById('console').offsetHeight < 160]
+})
+assert.deepEqual(flat, [1, true])
+await page.setViewportSize(before)
+await step(0.05)
 // The list shows where everybody is and who is about to attack.
 await page.evaluate(() => {
   const { state } = window.tour.stations.game
