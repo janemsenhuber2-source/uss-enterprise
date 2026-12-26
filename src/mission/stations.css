@@ -224,6 +224,12 @@
   width: 3px;
   background: #fff;
 }
+#tuner.locked .carrier {
+  background: #7dffd0a6;
+}
+#tuner.lost {
+  opacity: 0.45;
+}
 #feed {
   flex: 1 0 100%;
   display: grid;
@@ -715,7 +721,8 @@
     padding: 0 6px;
   }
   #tools > :is(#tuner, #signal, #power, #feed),
-  [data-station='engineering'] #tools > .hold {
+  [data-station='engineering'] #tools > .hold,
+  #tools > #energize {
     grid-column: 1 / -1;
   }
   #contacts button {

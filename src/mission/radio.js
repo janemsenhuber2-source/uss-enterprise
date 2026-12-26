@@ -20,8 +20,9 @@ const story = {
     observe: ['Halden Post', 'The engines quit an hour ago. Our screens show nothing at all.'],
     combat: ['Science', 'There is something out there. It bends the starlight.'],
     approach: ['Halden Post', 'Is it gone? Then quickly, please. We are still falling.'],
+    beam: ['Halden Post', 'The air is almost gone. Get us out first, then save the station.'],
     tow: ['Engineering', 'The line is fast. Pull steadily and it will hold.'],
-    return: ['Halden Post', 'The orbit is stable. Eleven people are hugging in here.'],
+    return: ['Science', 'The orbit is stable. Eleven people are hugging in the transporter room.'],
   },
   4: {
     trace: ['Science', 'All the drones listen to one voice. Let us find out whose.'],
@@ -43,6 +44,8 @@ const moments = {
   recovered: ['Marigold', 'You got it back! We could kiss you.'],
   away: ['Marigold', 'It is gone. Better a container than one of us.'],
   tripped: ['Engineering', 'The line tripped. Shorter bursts, please.'],
+  slipped: ['Science', 'The pattern slipped. Everybody is safe, we try again.'],
+  tide: ['Helm', 'That thing is pulling at us. I need a steady hand.'],
   vanish: ['Science', 'I lost it. Give me a moment with the scanner.'],
 }
 const ambush = ['Tactical', 'It was bait!'],

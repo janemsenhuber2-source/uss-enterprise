@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { t as say, german } from '../language.js'
 import { live } from '../panels.js'
-import { arc, blastRange, phaserRange } from './encounter.js'
+import { arc, blastRange, groups, phaserRange } from './encounter.js'
 
 // During a fight the consoles drop their routine pages and show the real
 // state of the ship. One map serves every wide console screen, one sheet with
@@ -74,6 +74,7 @@ export function createScreens() {
     else c.arc(x, y, r * 0.8, 0, tau)
     c.fill()
   }
+  const calm = ({ stage }) => stage === 'transfer' || stage === 'beam'
   // The center and radius match the sweep that already runs on these screens.
   function chart({ state, range, angle }) {
     const { c } = wide,
@@ -81,7 +82,7 @@ export function createScreens() {
       Y = 237,
       R = 168,
       far = state.stage === 'escape' ? blastRange : 14
-    ground(c, 0, 0, 1024, 512, say({ escape: 'Outrun the blast', transfer: 'Marigold' }[state.stage] || 'Red alert').toUpperCase(), state.stage === 'transfer')
+    ground(c, 0, 0, 1024, 512, say({ escape: 'Outrun the blast', transfer: 'Marigold', beam: 'Halden Post' }[state.stage] || 'Red alert').toUpperCase(), calm(state))
     c.save()
     c.translate(X, Y)
     for (const f of [0.25, 0.5, 0.75, 1]) ring(c, 0, 0, R * f, f === 1 ? ice : dim, f === 1 ? 3 : 1.5)
@@ -140,7 +141,7 @@ export function createScreens() {
   }
   function ship({ state }) {
     const { c } = square
-    ground(c, 0, 0, 696, 480, say('Ship').toUpperCase(), state.stage === 'transfer')
+    ground(c, 0, 0, 696, 480, say('Ship').toUpperCase(), calm(state))
     const X = 212,
       Y = 262
     // The shield is a ring of cells around the hull. They go out one by one.
@@ -174,6 +175,30 @@ export function createScreens() {
       gauge(c, 40, y + 42, 616, 44, 28, value, color)
     })
     text(c, say(state.jam ? 'Cooling down' : hot ? 'Let go' : state.flow > 0.05 ? 'Power is flowing' : 'Ready').toUpperCase(), 348, 428, 40, hot ? red : '#7dffd0', 'center', 616)
+    c.restore()
+  }
+  // The transporter: who is over, and the pattern crossing its lock.
+  function transporter({ state }) {
+    const { c } = square,
+      over = Math.round(state.signal * 11),
+      { half } = groups[state.group],
+      hit = state.beaming > 0 || Math.abs(state.pattern - state.lock) <= half
+    c.save()
+    c.translate(0, 480)
+    ground(c, 0, 0, 696, 480, say('Transporter').toUpperCase(), true)
+    for (let i = 0; i < 11; i++) {
+      const x = 68 + i * 56
+      c.fillStyle = i < over ? '#7dffd0' : i < over + groups[state.group].size && state.beaming ? '#ffe2a0' : '#17374a'
+      c.beginPath()
+      c.arc(x, 106, 13, 0, tau)
+      c.fill()
+      box(c, x - 17, 126, 34, 50, c.fillStyle)
+    }
+    box(c, 40, 226, 616, 92, '#0d2435')
+    box(c, 40 + 616 * (state.lock - half), 226, 1232 * half, 92, hit ? '#3f9c83' : '#1f5a52')
+    box(c, 36 + 616 * state.pattern, 218, 8, 108, state.jam ? red : white)
+    text(c, over + ' / 11', 40, 400, 64, white)
+    text(c, say(state.beaming ? 'Energizing' : state.shieldsUp ? 'Shields up' : state.jam ? 'Realigning' : 'Ready').toUpperCase(), 656, 400, 36, state.jam || state.shieldsUp ? red : '#7dffd0', 'right', 400)
     c.restore()
   }
   function aim(game) {
@@ -223,6 +248,7 @@ export function createScreens() {
       chart(game)
       ship(game)
       if (game.state.stage === 'transfer') line(game)
+      else if (game.state.stage === 'beam') transporter(game)
       else aim(game)
       wide.map.needsUpdate = square.map.needsUpdate = true
     },

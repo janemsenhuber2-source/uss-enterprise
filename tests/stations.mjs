@@ -152,6 +152,34 @@ await step(0.5)
 await page.keyboard.up(' ')
 assert.equal((await state()).stage, 'return')
 assert((await shown('#power')) && !(await shown('#feed')))
+// The transporter answers to one press, and only with the shields down.
+await page.evaluate(() => {
+  const { game } = window.tour.stations
+  game.reset()
+  game.resume({ mission: 3 })
+  Object.assign(game.state, { checkpoint: 'beam', shieldsUp: true })
+  window.tour.warp.frame.system = 4
+  window.step(0.1)
+  window.sit('Science 01')
+})
+assert((await shown('#energize')) && !(await page.locator('#tools .hold').filter({ visible: true }).count()))
+assert(await page.locator('#energize').isDisabled(), 'Shields stop the transporter')
+await page.keyboard.press('x')
+const aimed = (hit) => page.evaluate((hit) => {
+  const { state } = window.tour.stations.game
+  state.jam = 0
+  for (let i = 0; i < 400 && Math.abs(state.pattern - state.lock) < 0.05 !== hit; i++) window.step(0.05)
+}, hit)
+await aimed(true)
+await page.keyboard.press(' ')
+await step(2)
+s = await state()
+assert(s.group === 1 && s.signal > 0.2, 'The first group is over')
+await page.evaluate(() => (window.tour.stations.game.state.lock = 0.95))
+await page.evaluate(() => { const { state } = window.tour.stations.game; for (let i = 0; i < 400 && state.pattern > 0.3; i++) window.step(0.05) })
+await page.keyboard.press(' ')
+await step(0.1)
+assert((await state()).jam > 0 && (await page.locator('#energize').isDisabled()), 'A miss costs time')
 // The Foundry shows when it can be hit, and the helm how far the blast reaches.
 await page.evaluate(() => {
   const { game } = window.tour.stations
@@ -294,9 +322,9 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
         return r?.width && getComputedStyle(o).visibility !== 'hidden' ? r : null
       }
       const faults = []
-      for (const [seat, checkpoint, mission = 1] of [['Captain’s chair', 'combat'], ['Tactical', 'combat'], ['Helm', 'approach'], ['Science 01', 'restore'], ['Engineering 01', 'approach'], ['Engineering 01', 'transfer', 2]]) {
+      for (const [seat, checkpoint, mission = 1] of [['Captain’s chair', 'combat'], ['Tactical', 'combat'], ['Helm', 'approach'], ['Science 01', 'restore'], ['Engineering 01', 'approach'], ['Engineering 01', 'transfer', 2], ['Science 01', 'beam', 3]]) {
         state.mission = mission
-        for (const system of [0, mission]) {
+        for (const system of [0, mission === 3 ? 4 : mission]) {
           state.checkpoint = checkpoint
           warp.frame.system = system
           stations.tick(0.05, 30, still, true)

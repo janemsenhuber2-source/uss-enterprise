@@ -3,7 +3,7 @@ import * as T from 'three'
 import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { battleSound, missionSound } from '../sound.js'
-import { arc, blastRange, createEncounter, levels, objective, phaserRange, quirks, refits } from './encounter.js'
+import { arc, blastRange, createEncounter, groups, levels, objective, phaserRange, quirks, refits } from './encounter.js'
 import { advise } from './guide.js'
 import { createOutside } from './outside.js'
 import { createDamage } from './damage.js'
@@ -156,6 +156,8 @@ export function createStations(scene, room, ui, warp, reduced) {
   const heat = gauge('Heat'),
     reactor = gauge('Reactor'),
     feed = el('div', { id: 'feed' }, heat.row, reactor.row)
+  const beam = press('Energize', 'Space', () => game.energize())
+  beam.id = 'energize'
   const speed = el('output')
   const tuner = el('div', { id: 'tuner' }, el('i', { class: 'carrier' }), el('i', { class: 'needle' })),
     signal = el('div', { id: 'signal' }, el('i'))
@@ -180,7 +182,7 @@ export function createStations(scene, room, ui, warp, reduced) {
         speed, press('Faster', 'W', () => game.throttle(0.25)), swap())
     if (station === 'tactical') tools.append(fire, shields, swap())
     if (station === 'engineering') tools.append(grid, feed, send, shields)
-    if (station === 'science') tools.append(tuner, signal, down, up, scan, press('Shields', 'X', () => game.shields()))
+    if (station === 'science') tools.append(tuner, signal, down, up, beam, scan, press('Shields', 'X', () => game.shields()))
     name.textContent = say({ helm: 'Helm', tactical: 'Tactical', science: 'Science', engineering: 'Engineering' }[station] || '')
     // Controls that were put away missed any change of key names.
     relabel()
@@ -285,6 +287,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (k === 'KeyX') return once(() => game.shields())
     if (k !== 'Space') return false
     if (station === 'tactical') return once(shoot)
+    if (state.stage === 'beam') return once(() => game.energize())
     held.add(k)
     input()
     return true
@@ -384,9 +387,13 @@ export function createStations(scene, room, ui, warp, reduced) {
     if (panel.hidden) return
     const c = game.target()
     const towing = station === 'helm' && state.stage === 'tow'
-    const tuning = station === 'science' && tunes()
+    const beaming = station === 'science' && state.stage === 'beam'
+    const tuning = beaming || (station === 'science' && tunes())
     const sending = station === 'engineering' && state.stage === 'transfer'
-    write(readout, tuning
+    write(readout, beaming
+      ? state.shieldsUp ? say('The transporter cannot reach through the shields. Lower them.')
+        : state.jam ? say('Pattern lost. Realigning.') : say('On board:') + ' ' + Math.round(state.signal * 11) + ' ' + say('of') + ' 11'
+      : tuning
       ? state.shieldsUp ? say('Shields block the signal. Lower them first.') : say(state.stage === 'trace' ? 'Signal traced:' : 'Signal restored:') + ' ' + Math.round(state.signal * 100) + '%'
       : towing ? towLine(c)
       : station === 'helm' && state.stage === 'escape' ? flight(c)
@@ -435,13 +442,22 @@ export function createStations(scene, room, ui, warp, reduced) {
       tuner.hidden = signal.hidden = !tuning
       for (const b of tools.querySelectorAll('button')) {
         const tune = b === down || b === up
-        b.hidden = b === scan ? tuning : tune ? !tuning : !tuning
+        b.hidden = b === scan ? tuning : b === beam ? !beaming : tune ? !tuning || beaming : !tuning
       }
       write(tools.lastChild.firstChild, say(state.shieldsUp ? 'Lower shields' : 'Raise shields'))
       scan.disabled = !c || c.scan >= 1
       scan.style.setProperty('--charge', c?.scan || 0)
-      tuner.firstChild.style.left = state.carrier * 100 + '%'
-      tuner.lastChild.style.left = state.tune * 100 + '%'
+      const { half } = groups[state.group]
+      tuner.firstChild.style.left = (beaming ? state.lock : state.carrier) * 100 + '%'
+      tuner.firstChild.style.width = beaming ? half * 200 + '%' : ''
+      tuner.lastChild.style.left = (beaming ? state.pattern : state.tune) * 100 + '%'
+      tuner.classList.toggle('locked', beaming && (state.beaming > 0 || Math.abs(state.pattern - state.lock) <= half))
+      tuner.classList.toggle('lost', beaming && state.jam > 0)
+      if (beaming) {
+        beam.disabled = state.shieldsUp || state.jam > 0 || state.beaming > 0
+        write(beam.firstChild, say(state.beaming ? 'Energizing' : state.jam ? 'Realigning' : 'Energize'))
+        beam.style.setProperty('--charge', state.beaming ? 1 - state.beaming / 1.8 : 0)
+      }
       signal.firstChild.style.transform = 'scaleX(' + state.signal + ')'
     }
     drawScope()
@@ -621,6 +637,9 @@ export function createStations(scene, room, ui, warp, reduced) {
     parts: () => 'Spare parts · Hull repaired',
     weathered: () => 'Plasma front passed · Shields charged',
     battered: (e) => (e.blast ? 'Caught in the blast' : 'Plasma front passed · Hull damaged'),
+    beamed: (e) => 'Transport complete · ' + e.over + ' ' + say('of') + ' 11',
+    slipped: () => 'Pattern lost · Try again',
+    tide: () => 'Tide · Hold the heading',
     stolen: () => 'Container taken · Stop the thief',
     recovered: () => 'Container recovered',
     away: () => 'The thief got away',
@@ -733,7 +752,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     document.getElementById('mainMenu').click()
   }
   // How hard each event shakes the bridge.
-  const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, tripped: 0.25 }
+  const blows = { shield: 0.35, hull: 0.8, struck: 0.5, collapse: 0.45, battered: 1, weathered: 0.5, escaped: 0.9, tripped: 0.25, tide: 0.4 }
   function react(e) {
     if (e.type === 'refit') save()
     if (e.type === 'stage') save()
@@ -808,7 +827,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       const { hull, contacts } = state
       battleSound(red ? { danger: Math.min(1, (100 - hull) / 70), hidden: contacts.some((c) => c.hidden), low: hull <= 35 } : null)
       glow = red ? Math.min(1, glow + dt) : Math.max(0, glow - dt * 0.7)
-      screens.update(game, red || (started && !warp.running && (state.stage === 'escape' || state.stage === 'transfer')), dt)
+      screens.update(game, red || (started && !warp.running && (state.stage === 'escape' || state.stage === 'transfer' || state.stage === 'beam')), dt)
       light(glow * (reduced ? 0.85 : 0.84 + 0.16 * Math.sin(t * 2.6)))
       const moving = outside.update(game, dt, t, sky, warp.running, reduced)
       refresh()

@@ -424,8 +424,16 @@ export function createOutside(scene) {
         loot.rotation.set(0.1, reduced ? 0.4 : 0.4 + 0.3 * Math.sin(t * 0.9), 0.08)
       }
       const freighter = state.contacts.find((c) => c.kind === 'freighter')
-      supply.visible = !hidden && state.stage === 'transfer' && state.flow > 0.03 && !!freighter
-      if (supply.visible) {
+      const post = state.contacts.find((c) => c.kind === 'post')
+      supply.visible = !hidden && ((state.stage === 'transfer' && state.flow > 0.03 && !!freighter) || (state.beaming > 0 && !!post))
+      if (supply.visible && state.beaming) {
+        // The transporter swells and fades once for every group.
+        const u = supply.material.uniforms
+        u.from.value.set(0, -3.4, -26)
+        locate(post, state.yaw, sky, u.to.value)
+        u.power.value = 0.7 * Math.sin(Math.PI * (1 - state.beaming / 1.8))
+        u.color.value.setRGB(0.55, 0.75, 1)
+      } else if (supply.visible) {
         const u = supply.material.uniforms
         u.from.value.set(0, -3.4, -26)
         locate(freighter, state.yaw, sky, u.to.value)

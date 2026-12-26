@@ -19,7 +19,7 @@ const polar = (bearing, range) => ({ x: Math.sin(bearing) * range, y: Math.cos(b
 export const missions = {
   1: { site: SITE, first: 'survey', waves: [3], steps: ['survey', 'combat', 'approach', 'restore', 'return'] },
   2: { site: 2, first: 'search', waves: [2, 2], steps: ['search', 'approach', 'power', 'combat', 'transfer', 'return'] },
-  3: { site: 4, first: 'observe', waves: [1], steps: ['observe', 'combat', 'approach', 'tow', 'return'] },
+  3: { site: 4, first: 'observe', waves: [1], steps: ['observe', 'combat', 'approach', 'beam', 'tow', 'return'] },
   4: { site: 3, first: 'trace', waves: [1], steps: ['trace', 'combat', 'escape', 'return'] },
 }
 const goals = {
@@ -29,7 +29,8 @@ const goals = {
   power: { station: 'engineering', title: 'Cover the Marigold', text: 'Raise the shields and set their power to 4 to stretch them around the freighter.' },
   transfer: { station: 'engineering', title: 'Start their reactor', text: 'Send power across in bursts. Let go before the line overheats.' },
   observe: { station: 'science', title: 'Scan Halden Post', text: 'Something is feeding on the station. Hold the scan to find out what.' },
-  tow: { station: 'helm', title: 'Tow the station clear', text: 'Turn to the marker and give full thrust. The line needs engine power 3 or more.' },
+  beam: { station: 'science', title: 'Beam the crew aboard', text: 'Lower the shields. Energize while the white line crosses the green lock.' },
+  tow: { station: 'helm', title: 'Tow the station clear', text: 'Turn to the marker and give full thrust. The black hole tugs at you, so keep correcting.' },
   trace: { station: 'science', title: 'Trace the signal', text: 'Lower the shields. Keep the tuner on the signal that steers the drones.' },
   escape: { station: 'helm', title: 'Outrun the blast', text: 'The Foundry’s core is failing. Turn away and give full thrust. Engine power helps.' },
   pod: { station: 'helm', title: 'Rescue the escape pod', text: 'Close to 1.5 km before its air runs out. The engineer on board can refit the ship.' },
@@ -54,7 +55,7 @@ const goals = {
   3: {
     depart: { station: 'captain', title: 'Reach Halden Post', text: 'A research station is sinking toward the black hole. Set a course to Umbra.' },
     combat: { station: 'tactical', title: 'Drive off the Veil', text: 'It hides between attacks. A scan pulls it back into view. Hit it while its lance charges.' },
-    approach: { station: 'helm', title: 'Reach the station', text: 'Turn toward Halden Post and close to 1.5 km to attach the tow line.' },
+    approach: { station: 'helm', title: 'Reach the station', text: 'Turn toward Halden Post and close to 1.5 km. The crew has little air left.' },
     return: { station: 'captain', title: 'Report to Sol', text: 'Halden Post holds a safe orbit again. Set a course to Sol.' },
     complete: { station: null, title: 'Mission complete', text: 'All eleven researchers are safe. They know where the drones come from.' },
   },
@@ -86,6 +87,13 @@ export const refits = {
   plating: { title: 'Shields', text: 'Take 12% less damage' },
   crew: { title: 'Crew', text: 'Work 25% faster' },
 }
+// Eleven researchers come over in four groups. The lock gets smaller each time.
+export const groups = [
+  { size: 3, half: 0.15 },
+  { size: 3, half: 0.13 },
+  { size: 3, half: 0.115 },
+  { size: 2, half: 0.1 },
+]
 // How hard a hit lands. Everything else stays the same on every level.
 export const levels = { relaxed: 0.6, normal: 1, hard: 1.3 }
 // On patrol every system bends the rules of a fight in its own way, by its
@@ -154,6 +162,12 @@ export function createEncounter(random = Math.random) {
     flow: 0,
     heat: 0,
     jam: 0,
+    // The transporter: where its pattern is, where the lock sits, how many
+    // groups are over, and how long the running transport still takes.
+    pattern: 0.5,
+    lock: 0.5,
+    group: 0,
+    beaming: 0,
     // Containers still on the freighter.
     cargo: 3,
     contacts: [],
@@ -277,7 +291,7 @@ export function createEncounter(random = Math.random) {
     state.shots = []
     state.selected = null
     state.scanning = false
-    state.signal = state.left = state.flow = state.heat = state.jam = 0
+    state.signal = state.left = state.flow = state.heat = state.jam = state.beaming = 0
     state.ambush = false
     beat = 0
     state.speed = state.throttle = state.turn = state.yawRate = state.yaw = 0
@@ -362,13 +376,62 @@ export function createEncounter(random = Math.random) {
     if (state.checkpoint !== 'observe') post.scan = 1
     if (state.checkpoint === 'combat') stalk()
     else if (state.checkpoint === 'tow') tow(post)
+    else if (state.checkpoint === 'beam') {
+      Object.assign(post, polar(0.3, holdRange))
+      evacuate()
+    }
     else stage(state.checkpoint)
+  }
+  function evacuate() {
+    state.group = 0
+    state.jam = state.beaming = state.signal = 0
+    state.lock = 0.35 + 0.3 * random()
+    state.checkpoint = 'beam'
+    stage('beam')
+  }
+  const inside = () => Math.abs(state.pattern - state.lock) <= groups[state.group].half
+  function energize() {
+    if (state.stage !== 'beam' || state.jam || state.beaming) return false
+    if (state.shieldsUp) return false
+    if (!inside()) {
+      state.jam = 1.6
+      emit('slipped')
+      return false
+    }
+    state.beaming = 1.8
+    emit('energized')
+    return true
+  }
+  function transport(dt) {
+    state.jam = Math.max(0, state.jam - dt)
+    // Shields that go up in the middle cut the transport off.
+    if (state.beaming && state.shieldsUp) {
+      state.beaming = 0
+      state.jam = 1.6
+      return emit('slipped')
+    }
+    if (!state.beaming) {
+      state.pattern = 0.5 + 0.45 * Math.sin(clock * 1.35)
+      return
+    }
+    state.beaming = Math.max(0, state.beaming - dt)
+    if (state.beaming) return
+    state.group++
+    const over = groups.slice(0, state.group).reduce((n, g) => n + g.size, 0)
+    state.signal = over / 11
+    emit('beamed', { over })
+    if (state.group < groups.length) {
+      state.lock = 0.25 + 0.5 * random()
+      return
+    }
+    state.group = 0
+    tow(state.contacts.find((c) => c.kind === 'post'))
   }
   function tow(post) {
     // The station trails on its line. Only the heading and thrust matter now.
     Object.assign(post, polar(wrap(state.yaw + Math.PI), 1.2))
     state.selected = add('marker', 'Safe orbit', state.yaw + 1.5, 12, 0.6, { scan: 1 }).id
-    state.signal = 0
+    state.signal = beat = 0
     state.checkpoint = 'tow'
     stage('tow')
   }
@@ -542,6 +605,7 @@ export function createEncounter(random = Math.random) {
       return
     }
     if (state.stage === 'transfer') return feed(dt, station)
+    if (state.stage === 'beam') return transport(dt)
     const manned = station === 'science'
     if (!(manned ? state.scanning : state.orders.scan) || !c || c.scan >= 1) return
     c.scan = Math.min(1, c.scan + ((manned ? dt : dt * 0.5 * (1 + 0.25 * state.refit.crew)) / (hostile(c) ? 2.2 : c.kind === 'echo' ? 3 : 4.5)) * (state.shieldsUp ? 0.6 : 1) * quirk('scan'))
@@ -634,6 +698,12 @@ export function createEncounter(random = Math.random) {
       Object.assign(post, polar(wrap(state.yaw + Math.PI), 1.2))
       const pulling = state.power.engines >= 3 && state.throttle === 1 && Math.abs(angle(mark)) < 0.2
       state.signal = clamp(state.signal + (pulling ? dt / 14 : -dt / 40), 0, 1)
+      // Every few seconds a tide throws the bow off its heading.
+      if (state.signal > 0 && (beat += dt) > 5.5) {
+        beat = 0
+        state.yawRate += random() < 0.5 ? -0.85 : 0.85
+        emit('tide')
+      }
       if (state.signal < 1) return
       state.throttle = 0
       state.selected = post.id
@@ -660,7 +730,10 @@ export function createEncounter(random = Math.random) {
     if (state.stage === 'approach' && buoy && range(buoy) <= holdRange + 0.1) {
       state.throttle = 0
       state.orders.approach = false
-      if (state.mission === 3) return tow(buoy)
+      if (state.mission === 3) {
+        state.selected = buoy.id
+        return evacuate()
+      }
       state.checkpoint = state.mission === 2 ? 'power' : 'restore'
       state.selected = buoy.id
       stage(state.checkpoint)
@@ -800,6 +873,7 @@ export function createEncounter(random = Math.random) {
     target,
     solution,
     fire,
+    energize,
     update,
     drain() {
       const out = events

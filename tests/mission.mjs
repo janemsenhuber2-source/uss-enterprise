@@ -24,7 +24,9 @@ let wins = 0,
   retries3 = 0,
   retries4 = 0,
   spare = 99,
-  saved = [0, 0]
+  saved = [0, 0],
+  tides = 0
+const evacuations = [[], []]
 const blows = []
 const hunts = []
 for (let seed = 1; seed <= 40; seed++) {
@@ -152,7 +154,24 @@ for (let seed = 1; seed <= 40; seed++) {
     state.turn = Math.max(-1, Math.min(1, game.angle(state.contacts.find((c) => c.kind === kind)) * 4))
     if (state.throttle < 1) game.throttle(0.25)
   }
-  run(game, ship, () => state.stage === 'tow', 90, () => fly('post'))
+  run(game, ship, () => state.stage === 'beam', 90, () => fly('post'))
+  // The transporter needs the shields down and a moment of good timing.
+  ship.station = 'science'
+  assert(state.shieldsUp && !game.energize(), 'Nobody beams through shields')
+  game.shields()
+  const blind = seed % 2
+  let slips = 0
+  const beamed = run(game, ship, () => state.stage === 'tow', 120, () => {
+    // Every second player presses at random and still gets there.
+    if (blind ? (move += step) > 1.1 : Math.abs(state.pattern - state.lock) < 0.06) {
+      move = 0
+      game.energize()
+      slips += state.jam === 1.6
+    }
+  })
+  evacuations[blind].push(beamed)
+  assert(blind || !slips)
+  ship.station = 'helm'
   while (state.power.engines > 2) game.setPower('engines', -1)
   for (let i = 0; i < 300; i++) {
     fly('marker')
@@ -160,7 +179,9 @@ for (let seed = 1; seed <= 40; seed++) {
   }
   assert.equal(state.signal, 0, 'The line needs more engine power')
   while (state.power.engines < 3) game.setPower('engines', 1)
+  game.drain()
   run(game, ship, () => state.stage === 'return', 60, () => fly('marker'))
+  tides += game.drain().filter((e) => e.type === 'tide').length
   ship.system = HOME
   ship.station = 'captain'
   game.update(step, ship)
@@ -228,6 +249,10 @@ console.log('Mission won in ' + wins + ' of 40 plain runs, average hull ' + Math
 assert(retries <= 12, 'The second fight should be fair too')
 assert(saved[1] >= 18 && saved[0] <= 5, 'Containers saved: ' + saved)
 console.log('Second mission needed ' + retries + ' retries')
+const mean = (list) => list.reduce((a, b) => a + b) / list.length
+assert(mean(evacuations[0]) < 25 && Math.max(...evacuations[1]) < 90, 'Everybody gets off the station')
+assert(tides >= 40, 'The black hole pulls while the station is towed')
+console.log('The crew was on board after', Math.round(mean(evacuations[0])), 's, by chance alone after', Math.round(mean(evacuations[1])), 's')
 console.log('The Veil took ' + Math.round(hunts.reduce((a, b) => a + b) / hunts.length) + ' s on average, ' + retries3 + ' retries')
 console.log('The Foundry took ' + Math.round(blows.reduce((a, b) => a + b) / blows.length) + ' s on average, ' + retries4 + ' retries, escape with ' + spare.toFixed(1) + ' s to spare')
 assert(retries4 <= 20, 'The last fight should be fair too')
