@@ -8,7 +8,7 @@ const common = { 1: 'KeyE', 2: 'KeyX', 3: 'KeyQ', 4: 'BracketLeft', 5: 'BracketR
 const maps = {
   walk: { ...common, 0: 'KeyE', 10: 'ShiftLeft', 12: 'KeyT', 14: 'KeyB', 15: 'KeyC' },
   captain: { ...common, 0: 'KeyJ', 12: 'KeyT', 14: 'KeyB', 15: 'KeyC' },
-  helm: { ...common, 12: 'KeyW', 13: 'KeyS', 15: 'KeyC' },
+  helm: { ...common, 0: 'Space', 7: 'Space', 12: 'KeyW', 13: 'KeyS', 15: 'KeyC' },
   tactical: { ...common, 0: 'Space', 7: 'Space', 15: 'KeyC' },
   science: { ...common, 0: 'Space', 7: 'Space', 14: 'KeyA', 15: 'KeyD' },
   comms: { ...common, 14: 'KeyA', 15: 'KeyD' },

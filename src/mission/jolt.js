@@ -10,8 +10,10 @@ export function createJolt(random = Math.random) {
     x: 0,
     y: 0,
     roll: 0,
+    // The lean of an evasive maneuver, on top of any hit.
+    bank: 0,
     get active() {
-      return power > 0
+      return power > 0 || jolt.bank !== 0
     },
     hit(strength) {
       // A second hit during the first adds to it, up to a limit.
@@ -25,13 +27,13 @@ export function createJolt(random = Math.random) {
       if (!power) return
       age += dt
       const left = power * Math.exp(-age * 4.2)
-      if (left < 0.01) return jolt.reset()
+      if (left < 0.01) return void (power = age = jolt.x = jolt.y = jolt.roll = 0)
       jolt.x = side * 0.03 * left * Math.sin(age * 31)
       jolt.y = 0.022 * left * Math.sin(age * 43 + 0.6)
       jolt.roll = side * 0.011 * left * Math.sin(age * 23)
     },
     reset() {
-      power = age = jolt.x = jolt.y = jolt.roll = 0
+      power = age = jolt.bank = jolt.x = jolt.y = jolt.roll = 0
     },
   }
   return jolt

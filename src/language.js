@@ -131,6 +131,7 @@ const de = {
   'Hull': 'Hülle', 'Down': 'Aus', 'Go to': 'Zu:', 'Tactical, front right': 'Taktik, vorn rechts', 'Helm, front left': 'Steuer, vorn links',
   'Left': 'Links', 'Right': 'Rechts', 'Slower': 'Langsamer', 'Faster': 'Schneller', 'To Tactical': 'Zur Taktik', 'To Helm': 'Zum Steuer',
   'Fire phasers': 'Phaser feuern', 'Raise shields': 'Schilde hoch', 'Lower shields': 'Schilde runter', 'Hold to scan': 'Halten: Scan', 'Let go in the field': 'Im Feld loslassen', 'Clear reading': 'Klare Messung',
+  'Evade': 'Ausweichen', 'Evaded': 'Ausgewichen', 'Incoming fire! Evade now.': 'Beschuss! Jetzt ausweichen.',
   'Tune down': 'Tiefer', 'Tune up': 'Höher', 'No target': 'Kein Ziel', 'Out of range': 'Zu weit weg', 'Turn right': 'Rechts drehen', 'Turn left': 'Links drehen',
   'Engines': 'Antrieb', 'Weapons': 'Waffen', 'Speed and turning': 'Tempo und Wendigkeit', 'Protection and recovery': 'Schutz und Erholung', 'Phaser charging': 'Phaser laden schneller',
   'Six units of reactor power. Two is normal.': 'Sechs Einheiten Reaktorenergie. Zwei sind normal.',

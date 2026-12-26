@@ -180,7 +180,7 @@ function start() {
       if (jolt.active && !reuse) {
         camera.position.x += jolt.x
         camera.position.y += jolt.y
-        offset.z += jolt.roll
+        offset.z += jolt.roll + jolt.bank
       }
       camera.quaternion.premultiply(gaze.setFromEuler(offset))
       camera.rotateZ(-0.058 * bank - 0.012 * lateral + 0.009 * load + 0.003 * rumble)

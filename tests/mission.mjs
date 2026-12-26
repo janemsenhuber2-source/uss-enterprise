@@ -869,3 +869,51 @@ assert(fit(1.3, 1920, 950) === 1.3 && fit(1.3, 320, 568, true) === 1 && fit(1.3,
   console.log('Scans, held and with clear readings:', JSON.stringify(pace))
   assert(reading({ kind: 'echo' }).shake && !reading({ kind: 'echo', real: true }).shake)
 }
+// Everything that arrives during an evasive maneuver misses. It ends on the old
+// heading and needs a pause.
+{
+  const game = createEncounter(seeded(41))
+  const { state } = game
+  const ship = { system: 0, running: false, station: 'helm' }
+  assert(!game.dodge(), 'Only in a fight')
+  game.resume({ mission: 4, patrolling: true })
+  game.practice('gunner')
+  const { yaw } = state
+  assert(game.dodge() && !game.dodge())
+  let lean = 0
+  for (let t = 0; t < 1.4; t += step) {
+    state.shots.push({ from: { x: 0, y: 5, h: 0.5 }, t: 0.99, span: 1, blow: 32 })
+    game.update(step, ship)
+    lean = Math.max(lean, Math.abs(game.lean()))
+  }
+  assert(state.shield === 100 && state.hull === 100 && lean > 0.9)
+  while (state.evade) game.update(step, ship)
+  assert(Math.abs(state.yaw - yaw) < 0.02 && !game.agile() && state.rest > 7)
+  state.power = { engines: 0, shields: 3, weapons: 3 }
+  state.rest = 0
+  assert(!game.dodge(), 'It takes engine power')
+  // Fights with the crew on the phasers, with and without a pilot who reacts.
+  const fly = (kind, evades) => {
+    let won = 0,
+      hull = 0
+    for (let i = 0; i < 40; i++) {
+      const g = createEncounter(seeded(500 + i))
+      g.resume({ mission: 4, patrolling: true, wave: kind })
+      g.state.level = 'hard'
+      g.state.shieldsUp = true
+      g.order('attack')
+      for (let t = 0; t < 400 && (!t || g.state.stage === 'combat'); t += step) {
+        if (evades && g.agile() && (g.state.shots.some((s) => s.t > 0.4) || g.state.contacts.some((c) => c.lance > 0.6))) g.dodge()
+        g.update(step, { system: 5, running: false, station: 'captain' })
+      }
+      won += g.state.stage !== 'lost'
+      hull += g.state.hull
+    }
+    return [won, Math.round(hull / 40)]
+  }
+  for (const kind of [6, 9, 12, 8]) {
+    const [plain, agile] = [fly(kind), fly(kind, true)]
+    console.log('Evading, wave', kind, plain.join('/'), 'to', agile.join('/'))
+    assert(agile[0] >= plain[0] && agile[1] >= plain[1])
+  }
+}

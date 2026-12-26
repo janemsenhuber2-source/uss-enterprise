@@ -491,7 +491,7 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
         return r?.width && getComputedStyle(o).visibility !== 'hidden' ? r : null
       }
       const faults = []
-      for (const [seat, checkpoint, mission = 1] of [['Captain’s chair', 'combat'], ['Tactical', 'combat'], ['Helm', 'approach'], ['Science 01', 'restore'], ['Science 01', 'combat'], ['Science 01', 'search', 2], ['Engineering 01', 'approach'], ['Engineering 01', 'transfer', 2], ['Science 01', 'beam', 3]]) {
+      for (const [seat, checkpoint, mission = 1] of [['Captain’s chair', 'combat'], ['Tactical', 'combat'], ['Helm', 'approach'], ['Helm', 'combat'], ['Science 01', 'restore'], ['Science 01', 'combat'], ['Science 01', 'search', 2], ['Engineering 01', 'approach'], ['Engineering 01', 'transfer', 2], ['Science 01', 'beam', 3]]) {
         state.mission = mission
         for (const system of [0, mission === 3 ? 4 : mission]) {
           state.checkpoint = checkpoint

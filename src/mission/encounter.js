@@ -129,6 +129,8 @@ export const readings = {
 }
 // The real freighter answers calmly. Only ice makes the field tremble.
 export const reading = (c) => (c.kind === 'echo' && c.real ? readings.still : readings[c.role] || readings[c.kind] || readings.still)
+// An evasive maneuver: how long it lasts, and the rest the thrusters need.
+export const evasion = { span: 1.5, rest: 8 }
 export const clearGain = 0.4
 // How hard a hit lands. Everything else stays the same on every level.
 export const levels = { relaxed: 0.6, normal: 1, hard: 1.3 }
@@ -256,6 +258,10 @@ export function createEncounter(random = Math.random) {
     tuneInput: 0,
     carrier: 0.5,
     // The scan: where the line is, where its field sits, and how wide it is.
+    // Seconds left of the maneuver and of the pause after it, and its side.
+    evade: 0,
+    rest: 0,
+    side: 1,
     sweep: 0,
     field: 0.5,
     width: 0,
@@ -416,7 +422,7 @@ export function createEncounter(random = Math.random) {
     if (left > 0.8) return
     state.contacts = state.contacts.filter((o) => o !== d)
     if (state.selected === d.id) state.selected = drones()[0]?.id ?? null
-    const dodged = random() < 0.6 * Math.min(1.2, state.speed / maxSpeed)
+    const dodged = state.evade > 0 || random() < 0.6 * Math.min(1.2, state.speed / maxSpeed)
     emit('splash', { contact: { ...d }, dodged })
     if (dodged) return
     // It burns through the shields and always reaches the hull.
@@ -469,6 +475,7 @@ export function createEncounter(random = Math.random) {
     state.shots = []
     state.selected = null
     state.scanning = false
+    state.evade = state.rest = 0
     state.signal = state.left = state.flow = state.heat = state.jam = state.beaming = 0
     state.ambush = false
     state.reward = null
@@ -826,9 +833,9 @@ export function createEncounter(random = Math.random) {
     if (d.lance < 1) return
     d.lance = 0
     d.wait = 4
-    const dodged = random() < 0.5 * Math.min(1.2, state.speed / maxSpeed)
+    const dodged = state.evade > 0 || random() < 0.5 * Math.min(1.2, state.speed / maxSpeed)
     emit('struck', { contact: { ...d }, dodged })
-    if (dodged) emit('miss')
+    if (dodged) emit(state.evade ? 'evaded' : 'miss')
     else {
       fight.lances++
       hurt(30)
@@ -895,13 +902,35 @@ export function createEncounter(random = Math.random) {
     }
     emit('pulse')
   }
+  const agile = () => state.stage === 'combat' && !state.evade && !state.rest && !held() && state.power.engines > 0
+  // The bow swings out and back, so the target ends up where it was.
+  function dodge() {
+    if (!agile()) return false
+    state.evade = evasion.span
+    state.side = state.turn ? Math.sign(state.turn) : -state.side
+    emit('evade')
+    return true
+  }
+  const swing = () => Math.sin((Math.PI * state.evade) / evasion.span) ** 2
+  function weave(dt) {
+    if (state.evade) {
+      const from = swing()
+      state.evade = Math.max(0, state.evade - dt)
+      state.yaw = wrap(state.yaw + state.side * 0.2 * (swing() - from))
+      if (!state.evade) state.rest = evasion.rest
+    } else if (state.rest) {
+      state.rest = Math.max(0, state.rest - dt * boost('engines'))
+      if (!state.rest && state.stage === 'combat') emit('nimble')
+    }
+  }
   function flyShots(dt) {
     for (const shot of state.shots) {
       shot.t += dt / shot.span
       if (shot.t < 1 || state.stage === 'lost') continue
       shot.done = true
       // A moving ship is harder to hit, which gives the helm a job in a fight.
-      if (random() > quirk('cover', 0) + 0.15 + 0.45 * Math.min(1.2, state.speed / maxSpeed)) hurt(shot.blow)
+      if (state.evade) emit('evaded')
+      else if (random() > quirk('cover', 0) + 0.15 + 0.45 * Math.min(1.2, state.speed / maxSpeed)) hurt(shot.blow)
       else emit('miss')
     }
     state.shots = state.shots.filter((s) => !s.done)
@@ -1107,7 +1136,7 @@ export function createEncounter(random = Math.random) {
       drill: kind, patrolling: true, missed: false, ambush: false, advice: null, favor: null, reward: null, call: null,
       contacts: [], shots: [], selected: null, scanning: false, sending: false, orders: { attack: false, scan: false, approach: false },
       power: { engines: 2, shields: 2, weapons: 2 }, hull: 100, shield: 100, shieldsUp: true, charge: 1,
-      left: 0, signal: 0, heat: 0, flow: 0, jam: 0, beaming: 0, yaw: 0, yawRate: 0, speed: 0, throttle: 0, turn: 0,
+      evade: 0, rest: 0, left: 0, signal: 0, heat: 0, flow: 0, jam: 0, beaming: 0, yaw: 0, yawRate: 0, speed: 0, throttle: 0, turn: 0,
     })
     // Leave the old scene first, so that a second try starts a new fight.
     state.stage = 'drilled'
@@ -1163,6 +1192,7 @@ export function createEncounter(random = Math.random) {
       if (state.stage !== 'complete' && state.stage !== 'patrol') state.time += h
       watch(h)
       steer(h, ship.station)
+      weave(h)
       wait(h)
       scan(h, ship.station)
       crewFire(h, ship.station)
@@ -1316,6 +1346,10 @@ export function createEncounter(random = Math.random) {
     affordable,
     fire,
     energize,
+    dodge,
+    agile,
+    // How far the ship leans, from -1 to 1.
+    lean: () => state.side * swing(),
     update,
     drain() {
       const out = events

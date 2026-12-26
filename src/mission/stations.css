@@ -248,6 +248,10 @@
   color: inherit;
   border-color: #1e527061;
 }
+#console.threat #readout {
+  color: #ffd2b8;
+  font-weight: 600;
+}
 #tools > button {
   background-image: linear-gradient(#6bd5ff, #6bd5ff);
   background-repeat: no-repeat;
@@ -1105,6 +1109,12 @@
   [data-station='science'] #tools > :last-child {
     grid-column: 1 / -1;
   }
+  [data-station='helm'] #tools > #evade:not([hidden]) {
+    grid-column: span 4;
+  }
+  [data-station='helm'] #tools > #evade:not([hidden]) + button {
+    grid-column: span 2;
+  }
   #console #tools > :is(.hold, .ready),
   [data-station='tactical'] #tools > :first-child {
     min-height: 52px;
@@ -1142,6 +1152,10 @@
   }
   [data-station='helm'] #tools > :last-child {
     grid-area: 1 / 5 / auto / span 2;
+  }
+  /* In a fight the maneuver takes the place of the thrust reading. */
+  [data-station='helm'] #tools > output:has(~ #evade:not([hidden])) {
+    display: none;
   }
   [data-station='engineering'] #tools > #power {
     grid-column: span 4;

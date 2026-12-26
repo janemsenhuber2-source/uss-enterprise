@@ -3,7 +3,7 @@ import * as T from 'three'
 import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { battleSound, missionSound, sampleVolume, setVolume } from '../sound.js'
-import { feeding, arc, blastRange, createEncounter, groups, drills, levels, objective, phaserRange, quirks, reading, refits, sectorSize } from './encounter.js'
+import { feeding, arc, blastRange, createEncounter, groups, drills, evasion, levels, objective, phaserRange, quirks, reading, refits, sectorSize } from './encounter.js'
 import { calls, favors } from './calls.js'
 import { advise } from './guide.js'
 import { adviceTexts } from './advice.js'
@@ -168,6 +168,8 @@ export function createStations(scene, room, ui, warp, reduced) {
   const beam = press('Energize', 'Space', () => game.energize())
   beam.id = 'energize'
   const speed = el('output')
+  const evade = press('Evade', 'Space', () => game.dodge())
+  evade.id = 'evade'
   const tuner = el('div', { id: 'tuner' }, el('i', { class: 'carrier' }), el('i', { class: 'needle' })),
     signal = el('div', { id: 'signal' }, el('i'))
   const grid = el('div', { id: 'power', role: 'group', 'aria-label': 'Reactor power' })
@@ -195,7 +197,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     held.clear()
     if (station === 'helm')
       tools.append(hold('Left', 'A', 'KeyA'), hold('Right', 'D', 'KeyD'), press('Slower', 'S', () => game.throttle(-0.25)),
-        speed, press('Faster', 'W', () => game.throttle(0.25)), swap())
+        speed, press('Faster', 'W', () => game.throttle(0.25)), evade, swap())
     if (station === 'tactical') tools.append(fire, shields, swap())
     if (station === 'engineering') tools.append(grid, feed, send, shields)
     if (station === 'comms') tools.append(...replies.map((r) => r.b))
@@ -337,7 +339,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       return false
     }
     if (k === 'KeyC' && station !== 'science') return once(change)
-    if (station === 'helm') return false
+    if (station === 'helm') return k === 'Space' && !evade.hidden ? once(() => game.dodge()) : false
     if (k === 'BracketRight') return once(() => game.select(1, station === 'tactical'))
     if (k === 'BracketLeft') return once(() => game.select(-1, station === 'tactical'))
     if (k === 'KeyX') return once(() => game.shields())
@@ -390,6 +392,8 @@ export function createStations(scene, room, ui, warp, reduced) {
       gunner: 'Its cannon fires rarely but hits hard. Keep moving.',
     }[c.role || c.kind])
   }
+  // Something is about to hit that a maneuver would avoid.
+  const threatened = () => state.shots.some((s) => s.t > 0.15) || state.contacts.some((c) => c.lance > 0.35 || (c.kind === 'slag' && game.range(c) < 1.7))
   function towLine(mark) {
     const off = Math.round((game.angle(mark) * 180) / Math.PI)
     const missing = state.power.engines < 3 ? 'Engine power is too low. Go to Engineering.'
@@ -473,6 +477,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       : tuning
       ? state.shieldsUp ? say('Shields block the signal. Lower them first.') : say(state.stage === 'trace' ? 'Signal traced:' : 'Signal restored:') + ' ' + Math.round(state.signal * 100) + '%'
       : towing ? towLine(c)
+      : station === 'helm' && state.stage === 'combat' && !state.evade && threatened() ? say('Incoming fire! Evade now.')
       : station === 'helm' && state.stage === 'escape' ? flight(c)
       : sending ? say(state.jam ? 'The line tripped. It is cooling down.' : state.heat > 0.7 ? 'Almost too hot. Let go.' : 'Reactor:') + (state.jam || state.heat > 0.7 ? '' : ' ' + Math.round(state.signal * 100) + '%')
       : station === 'engineering' && hold ? say(state.power.engines < 4 ? 'The crane holds us. Engines to 4.' : 'Tearing loose:') + (state.power.engines < 4 ? '' : ' ' + Math.round(hold.strain * 100) + '%')
@@ -523,7 +528,13 @@ export function createStations(scene, room, ui, warp, reduced) {
         write(effect, say(call.answers[i].effect))
         b.disabled = !game.affordable(i)
       }
-    if (station === 'helm') write(speed, Math.round(state.throttle * 100) + '%')
+    if (station === 'helm') {
+      write(speed, Math.round(state.throttle * 100) + '%')
+      evade.hidden = state.stage !== 'combat'
+      evade.classList.toggle('ready', game.agile())
+      evade.style.setProperty('--charge', state.evade ? state.evade / evasion.span : 1 - state.rest / evasion.rest)
+      panel.classList.toggle('threat', !evade.hidden && !state.evade && threatened())
+    }
     if (station === 'science') {
       const probing = !tuning && !!c && c.scan < 1
       tuner.hidden = !tuning && !probing
@@ -740,6 +751,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     broken: () => 'Lance broken off',
     scanned: (e) => 'Scan complete · ' + e.contact.name,
     clean: () => 'Clear reading',
+    evaded: () => 'Evaded',
     echo: () => 'False echo · Only ice',
     clear: () => (state.mission === 3 && !state.patrolling ? 'The Veil is beaten' : 'All opponents beaten'),
     refit: (e) => 'Refit installed · ' + refits[e.id].title,
@@ -1043,6 +1055,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       if (started && !warp.running && radio.tick(dt, state.patrolling && state.stage === 'patrol')) missionSound('radio')
       sky.copy(drift)
       jolt.tick(dt)
+      jolt.bank = reduced || warp.running ? 0 : game.lean() * 0.075
       flashed += dt
       // The last page waits until the arrival has settled.
       if (curtain && !warp.running && (curtain = Math.max(0, curtain - dt)) === 0 && state.stage === 'complete') {
