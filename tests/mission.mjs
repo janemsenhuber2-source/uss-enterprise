@@ -199,4 +199,32 @@ game.resume({ mission: 2, patrolling: true })
 assert(game.state.stage === 'depart' && game.state.mission === 3, 'Old saves reach the new mission')
 game.resume({ mission: 3, patrolling: true, wave: 2 })
 assert(game.state.stage === 'patrol' && game.state.wave === 2)
+assert(!game.install('crew'), 'A refit has to be earned')
+game.resume({ mission: 3, patrolling: true, wave: 3, owed: 2, refit: { phasers: 2 } })
+assert(game.install('phasers') && !game.install('phasers') && game.install('plating') && !game.install('plating'))
+assert.deepEqual(game.state.refit, { phasers: 3, plating: 1, crew: 0 })
+// Refits have to keep a long patrol winnable from the tactical seat.
+const long = createEncounter(seeded(77)),
+  patrol = { system: HOME, running: false, station: 'tactical' }
+long.resume({ mission: 3, patrolling: true })
+long.shields()
+let defeats = 0
+for (let leg = 0; leg < 10; leg++) {
+  patrol.system = 1 + (leg % 6)
+  long.update(step, patrol)
+  run(long, patrol, () => long.state.stage === 'patrol', 1500, () => {
+    if (long.state.stage === 'lost') {
+      defeats++
+      long.retry()
+    }
+    const c = long.target()
+    if (c?.hidden) patrol.station = 'science'
+    else if (c) patrol.station = 'tactical'
+    long.state.scanning = patrol.station === 'science'
+    long.fire()
+  })
+  long.install(['plating', 'phasers', 'crew'][leg % 3])
+}
+console.log('Ten patrol legs, ' + defeats + ' defeats')
+assert(defeats <= 10)
 console.log('Retreat, defeat, retry and reset hold')

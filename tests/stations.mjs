@@ -84,6 +84,35 @@ assert.equal((await state()).power.weapons, 3)
 await page.keyboard.press('e')
 await step(0.1)
 assert(!(await shown('#console')), 'Standing up closes the console')
+// A cleared system on patrol earns a refit, by key or by button.
+for (const [width, height] of [[1000, 640], [390, 780], [740, 360]]) {
+  await page.setViewportSize({ width, height })
+  await page.evaluate(() => {
+    const { game } = window.tour.stations
+    game.reset()
+    window.tour.warp.frame.system = 0
+    window.step(0.1)
+    game.resume({ mission: 3, patrolling: true, wave: 1, cleared: 2, owed: 2 })
+    window.sit('Captain’s chair')
+  })
+  assert(await shown('#refits'))
+  const clear = await page.evaluate(
+    () => document.getElementById('mission').getBoundingClientRect().bottom <= document.getElementById('course').getBoundingClientRect().top,
+  )
+  assert(clear, 'Refits cover the course panel at ' + width + '×' + height)
+  if (process.env.SHOTS) {
+    await page.evaluate(() => window.tour.render(30))
+    await page.screenshot({ path: process.env.SHOTS + '/refit' + width + '.png' })
+  }
+  await page.keyboard.press('b')
+  await page.locator('#refits button').first().click()
+  await step(0.1)
+  s = await state()
+  assert(s.refit.plating === 1 && s.refit.phasers === 1 && !s.owed)
+  assert(!(await shown('#refits')))
+}
+await page.setViewportSize({ width: 1000, height: 640 })
+await page.evaluate(() => localStorage.removeItem('first-light.story'))
 // The main menu starts the story again.
 await page.evaluate(() => {
   window.tour.nav.restart()

@@ -280,6 +280,7 @@ const voices = {
   lance: [['sawtooth', 70, 460, 0.045, 0, 2.6], ['sine', 140, 920, 0.05, 0, 2.6]],
   broken: [['triangle', 700, 120, 0.09, 0, 0.35]],
   struck: [['sawtooth', 240, 60, 0.12, 0, 0.7], ['air', 1200, 90, 0.3, 0, 0.8]],
+  refit: [['sine', 300, 300, 0.08, 0, 0.14], ['sine', 450, 450, 0.08, 0.12, 0.26]],
   order: [['sine', 520, 700, 0.05, 0, 0.12]],
   power: [['sine', 240, 330, 0.07, 0, 0.16]],
   clear: [['sine', 440, 440, 0.07, 0, 0.2], ['sine', 660, 660, 0.07, 0.18, 0.4]],
@@ -287,7 +288,7 @@ const voices = {
 }
 // Measured against the bridge ambience with tests/mission-audio.mjs.
 const lift = {
-  phaser: 3, bolt: 2.4, shield: 1.4, miss: 3.5, alert: 2, raised: 1.8, lowered: 1.8, charged: 2.8, scanned: 2.6, echo: 2.2,
+  refit: 1.8, phaser: 3, bolt: 2.4, shield: 1.4, miss: 3.5, alert: 2, raised: 1.8, lowered: 1.8, charged: 2.8, scanned: 2.6, echo: 2.2,
   vanish: 1.9, reveal: 1.9, exposed: 1.9, lance: 2, broken: 2, struck: 1.5, order: 2.8, power: 2, clear: 2.2, success: 2,
 }
 export const cueNames = Object.keys(voices)

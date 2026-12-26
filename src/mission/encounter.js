@@ -59,6 +59,12 @@ export const objective = ({ stage, mission, patrolling, power, contacts }) => {
   return goals[stage] || goals[mission][stage]
 }
 
+// One refit after every cleared system on patrol. Each can be taken three times.
+export const refits = {
+  phasers: { title: 'Phasers', text: 'Hit 15% harder' },
+  plating: { title: 'Shields', text: 'Take 12% less damage' },
+  crew: { title: 'Crew', text: 'Work 25% faster' },
+}
 export function createEncounter(random = Math.random) {
   let events = [],
     clock = 0,
@@ -75,6 +81,9 @@ export function createEncounter(random = Math.random) {
     // Six units of reactor power, up to four for each system. Two is normal.
     power: { engines: 2, shields: 2, weapons: 2 },
     assault: 0,
+    refit: { phasers: 0, plating: 0, crew: 0 },
+    // Cleared systems that still owe the ship a refit.
+    owed: 0,
     // Standing orders. The crew carries them out while a seat is empty.
     orders: { attack: false, scan: false, approach: false },
     wave: 0,
@@ -150,7 +159,7 @@ export function createEncounter(random = Math.random) {
       if (at === HOME) return stage('patrol')
       // Every third system beyond the first hides a Veil.
       if (state.wave % 3 === 2) return stalk()
-      return attack(Math.min(5, 2 + state.wave))
+      return attack(Math.min(5, 2 + Math.floor(state.wave / 2)))
     }
     const plan = missions[state.mission]
     if (at !== plan.site) return
@@ -213,7 +222,7 @@ export function createEncounter(random = Math.random) {
   }
   function hurt(blow = 14) {
     lastHit = 0
-    const force = blow * (1.3 - 0.15 * state.power.shields)
+    const force = blow * (1 - 0.12 * state.refit.plating) * (1.3 - 0.15 * state.power.shields)
     if (state.shieldsUp && state.shield > 0) {
       const spill = Math.max(0, force - state.shield)
       state.shield = Math.max(0, state.shield - force)
@@ -278,7 +287,8 @@ export function createEncounter(random = Math.random) {
       if (d.kind === 'veil' || range(d) > 8) continue
       d.cool -= dt
       if (d.cool > 0) continue
-      d.cool = 3.9 + 2.2 * random()
+      // More than three get in each other's way and fire less often.
+      d.cool = (3.9 + 2.2 * random()) * Math.max(1, drones().length / 3)
       state.shots.push({ from: { x: d.x, y: d.y, h: d.h }, t: 0, span: range(d) / 4.2 })
       emit('bolt')
     }
@@ -311,7 +321,7 @@ export function createEncounter(random = Math.random) {
     }
     const manned = station === 'science'
     if (!(manned ? state.scanning : state.orders.scan) || !c || c.scan >= 1) return
-    c.scan = Math.min(1, c.scan + ((manned ? dt : dt * 0.5) / (hostile(c) ? 2.2 : c.kind === 'echo' ? 3 : 4.5)) * (state.shieldsUp ? 0.6 : 1))
+    c.scan = Math.min(1, c.scan + ((manned ? dt : dt * 0.5 * (1 + 0.25 * state.refit.crew)) / (hostile(c) ? 2.2 : c.kind === 'echo' ? 3 : 4.5)) * (state.shieldsUp ? 0.6 : 1))
     if (c.scan < 1) return
     if (c.kind === 'veil') {
       // Scanning in the open marks the weak point, scanning the trail exposes it.
@@ -433,7 +443,7 @@ export function createEncounter(random = Math.random) {
     if (!target() || !hostile(target())) state.selected = drones()[0]?.id ?? null
     // They take a moment longer over each shot than a player would.
     aim = solution() === 'Ready' ? aim + dt : 0
-    if (aim < 1.4) return
+    if (aim < 1.4 / (1 + 0.25 * state.refit.crew)) return
     aim = 0
     fire()
   }
@@ -450,7 +460,7 @@ export function createEncounter(random = Math.random) {
     const c = target()
     state.charge = 0
     // A scanned drone gives up its weak point and falls in two hits.
-    c.hp -= c.scan >= 1 ? 30 : 15
+    c.hp -= (c.scan >= 1 ? 30 : 15) * (1 + 0.15 * state.refit.phasers)
     const destroyed = c.hp <= 0
     if (c.lance > 0) {
       c.lance = 0
@@ -474,6 +484,7 @@ export function createEncounter(random = Math.random) {
     emit('clear')
     if (state.patrolling) {
       state.wave++
+      if (Object.values(state.refit).some((n) => n < 3)) state.owed++
       stage('patrol')
     } else {
       state.checkpoint = state.mission === 2 ? 'return' : 'approach'
@@ -523,6 +534,14 @@ export function createEncounter(random = Math.random) {
       state.shieldsUp = true
       populate(system)
     },
+    install(id) {
+      if (!state.owed || !(state.refit[id] < 3)) return false
+      state.refit[id]++
+      state.owed--
+      if (Object.values(state.refit).every((n) => n >= 3)) state.owed = 0
+      emit('refit', { id })
+      return true
+    },
     // Move a unit of power, borrowing from the best supplied other system.
     setPower(id, step) {
       const { power } = state
@@ -549,11 +568,11 @@ export function createEncounter(random = Math.random) {
       stage('patrol')
     },
     // Pick the story up at Sol, at the start of the mission reached last.
-    resume({ mission, patrolling, wave = 0, cleared = 0 }) {
+    resume({ mission, patrolling, wave = 0, cleared = 0, refit, owed = 0 }) {
       // Saves from before the third mission went from the second to patrol.
       if (patrolling && mission === 2) mission = 3
       else if (patrolling) {
-        Object.assign(state, { mission: 3, patrolling: true, wave, cleared })
+        Object.assign(state, { mission: 3, patrolling: true, wave, cleared, owed, refit: { ...state.refit, ...refit } })
         stage('patrol')
       }
       if (!state.patrolling && missions[mission]) {
@@ -564,7 +583,7 @@ export function createEncounter(random = Math.random) {
     },
     reset() {
       Object.assign(state, {
-        mission: 1, assault: 0, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
+        mission: 1, assault: 0, owed: 0, refit: { phasers: 0, plating: 0, crew: 0 }, orders: { attack: false, scan: false, approach: false }, power: { engines: 2, shields: 2, weapons: 2 },
         checkpoint: 'survey', patrolling: false, wave: 0, cleared: 0, time: 0, hull: 100, shield: 100,
         shieldsUp: false, charge: 1, tune: 0.5, tuneInput: 0,
       })

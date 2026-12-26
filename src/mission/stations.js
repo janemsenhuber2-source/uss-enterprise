@@ -2,7 +2,7 @@ import './stations.css'
 import * as T from 'three'
 import { german, keyName, t as say } from '../language.js'
 import { missionSound } from '../sound.js'
-import { arc, createEncounter, objective, phaserRange } from './encounter.js'
+import { arc, createEncounter, objective, phaserRange, refits } from './encounter.js'
 import { createOutside } from './outside.js'
 
 const seats = [
@@ -76,10 +76,19 @@ export function createStations(scene, ui, warp, reduced) {
     buttons[id] = press(names[id], orderKeys[id], () => order(id))
     orders.append(buttons[id])
   }
+  const yard = el('div', { id: 'refits', role: 'group', 'aria-label': say('Choose a refit') }, el('p', { text: say('Choose a refit') }))
+  const refitKeys = { phasers: 'T', plating: 'B', crew: 'C' }
+  const refitButtons = Object.entries(refits).map(([id, { title, text }]) => {
+    const level = el('span', { class: 'level' }, el('i'), el('i'), el('i'))
+    const b = el('button', { type: 'button', onclick: () => { game.install(id); focusView() } },
+      el('span', {}, el('b', { text: say(title) }), el('small', { text: say(text) })), level, key(refitKeys[id]))
+    yard.append(b)
+    return { id, b, level }
+  })
   const cover = press('Shields', 'X', () => game.shields())
   orders.append(cover)
   const heading = el('div', { role: 'status', 'aria-live': 'polite' }, title, text)
-  const card = el('section', { id: 'mission', 'aria-label': 'Mission' }, heading, bars, orders, place, again)
+  const card = el('section', { id: 'mission', 'aria-label': 'Mission' }, heading, bars, orders, yard, place, again)
   screen.append(card)
   const alert = el('div', { id: 'alert', 'aria-hidden': 'true' })
   view.after(alert)
@@ -191,6 +200,13 @@ export function createStations(scene, ui, warp, reduced) {
       if (!e.repeat) go()
       return true
     }
+    if (!station && !yard.hidden) {
+      const [id] = Object.entries(refitKeys).find(([, o]) => 'Key' + o === k) || []
+      if (id) {
+        if (!e.repeat) game.install(id)
+        return true
+      }
+    }
     if (!station && !orders.hidden) {
       const [id] = Object.entries(orderKeys).find(([, o]) => 'Key' + o === k) || []
       const act = id ? () => order(id) : k === 'KeyX' ? () => game.shields() : null
@@ -277,6 +293,13 @@ export function createStations(scene, ui, warp, reduced) {
     const wanted = goal.station
     place.hidden = !wanted || here === wanted || warp.running
     if (!place.hidden) place.firstChild.textContent = say('Go to') + ' ' + say(places[wanted])
+    yard.hidden = state.stage !== 'patrol' || !state.owed || warp.running || !!station
+    if (!yard.hidden)
+      for (const { id, b, level } of refitButtons) {
+        b.disabled = state.refit[id] >= 3
+        level.setAttribute('aria-label', state.refit[id] + ' / 3')
+        for (const [i, dot] of [...level.children].entries()) dot.classList.toggle('on', i < state.refit[id])
+      }
     orders.hidden = !warp.active || warp.running || !state.contacts.length || !again.hidden
     if (!orders.hidden) {
       for (const [id, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', String(state.orders[id]))
@@ -410,15 +433,16 @@ export function createStations(scene, ui, warp, reduced) {
     scanned: (e) => 'Scan complete · ' + e.contact.name,
     echo: () => 'False echo · Only ice',
     clear: () => (state.mission === 3 && !state.patrolling ? 'The Veil is beaten' : 'All opponents beaten'),
+    refit: (e) => 'Refit installed · ' + refits[e.id].title,
     raised: () => 'Shields up',
     lowered: () => 'Shields down',
   }
   // The story survives a reload. The saved step is always a fresh start at Sol.
   const slot = 'first-light.story'
   function save() {
-    const { mission, patrolling, wave, cleared } = state
+    const { mission, patrolling, wave, cleared, refit, owed } = state
     try {
-      localStorage.setItem(slot, JSON.stringify({ mission, patrolling, wave, cleared }))
+      localStorage.setItem(slot, JSON.stringify({ mission, patrolling, wave, cleared, refit, owed }))
     } catch {
       // Without storage the story lasts for this visit.
     }
@@ -440,6 +464,7 @@ export function createStations(scene, ui, warp, reduced) {
     document.getElementById('mainMenu').click()
   }
   function react(e) {
+    if (e.type === 'refit') save()
     if (e.type === 'stage' && (e.stage === 'depart' || e.stage === 'patrol')) save()
     missionSound(e.type === 'phaser' && e.destroyed ? 'destroyed' : e.type)
     if (messages[e.type]) ui.notice(messages[e.type](e))

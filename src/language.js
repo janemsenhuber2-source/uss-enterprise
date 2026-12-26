@@ -84,6 +84,7 @@ const de = {
   'Orbit is sinking. Something drained its engines.': 'Der Orbit sinkt. Etwas hat die Triebwerke geleert.', 'The gravity is weak enough here.': 'Hier ist die Schwerkraft schwach genug.',
   'Towed': 'Geschleppt:', 'Engine power is too low. Go to Engineering.': 'Zu wenig Antriebsenergie. Geh in den Maschinenraum.', 'Give full thrust': 'Gib vollen Schub', 'The line holds.': 'Die Leine hält.',
   'Clear the system': 'Räume das System',
+  'Choose a refit': 'Wähle einen Umbau', 'Refit installed': 'Umbau fertig', 'Phasers': 'Phaser', 'Crew': 'Crew', 'Hit 15% harder': 'Treffen 15 % härter', 'Take 12% less damage': 'Schlucken 12 % mehr Schaden', 'Work 25% faster': 'Arbeitet 25 % schneller',
   'Patrol': 'Patrouille', 'Set a course to any system beyond Sol and clear it of drones.': 'Setz Kurs auf ein System außerhalb von Sol und räume dort mit den Drohnen auf.',
   'Ship disabled': 'Schiff außer Gefecht', 'The hull gave way. Take another run at it.': 'Die Hülle hat nachgegeben. Versuch es noch einmal.',
   'opponents beaten. Set a course to the next system beyond Sol.': 'Gegner besiegt. Setz Kurs auf das nächste System außerhalb von Sol.',

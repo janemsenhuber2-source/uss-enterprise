@@ -22,7 +22,7 @@ Follow the mission card at the top right. It names the next station and **Q** ta
 
 From the captain’s chair you can also leave jobs to the crew: **T** attack, **B** scan, **C** approach, **X** shields. They work more slowly than you would.
 
-Press **C** at the front console to swap between Helm and Tactical. Progress is saved in the browser. **Start missions over** in the pause menu clears it. The interface follows the browser’s language, English or German, and the pause menu switches it. The missions run in order: a survey buoy goes silent at Asterion, then a freighter calls for help near Neris, and finally a research station sinks toward the black hole at Umbra. There you meet the Veil, a ship that hides between attacks. Scan its trail to expose it and hit it while its lance charges. After that, every system beyond Sol has opponents to clear, in growing numbers.
+Press **C** at the front console to swap between Helm and Tactical. Progress is saved in the browser. **Start missions over** in the pause menu clears it. The interface follows the browser’s language, English or German, and the pause menu switches it. The missions run in order: a survey buoy goes silent at Asterion, then a freighter calls for help near Neris, and finally a research station sinks toward the black hole at Umbra. There you meet the Veil, a ship that hides between attacks. Scan its trail to expose it and hit it while its lance charges. After that, every system beyond Sol has opponents to clear, in growing numbers. Each cleared system earns a refit for the phasers, the shields or the crew.
 
 ## Run locally
 

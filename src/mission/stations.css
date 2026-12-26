@@ -445,3 +445,76 @@
     display: none;
   }
 }
+#refits {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+}
+#mission #refits p {
+  margin: 0;
+  color: #edf7ff;
+  font-weight: 600;
+}
+#refits button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  padding: 5px 8px 5px 11px;
+  min-height: 44px;
+  text-align: left;
+  border: 1px solid #91cde440;
+  background: #1c3548;
+}
+#refits button:hover:enabled {
+  background: #26506c;
+}
+#refits button:disabled {
+  color: #8fa7b8;
+  cursor: default;
+}
+#refits small {
+  display: block;
+  color: #a7c0d4;
+  font-size: 12px;
+}
+.level {
+  display: flex;
+  gap: 3px;
+}
+.level i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3f5d71;
+}
+.level .on {
+  background: #6bd5ff;
+}
+@media (max-width: 700px), (max-height: 500px) {
+  #mission:has(#refits:not([hidden])) > :first-child p,
+  #refits small {
+    display: none;
+  }
+  #refits {
+    margin-top: 5px;
+    gap: 4px;
+  }
+  #refits button {
+    min-height: 32px;
+    padding-block: 0;
+  }
+}
+@media (max-height: 500px) {
+  .captain #refits p,
+  .captain #refits kbd,
+  .captain #refits .level {
+    display: none;
+  }
+  .captain #refits {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .captain #refits button {
+    display: block;
+    text-align: center;
+  }
+}
