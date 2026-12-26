@@ -1222,8 +1222,17 @@ export function createEncounter(random = Math.random) {
       }
     }
   }
+  // Whoever fights the Foundry without a scan gets help from Science in the end.
+  function assist() {
+    if (state.patrolling || state.drill || state.level === 'hard' || fight.time < 45) return
+    const c = state.contacts.find((c) => c.kind === 'foundry' && c.scan < 1)
+    if (!c) return
+    c.scan = 1
+    emit('assisted', { contact: c })
+  }
   function watch(dt) {
     fight.time += dt
+    assist()
     fight.way += state.speed * dt
     if (!state.shieldsUp) fight.bare += dt
     if (!state.scanning && solution() === 'Ready') fight.ready += dt

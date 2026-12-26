@@ -65,6 +65,7 @@ const idle = [
 ]
 const moments = {
   battered: ['Engineering', 'Everything is still attached. More or less.', 'That will take me all night to fix.'],
+  assisted: ['Science', 'I mapped its furnace from here. Every hit counts double now.'],
   spoiled: ['Tactical', 'Its cannon has to aim all over again.', 'Good timing. That shot is gone.'],
   broken: ['Tactical', 'That spoiled its shot.', 'It did not like that at all.'],
   stolen: ['Marigold', 'Hey! That is our cargo!'],

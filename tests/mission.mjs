@@ -974,3 +974,18 @@ for (const role of ['gunner', 'guardian']) {
   assert(game.aiming(gunner) > 0 && game.fire() && gunner.cool > 3 && !game.aiming(gunner))
   assert(game.drain().some((e) => e.type === 'spoiled'))
 }
+// Science helps out when nobody scans the Foundry, but not on hard.
+for (const level of ['normal', 'hard']) {
+  const game = createEncounter(seeded(80))
+  const { state } = game
+  state.level = level
+  game.resume({ mission: 4, checkpoint: 'combat', there: true })
+  let at = 0
+  for (let t = 0; t < 60; t += step) {
+    state.hull = state.shield = 100
+    game.update(step, { system: 3, running: false, station: 'tactical' })
+    if (!at && game.drain().some((e) => e.type === 'assisted')) at = t
+  }
+  assert(level === 'hard' ? !at : at > 40 && at < 50, level + ' ' + at)
+  assert(state.contacts.find((c) => c.kind === 'foundry').scan === (level === 'hard' ? 0 : 1))
+}
