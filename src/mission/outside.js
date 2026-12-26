@@ -2,6 +2,7 @@ import * as T from 'three'
 import { span } from '../layout.js'
 import { feeding, wrap } from './encounter.js'
 import { createFleet, createView, skins } from './fleet.js'
+import { createJet, fire } from './jets.js'
 import { createShapes, createShards } from './shapes.js'
 import { air, createWeather } from './weather.js'
 
@@ -166,6 +167,16 @@ export function createOutside(scene) {
   const size = { echo: 0.8, marker: 1.2 }
   const hulls = Array.from({ length: 8 }, () => sail(new T.Mesh(shapes.echo, solid)))
   const ships = Array.from({ length: 8 }, () => sail(fleet.mesh()))
+  // Every ship carries the plumes of its own engines.
+  const jets = new Map()
+  function burn(mesh, skin, drive, dt, t) {
+    let jet = jets.get(mesh)
+    if (!jet) {
+      jets.set(mesh, (jet = createJet()))
+      mesh.add(jet.mesh)
+    }
+    jet.burn(skin.model, fire(skin), drive, dt, t)
+  }
   // The two leaves of the Foundry's hatch turn on hinges beside the furnace.
   const hinge = [1.98, 0, 1.27, 1.75]
   let hatch = 0,
@@ -365,6 +376,7 @@ export function createOutside(scene) {
     const skin = skins[c.look || c.kind],
       s = skin.size
     fleet.dress(mover, skin)
+    burn(mover, skin, trip.aboard ? 0 : Math.min(1.3, 0.2 + 1.5 * trip.speed), dt, reduced ? 0 : t)
     if (trip.aboard) {
       const k = Math.min(1, trip.t / 2.4)
       locate(c, state.yaw, sky, mover.position).lerp(home, k * k * (3 - 2 * k))
@@ -467,6 +479,13 @@ export function createOutside(scene) {
         if (skin) {
           const u = mesh.material.uniforms
           fleet.dress(mesh, skin)
+          // Opponents burn harder the faster they move. A ship without power
+          // has no plume, and one that waits only idles.
+          const { last } = mesh.userData,
+            pace = last?.id === c.id && dt ? Math.hypot(c.x - last.x, c.y - last.y) / dt : 0
+          mesh.userData.last = { id: c.id, x: c.x, y: c.y }
+          const cold = c.kind === 'liner' || (c.kind === 'freighter' && state.stage !== 'return' && state.stage !== 'complete')
+          burn(mesh, skin, cold ? 0 : c.kind === 'drone' || c.kind === 'ally' ? 0.3 + Math.min(0.6, pace * 0.5) : 0.16, dt, reduced ? 0 : t)
           mesh.userData.id = c.id
           u.harm.value = hurt
           u.fade.value = c.fade || 0

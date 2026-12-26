@@ -40,6 +40,7 @@ npm run dev
 | Course, warp effects and ship motion | `src/course.js`, `src/warp.js`, `src/inertia.js`, `src/drive.glsl`, `src/strain.js` |
 | Missions, combat rules, consoles and contacts | `src/mission/encounter.js`, `src/mission/stations.js`, `src/mission/outside.js` |
 | Ships outside: models, textures and their shader | `scripts/ships/ships.py` (opponents), `scripts/ships/friends.py` (all others), `src/mission/fleet.js`, `public/ships/` |
+| Engine plumes: where each model has its nozzles, and their shader | `src/mission/jets.js` |
 | Gamepad | `src/gamepad.js` |
 | Red alert lighting and the jolt of a hit | `src/alarm.js`, `src/mission/jolt.js` |
 | Crew and radio lines during missions | `src/mission/radio.js` |
