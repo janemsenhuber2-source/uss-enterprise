@@ -141,7 +141,10 @@ const fragmentShader = /* glsl */ `
   void main(){
     float left=1.;
     if(fade>0.){
-      left=fract(sin(dot(floor(gl_FragCoord.xy*.5),vec2(12.99,78.23)))*43758.5)-fade*1.06;
+      // Scale by scale from the tips of the wings to the eye in the middle.
+      vec2 scale=vec2(shape.x*4.2,shape.z*4.2+floor(mod(shape.x*4.2,2.))*.5);
+      float reachOut=1.-min(1.,abs(shape.x)/5.);
+      left=.72*reachOut+.2*hash(floor(scale))+.08*soft(shape.xz*9.)-fade*1.06;
       if(left<-.03) discard;
     }
     vec3 base=texture2D(paint,spot).rgb, data=texture2D(finish,spot).rgb, b=texture2D(relief,spot).xyz*2.-1.;
@@ -181,7 +184,7 @@ const fragmentShader = /* glsl */ `
     c=mix(c,lamp*max(.04,pulse),glow*(1.-scar));
     if(age>0.) c=c*(1.-.5*age)+vec3(1.5,.42,.09)*pow(max(0.,1.-age),4.)*soft(shape.xy*3.+shape.z*2.);
     c=mix(c,haze.rgb,haze.a*(1.-exp(-length(toEye)*.016)));
-    c+=vec3(.55,.38,1.)*smoothstep(.12,0.,left)*step(.01,fade)*1.6;
+    c+=vec3(.55,.38,1.)*(smoothstep(.07,0.,left)*1.15+smoothstep(.3,0.,left)*.2)*step(.01,fade);
     gl_FragColor=vec4(c,1.);
   }`
 

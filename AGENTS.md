@@ -46,6 +46,7 @@ npm run dev
 | The shells a Guardian puts around others | `src/mission/wards.js` |
 | How ships drop out of their jump and brake | `src/mission/arrivals.js` |
 | What the opponents fire: shots per kind of ship, the lance of the Veil | `src/mission/salvo.js` |
+| The light a hidden Veil bends | `src/bending.js` (drawn in `src/space.js`) |
 | Burns on the hull ahead of the window | `src/scars.js` (drawn in `src/space.js`), `src/mission/hull.js` |
 | The phasers of the ship and their impact | `src/mission/phaser.js` |
 | Smoke and sparks of damaged opponents | `src/mission/smoke.js` |

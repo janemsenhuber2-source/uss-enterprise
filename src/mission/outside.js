@@ -6,6 +6,7 @@ import { createJet, fire } from './jets.js'
 import { createBarrier } from './barrier.js'
 import { createWards } from './wards.js'
 import { createPhaser } from './phaser.js'
+import { lens, lensAt } from '../bending.js'
 import { createArrivals } from './arrivals.js'
 import { createHull } from './hull.js'
 import { createSalvo } from './salvo.js'
@@ -487,7 +488,7 @@ export function createOutside(scene) {
       return pictured
     },
     // Returns true while something outside is moving and needs a new frame.
-    update(game, dt, t, sky, hidden, reduced, system) {
+    update(game, dt, t, sky, hidden, reduced, system, arrived = () => {}) {
       const { state } = game
       patrolling = state.patrolling
       eye.yaw = state.yaw
@@ -508,7 +509,7 @@ export function createOutside(scene) {
       const furnace = state.contacts.find((c) => c.kind === 'foundry')
       if (furnace) pulse.value = furnace.open ? (reduced ? 1 : 0.85 + 0.25 * Math.sin(t * 9)) : -0.1
       if (state.stage === 'escape') pulse.value = reduced ? 1 : 0.8 + 0.6 * Math.sin(t * (22 - state.left * 0.4))
-      arrivals.begin(state.contacts, dt, hidden, reduced)
+      arrivals.begin(state.contacts, dt, hidden, reduced, arrived)
       for (let i = 0; i < hulls.length; i++) {
         const c = state.contacts[i],
           echo = c?.kind === 'echo',
@@ -644,6 +645,13 @@ export function createOutside(scene) {
         u.age.value = reduced ? 1 : t
       }
       const veil = state.contacts.find((c) => c.kind === 'veil')
+      // Out of sight it still bends the light of the stars behind it.
+      lens.value.y = veil && !hidden ? 0.62 * Math.max(0, (veil.fade - 0.35) / 0.65) : 0
+      if (lens.value.y) {
+        locate(veil, state.yaw, sky, lensAt.value)
+        lens.value.x = 6.6
+        lens.value.z = reduced ? 0 : t
+      }
       charge.visible = !!veil && veil.lance > 0 && !hidden
       if (charge.visible) {
         const u = charge.material.uniforms

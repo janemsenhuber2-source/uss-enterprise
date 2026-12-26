@@ -94,7 +94,8 @@ export function createArrivals({ keep, onGlass, clip }) {
       const left = Math.pow(1 - Math.max(0, a.t), 4)
       return out.set(out.x + (out.x * 4 + a.side) * left, out.y + a.rise * left, out.z * (1 + 4 * left))
     },
-    begin(contacts, dt, hidden, reduced) {
+    // Calls `arrived` in the moment a ship drops out of its jump.
+    begin(contacts, dt, hidden, reduced, arrived) {
       for (const id of known.keys()) if (!contacts.some((c) => c.id === id)) known.delete(id)
       if (hidden) return
       // Drones that a Foundry sends out leave through its hatch instead.
@@ -103,8 +104,10 @@ export function createArrivals({ keep, onGlass, clip }) {
       for (const c of contacts) {
         if (!kinds.has(c.kind)) continue
         const a = known.get(c.id)
-        if (a) a.t += dt / span
-        else {
+        if (a) {
+          if (a.t <= 0 && a.t + dt / span > 0) arrived(c)
+          a.t += dt / span
+        } else {
           const sign = c.id % 2 ? 1 : -1
           known.set(c.id, { t: reduced || born ? 1 : (-gap * queue++) / span, side: sign * (90 + (c.id % 3) * 45), rise: 60 + (c.id % 4) * 30, warm: Number(c.kind === 'drone') })
         }

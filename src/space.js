@@ -1,3 +1,4 @@
+import { bending, lens, lensAt } from './bending.js'
 import { scars, scarred, scarring } from './scars.js'
 import * as THREE from 'three'
 import driveField from './drive.glsl?raw'
@@ -127,6 +128,7 @@ const fragmentShader = /* glsl */ `
   }
 
   ${scarring}
+  ${bending}
 
   // The shallow forward saucer slopes away from the bridge. Intersect the
   // deck in world units so the bow moves against the stars when leaning in.
@@ -247,6 +249,7 @@ const fragmentShader = /* glsl */ `
     vec2 fromBow = turn(attitude.z)*(local-centerAngles);
     vec2 angle = centerAngles + fromBow*(1.+.46*approach.y)
                  + attitude.xy + vec2(heading,.079*abs(heading))-courseView.xy;
+    if(lens.y>0.) angle+=bent(local,cameraPosition);
     float px=clamp(length(dFdx(fieldPoint)),.00012,.009);
     starAxis=mat2(.89,-.456,.456,.89)*fromBow;
     stretching=calm>.5?0.:smoothstep(.28,1.58,driveTime)*(1.-smoothstep(1.6,2.35,driveTime))*flight.y;
@@ -355,6 +358,8 @@ export function makeSpace(width, height) {
     uniforms: {
       scars,
       scarred,
+      lens,
+      lensAt,
       bow,
       flight,
       heading,
