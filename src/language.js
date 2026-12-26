@@ -40,7 +40,7 @@ const de = {
   'I lost it. Give me a moment with the scanner.': 'Ich habe ihn verloren. Lass mich kurz an den Scanner.',
   'It was bait!': 'Das war ein Köder!',
   'The hull cannot take much more. Keep us moving.': 'Die Hülle hält nicht mehr viel aus. Halt uns in Bewegung.',
-  'One down.': 'Einer weniger.',
+  'One down.': 'Eine weniger.',
   // Moving around
   'Walk': 'Gehen', 'Walk faster': 'Schneller gehen', 'Hold Shift': 'Umschalt halten', 'Look around': 'Umsehen', 'Mouse': 'Maus', 'or': 'oder', 'drag': 'ziehen', 'to': 'bis',
   'Look up or down': 'Hoch oder runter sehen', 'PgUp · PgDn': 'Bild ↑ · Bild ↓', 'Mouse lock': 'Maus fangen', 'Pause menu': 'Pausenmenü',

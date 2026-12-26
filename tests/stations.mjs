@@ -173,7 +173,7 @@ await page.evaluate(() => {
 })
 s = await state()
 assert(s.stage === 'depart' || s.stage === 'survey')
-for (const [width, height] of [[390, 780], [740, 360], [560, 420]]) {
+for (const [width, height] of [[390, 780], [740, 360], [560, 420], [860, 560], [1000, 640], [1280, 720]]) {
   await page.setViewportSize({ width, height })
   await page.evaluate(() => {
     window.tour.warp.frame.system = 1

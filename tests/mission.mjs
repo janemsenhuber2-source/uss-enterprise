@@ -105,6 +105,7 @@ for (let seed = 1; seed <= 40; seed++) {
   assert.equal(state.stage, 'complete')
   game.next()
   assert(state.stage === 'depart' && state.mission === 3)
+  assert.deepEqual(state.power, { engines: 2, shields: 2, weapons: 2 }, 'The reactor starts even again')
   ship.system = 4
   game.update(step, ship)
   assert.equal(state.stage, 'observe')
@@ -157,8 +158,6 @@ for (let seed = 1; seed <= 40; seed++) {
   run(game, ship, () => state.stage === 'combat', 40, () => {
     state.tuneInput = Math.sign(state.carrier - state.tune)
   })
-  while (state.power.weapons < 2) game.setPower('weapons', 1)
-  while (state.power.shields < 2) game.setPower('shields', 1)
   // The hatch is the only way in. Drones are fair game while it is shut.
   const foundry = state.contacts[0]
   assert(foundry.kind === 'foundry' && !foundry.open && game.solution() === 'Hatch closed' && !game.fire())

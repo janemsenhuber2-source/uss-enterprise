@@ -358,8 +358,9 @@
     padding: 7px 10px;
     font-size: 13px;
   }
-  .stationed #mission p,
-  .captain #mission p,
+  .stationed #mission:not(.timed) p:not(#radio),
+  .stationed #mission.timed #brief,
+  .captain #mission p:not(#radio),
   .captain #condition {
     display: none;
   }
@@ -394,7 +395,7 @@
   }
 }
 @media (max-width: 700px) and (max-height: 700px) {
-  .captain #mission p,
+  .captain #mission p:not(#radio),
   .captain #condition {
     display: none;
   }
@@ -636,4 +637,10 @@
 #pauseMenu #level button[aria-pressed='true'] {
   border-color: #7fd4ff;
   background: #1f4c6b;
+}
+/* Below this height the card with its orders would reach the course panel. */
+@media (min-height: 501px) and (max-height: 640px) {
+  .captain #mission:has(#orders:not([hidden])) p:not(#radio) {
+    display: none;
+  }
 }

@@ -168,7 +168,7 @@ export function createEncounter(random = Math.random) {
   // A Veil fights in turns: in the open for a while, then out of sight.
   function stalk() {
     const veil = add('veil', 'Veil', state.yaw + 0.5, 9, 0.6, {
-      hp: 160, slot: 0, hidden: false, phase: 11, lance: 0, wait: 4, fade: 0,
+      hp: 200, slot: 0, hidden: false, phase: 11, lance: 0, wait: 4, fade: 0,
     })
     state.selected = veil.id
     stage('combat')
@@ -376,7 +376,7 @@ export function createEncounter(random = Math.random) {
       if (d.wait <= 0) emit('lance')
       return
     }
-    d.lance += dt / 4.5
+    d.lance += dt / 2.4
     if (d.lance < 1) return
     d.lance = 0
     d.wait = 4
@@ -617,7 +617,7 @@ export function createEncounter(random = Math.random) {
     const destroyed = c.hp <= 0
     if (c.lance > 0) {
       c.lance = 0
-      c.wait = 4
+      c.wait = 2
       emit('broken')
     }
     emit('phaser', { contact: { ...c }, destroyed })
@@ -731,6 +731,9 @@ export function createEncounter(random = Math.random) {
     next() {
       if (state.stage !== 'complete') return
       state.time = 0
+      // Every mission starts with an even reactor and no standing orders.
+      state.power = { engines: 2, shields: 2, weapons: 2 }
+      state.orders = { attack: false, scan: false, approach: false }
       if (state.mission < 4) {
         state.mission++
         state.checkpoint = missions[state.mission].first

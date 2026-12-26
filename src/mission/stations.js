@@ -58,7 +58,9 @@ export function createStations(scene, ui, warp, reduced) {
 
   // Mission card and ship condition
   const title = el('strong'),
-    text = el('p'),
+    text = el('span', { id: 'brief' }),
+    // Read aloud, the seconds would drown out everything else.
+    countdown = el('span', { 'aria-hidden': 'true' }),
     place = el('button', { type: 'button', id: 'goStation', onclick: () => go() }, el('span'), key('Q')),
     again = el('button', { type: 'button', id: 'missionAction', onclick: () => proceed() }, el('span'), key('Enter'))
   const bars = el('div', { id: 'condition' })
@@ -89,7 +91,7 @@ export function createStations(scene, ui, warp, reduced) {
   })
   const cover = press('Shields', 'X', () => game.shields())
   orders.append(cover)
-  const heading = el('div', { role: 'status', 'aria-live': 'polite' }, title, text)
+  const heading = el('div', { role: 'status', 'aria-live': 'polite' }, title, el('p', {}, text, countdown))
   const speaker = el('b'),
     speech = el('span'),
     caption = el('p', { id: 'radio', role: 'status', 'aria-live': 'polite' }, speaker, speech)
@@ -296,19 +298,25 @@ export function createStations(scene, ui, warp, reduced) {
     const advice = Math.abs(off) < 1.6 ? (off > 0 ? 'Turn left' : 'Turn right') : state.throttle < 1 ? 'Give full thrust' : 'Keep going.'
     return say('Distance') + ' ' + km(game.range(core)) + ' ' + say('of') + ' ' + blastRange + ' km. ' + say(advice)
   }
+  // Rewriting the same text would lay the page out again on every frame.
+  const write = (node, line) => {
+    if (node.textContent !== line) node.textContent = line
+  }
   function refresh() {
     const goal = objective(state)
     const here = at()
     const fighting = state.stage === 'combat' && !warp.running
     card.hidden = !started
-    title.textContent = say(goal.title)
-    text.textContent = state.stage === 'complete'
+    card.classList.toggle('timed', state.left > 0)
+    write(title, say(goal.title))
+    write(countdown, state.left ? ' ' + say('Time left:') + ' ' + Math.ceil(state.left) + ' s' : '')
+    write(text, state.stage === 'complete'
       ? say(goal.text) + ' ' + say('Time') + ' ' + clock(state.time)
       : state.stage === 'patrol' && state.cleared && state.hull > 50 ? state.cleared + ' ' + say('opponents beaten. Set a course to the next system beyond Sol.')
-        : say(goal.text) + (state.left ? ' ' + say('Time left:') + ' ' + Math.ceil(state.left) + ' s' : '')
+        : say(goal.text))
     const wanted = goal.station
     place.hidden = !wanted || here === wanted || warp.running
-    if (!place.hidden) place.firstChild.textContent = say('Go to') + ' ' + say(places[wanted])
+    if (!place.hidden) write(place.firstChild, say('Go to') + ' ' + say(places[wanted]))
     yard.hidden = state.stage !== 'patrol' || !state.owed || warp.running || !!station
     if (!yard.hidden)
       for (const { id, b, level } of refitButtons) {
@@ -322,12 +330,12 @@ export function createStations(scene, ui, warp, reduced) {
       cover.setAttribute('aria-pressed', String(state.shieldsUp))
     }
     again.hidden = warp.running || !(state.stage === 'lost' || state.stage === 'complete')
-    again.firstChild.textContent = say(state.stage === 'lost' ? 'Try again' : state.mission < 4 ? 'Next mission' : 'Start patrol')
+    write(again.firstChild, say(state.stage === 'lost' ? 'Try again' : state.mission < 4 ? 'Next mission' : 'Start patrol'))
     bars.hidden = !state.contacts.length && state.hull === 100 && state.stage !== 'lost'
     for (const id of ['hull', 'shield']) {
       const n = Math.max(0, Math.ceil(state[id]))
       meters[id].fill.style.transform = 'scaleX(' + n / 100 + ')'
-      meters[id].value.textContent = id === 'shield' && !state.shieldsUp ? say('Down') : n + '%'
+      write(meters[id].value, id === 'shield' && !state.shieldsUp ? say('Down') : n + '%')
       meters[id].row.classList.toggle('low', n <= 35)
     }
     meters.shield.row.classList.toggle('down', !state.shieldsUp)
@@ -338,11 +346,11 @@ export function createStations(scene, ui, warp, reduced) {
     const c = game.target()
     const towing = station === 'helm' && state.stage === 'tow'
     const tuning = station === 'science' && tunes()
-    readout.textContent = tuning
+    write(readout, tuning
       ? state.shieldsUp ? say('Shields block the signal. Lower them first.') : say(state.stage === 'trace' ? 'Signal traced:' : 'Signal restored:') + ' ' + Math.round(state.signal * 100) + '%'
       : towing ? towLine(c)
       : station === 'helm' && state.stage === 'escape' ? flight(c)
-      : station === 'engineering' ? say('Six units of reactor power. Two is normal.') : describe(c)
+      : station === 'engineering' ? say('Six units of reactor power. Two is normal.') : describe(c))
     list.hidden = station === 'helm' || station === 'engineering' || tuning
     const shown = station === 'tactical' ? state.contacts.filter((o) => ['drone', 'veil', 'foundry'].includes(o.kind)) : state.contacts
     const names = shown.map((o) => o.id + o.name + (o.id === state.selected) + (o.scan >= 1)).join()
@@ -356,11 +364,11 @@ export function createStations(scene, ui, warp, reduced) {
     }
     if (station === 'tactical') {
       const answer = game.solution()
-      fire.firstChild.textContent = say(answer === 'Ready' ? 'Fire phasers' : answer)
+      write(fire.firstChild, say(answer === 'Ready' ? 'Fire phasers' : answer))
       fire.classList.toggle('ready', answer === 'Ready')
       fire.style.setProperty('--charge', state.charge)
     }
-    shields.firstChild.textContent = say(state.shieldsUp ? 'Lower shields' : 'Raise shields')
+    write(shields.firstChild, say(state.shieldsUp ? 'Lower shields' : 'Raise shields'))
     shields.setAttribute('aria-pressed', String(state.shieldsUp))
     if (station === 'engineering')
       for (const r of rows) {
@@ -371,14 +379,14 @@ export function createStations(scene, ui, warp, reduced) {
         r.less.disabled = n === 0
         r.more.disabled = n === 4
       }
-    if (station === 'helm') speed.textContent = Math.round(state.throttle * 100) + '%'
+    if (station === 'helm') write(speed, Math.round(state.throttle * 100) + '%')
     if (station === 'science') {
       tuner.hidden = signal.hidden = !tuning
       for (const b of tools.querySelectorAll('button')) {
         const tune = b === down || b === up
         b.hidden = b === scan ? tuning : tune ? !tuning : !tuning
       }
-      tools.lastChild.firstChild.textContent = say(state.shieldsUp ? 'Lower shields' : 'Raise shields')
+      write(tools.lastChild.firstChild, say(state.shieldsUp ? 'Lower shields' : 'Raise shields'))
       scan.disabled = !c || c.scan >= 1
       scan.style.setProperty('--charge', c?.scan || 0)
       tuner.firstChild.style.left = state.carrier * 100 + '%'
