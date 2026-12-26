@@ -297,6 +297,9 @@ export function createOutside(scene) {
           }else if(mode<1.5){
             vec2 b=abs(q);
             float line=step(.9,max(b.x,b.y))*step(.56,min(b.x,b.y))*step(max(b.x,b.y),.985);
+            // Ready to fire also shows as four arrows pointing at the target.
+            float inward=max(b.x,b.y), across=min(b.x,b.y);
+            line=max(line,age*step(.62,inward)*step(inward,.86)*step(across,(inward-.62)*.42));
             c=mix(vec3(.45,.9,1.),vec3(1.,.55,.3),age)*line*.95;
           }else if(mode>3.5){
             // Two folded curtains of plasma with threads running along them.

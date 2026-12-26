@@ -280,6 +280,9 @@
 }
 #tuner .carrier {
   width: 20%;
+  box-sizing: border-box;
+  border: solid #d5fff0;
+  border-width: 0 2px;
   background: #7dffd05c;
 }
 #tuner .needle {
@@ -314,6 +317,17 @@
 }
 #feed > :first-child .meter {
   background: linear-gradient(90deg, #3f5d7180 70%, #ff7d5259 70%);
+}
+/* The line stands where the heat gets dangerous. */
+#feed > :first-child .meter {
+  position: relative;
+}
+#feed > :first-child .meter::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 70%;
+  width: 2px;
+  background: #fff;
 }
 #feed > :first-child .meter i {
   background: #ffc46b;
@@ -580,6 +594,13 @@
     max-width: calc(100% - 380px);
   }
 }
+@media (max-height: 500px) and (min-width: 701px) {
+  #interface.stationed:has(#mission:not([hidden])) #notice {
+    left: calc(max(12px, env(safe-area-inset-left)) + 150px);
+    top: max(env(safe-area-inset-top), 14px);
+    max-width: calc(100% - 450px);
+  }
+}
 @media (max-width: 700px) and (min-height: 501px) {
   #interface:has(#mission:not([hidden])) #notice {
     left: auto;
@@ -774,20 +795,20 @@
   color: #9adcff;
 }
 
-#level {
+.steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   margin-top: 12px;
   text-align: left;
 }
-#level > span {
+.steps > span {
   grid-column: 1 / -1;
   padding: 0 14px;
   font-size: 13px;
   color: #acbfd5;
 }
-#pauseMenu #level button {
+#pauseMenu .steps button {
   margin: 0;
   min-height: 40px;
   padding: 0 4px;
@@ -795,10 +816,10 @@
   background: #13263a;
   border: 1px solid #add9ff2e;
 }
-#pauseMenu #level button:hover {
+#pauseMenu .steps button:hover {
   background: #1c3850;
 }
-#pauseMenu #level button[aria-pressed='true'] {
+#pauseMenu .steps button[aria-pressed='true'] {
   border-color: #7fd4ff;
   background: #1f4c6b;
 }
@@ -824,6 +845,11 @@
   .captain #mission.fallen strong {
     display: none;
   }
+}
+#interface,
+#pauseMenu,
+#finale {
+  zoom: var(--zoom, 1);
 }
 #mixer {
   display: grid;
@@ -889,6 +915,18 @@
 @media (pointer: coarse) {
   #mixer input {
     height: 44px;
+  }
+}
+/* The menu button sits a little lower from here on. */
+@media (min-width: 621px) and (max-width: 700px) and (min-height: 501px) {
+  #mission {
+    top: calc(max(env(safe-area-inset-top), 12px) + 60px);
+  }
+}
+/* The power controls are the tallest console. */
+@media (min-width: 701px) and (min-height: 501px) and (max-height: 580px) {
+  #interface:has([data-station='engineering']:not([hidden])) #mission:not(.timed, .fallen) p:not(#radio) {
+    display: none;
   }
 }
 /* Below this height the card with its orders would reach the course panel. */
@@ -1109,7 +1147,7 @@
   position: absolute;
   z-index: 3;
   width: max-content;
-  max-width: min(300px, calc(100vw - 16px));
+  max-width: min(300px, calc(100vw / var(--zoom, 1) - 16px));
   padding: 10px 14px 6px;
   color: #0a2638;
   background: #d8f3ff;
@@ -1197,8 +1235,8 @@
 /* The last page of the story. The bridge stays in view behind it. */
 #finale {
   box-sizing: border-box;
-  width: min(620px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
+  width: min(620px, calc(100vw / var(--zoom, 1) - 24px));
+  max-height: calc(100dvh / var(--zoom, 1) - 24px);
   margin: auto;
   padding: 26px 36px 0;
   overflow: auto;

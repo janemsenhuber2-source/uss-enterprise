@@ -1,4 +1,5 @@
 // Plays the first mission and a patrol without a browser.
+import { fit } from '../src/mission/textsize.js'
 import { adviceTexts, counsel, tally } from '../src/mission/advice.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -757,3 +758,5 @@ assert(far > 0.005 && far < 0.031)
 for (let t = 0; t < 2; t += step) jolt.tick(step)
 assert(!jolt.active && !jolt.x && !jolt.roll)
 console.log('Retreat, defeat, retry and reset hold')
+// Larger text stops at the smallest screen that has a layout.
+assert(fit(1.3, 1920, 950) === 1.3 && fit(1.3, 320, 568, true) === 1 && fit(1.3, 375, 667) === 1 && fit(1.3, 400, 900, true) === 1.25)

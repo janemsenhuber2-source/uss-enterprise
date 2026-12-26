@@ -68,7 +68,12 @@ export function createScreens() {
   const mark = (c, x, y, r, kind, color) => {
     c.fillStyle = color
     c.beginPath()
-    if (kind === 'drone' || kind === 'veil') {
+    if (kind === 'veil') {
+      c.moveTo(x, y - r * 1.25)
+      c.lineTo(x + r * 1.1, y)
+      c.lineTo(x, y + r * 1.25)
+      c.lineTo(x - r * 1.1, y)
+    } else if (kind === 'drone') {
       c.moveTo(x, y - r * 1.25)
       c.lineTo(x + r, y + r)
       c.lineTo(x - r, y + r)
@@ -121,7 +126,7 @@ export function createScreens() {
         ring(c, x, y, 26, '#cf9bff66', 3)
         continue
       }
-      mark(c, x, y, 9, o.kind, tone(o) || '#a9b4bd')
+      mark(c, x, y, 9, o.role === 'guardian' ? 'veil' : o.kind, tone(o) || '#a9b4bd')
       if (o.id === state.selected) ring(c, x, y, 20, white, 3)
     }
     mark(c, 0, 0, 9, 'drone', white)
@@ -245,7 +250,7 @@ export function createScreens() {
       ring(c, 170, 226, 108, dim, 2)
       for (let i = 0; i < 4; i++) ring(c, 170, 226, 122, color, 9, i * (tau / 4) + 0.35, i * (tau / 4) + tau / 4 - 0.35)
       if (o.hidden) text(c, '?', 170, 232, 130, color, 'center')
-      else mark(c, 170, 230, 50, o.kind, color)
+      else mark(c, 170, 230, 50, o.role === 'guardian' ? 'veil' : o.kind, color)
       const side = Math.round((game.angle(o) * 180) / Math.PI)
       text(c, say(o.name), 326, 122, 46, white, 'left', 350)
       text(c, o.hidden ? say('Out of sight') : km(game.range(o)), 326, 196, 42, ice, 'left', 350)

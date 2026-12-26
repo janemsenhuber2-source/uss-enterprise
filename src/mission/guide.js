@@ -20,7 +20,7 @@ const steps = {
   right: { at: 'right', text: 'Hold this until the buoy lies straight ahead.' },
   thrust: { at: 'faster', text: 'Give thrust. The ship brakes by itself.' },
   lower: { at: 'shields', text: 'The signal cannot pass the shields. Lower them.' },
-  tune: { at: 'tuner', text: 'Hold lower or higher to keep the white line in the green field.' },
+  tune: { at: 'tuner', text: 'Hold lower or higher to keep the white line in the marked field.' },
 }
 export const guideTexts = Object.values(steps).flatMap((s) => (s.text ? s : Object.values(s))).map((s) => s.text)
 

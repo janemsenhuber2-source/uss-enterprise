@@ -13,6 +13,7 @@ import { createDamage } from './damage.js'
 import { createJolt } from './jolt.js'
 import { createRadio } from './radio.js'
 import { createScreens } from './screens.js'
+import { createTextSize } from './textsize.js'
 
 const seats = [
   [/^Helm$/, 'helm'],
@@ -550,7 +551,8 @@ export function createStations(scene, room, ui, warp, reduced) {
   let guiding = true,
     shots = 0,
     pointed = null,
-    placed = 0
+    placed = 0,
+    zoom = 1
   const spots = {
     place: () => place,
     asterion: () => document.querySelector('#course [data-system="1"]'),
@@ -605,9 +607,10 @@ export function createStations(scene, room, ui, warp, reduced) {
     // Without room for words the glowing control has to do.
     bubble.classList.toggle('silent', !free)
     bubble.classList.toggle('below', below)
-    bubble.style.left = x + 'px'
-    bubble.style.top = y + 'px'
-    bubble.style.setProperty('--tip', Math.max(16, Math.min(own.width - 16, middle - x)) + 'px')
+    // Boxes are measured on the screen, but set in the pixels of the interface.
+    bubble.style.left = x / zoom + 'px'
+    bubble.style.top = y / zoom + 'px'
+    bubble.style.setProperty('--tip', Math.max(16, Math.min(own.width - 16, middle - x)) / zoom + 'px')
   }
   const lesson = el('button', { type: 'button', id: 'introduction', onclick: () => teach(!guiding) }, el('span', { text: say('Introduction in the first mission') }), el('b'))
   function teach(on, keep = true) {
@@ -660,8 +663,15 @@ export function createStations(scene, room, ui, warp, reduced) {
       // Out of sight, the scope only shows the area it was last seen in.
       pen.globalAlpha = c.hidden ? 0.35 : 1
       pen.beginPath()
+      // Every kind has its own shape, so no color is needed to tell them apart.
       if (c.hidden) pen.arc(x, y, 20, 0, 7)
-      else if (c.kind === 'drone' || c.kind === 'veil') {
+      else if (c.kind === 'foundry' || c.kind === 'core') pen.rect(x - 9, y - 9, 18, 18)
+      else if (c.role === 'guardian' || c.kind === 'veil') {
+        pen.moveTo(x, y - 10)
+        pen.lineTo(x + 9, y)
+        pen.lineTo(x, y + 10)
+        pen.lineTo(x - 9, y)
+      } else if (c.kind === 'drone') {
         pen.moveTo(x, y - 9)
         pen.lineTo(x + 8, y + 7)
         pen.lineTo(x - 8, y + 7)
@@ -763,7 +773,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       retell,
       el('dl', {}, ...entries.flatMap(({ label, value }) => [el('dt', { text: say(label) }), value]), el('dt', { text: say('Systems cleared in a row') }), longest, el('dt', { text: say('Sectors secured') }), sectors)),
   )
-  const scale = el('div', { id: 'level', role: 'group', 'aria-label': say('Difficulty') }, el('span', { text: say('Difficulty') }))
+  const scale = el('div', { id: 'level', class: 'steps', role: 'group', 'aria-label': say('Difficulty') }, el('span', { text: say('Difficulty') }))
   const steps = Object.keys(levels).map((id) => {
     const b = el('button', { type: 'button', text: say(id[0].toUpperCase() + id.slice(1)), onclick: () => grade(id) })
     scale.append(b)
@@ -799,7 +809,10 @@ export function createStations(scene, room, ui, warp, reduced) {
     adjust(/^\d+$/.test(kept) ? kept : 100)
     mixer.append(el('label', {}, el('span', { text: say(label) }), value, slider))
   }
-  document.getElementById('pauseNightWatch').before(scale, lesson, mixer)
+  document.getElementById('pauseNightWatch').before(scale, lesson, mixer, createTextSize(el, say, (now) => {
+    zoom = now
+    placed = 0
+  }))
   try {
     teach(localStorage.getItem('first-light.guide') !== 'off', false)
   } catch {

@@ -216,7 +216,7 @@ svg {
 }
 @media (pointer: fine) and (max-width: 480px) {
   #hint {
-    width: min(310px, 94vw);
+    width: min(310px, 94vw / var(--zoom, 1));
     height: auto;
     flex-wrap: wrap;
     justify-content: center;
@@ -252,7 +252,7 @@ kbd {
   border-radius: 16px;
   padding: 10px;
   overflow: auto;
-  max-height: calc(100dvh - var(--bottom) - 76px);
+  max-height: calc(100dvh / var(--zoom, 1) - var(--bottom) - 76px);
   scrollbar-width: thin;
   animation: open 0.2s both;
 }
@@ -304,7 +304,7 @@ dd kbd {
   border-color: #d0e8ff38;
 }
 #help {
-  min-width: min(322px, calc(100vw - 32px));
+  min-width: min(322px, calc(100vw / var(--zoom, 1) - 32px));
 }
 #help dl {
   margin: 10px;
@@ -407,7 +407,7 @@ button[aria-pressed='true'] .switch::after {
   padding: 12px 18px 13px;
 }
 #boot.error {
-  width: min(385px, 90vw);
+  width: min(385px, 90vw / var(--zoom, 1));
   align-self: center;
   font-size: 14px;
   padding: 19px 22px;
@@ -537,7 +537,7 @@ noscript {
   color: #acf1fc;
 }
 #help {
-  width: min(322px, calc(100vw - 32px));
+  width: min(322px, calc(100vw / var(--zoom, 1) - 32px));
 }
 #dock button[aria-expanded='true']:hover::after {
   display: none;
@@ -664,7 +664,7 @@ noscript {
 
 #pauseMenu {
   padding: 30px 32px 24px;
-  width: min(356px, calc(100vw - 32px));
+  width: min(356px, calc(100vw / var(--zoom, 1) - 32px));
   margin: auto;
   color: #f0f8ff;
   text-align: center;

@@ -477,8 +477,11 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
   p.on('pageerror', (e) => errors.push(e.message))
   await p.goto(server.resolvedUrls.local[0] + '?test')
   await p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 90000 })
-  for (const [width, height] of [[320, 568], [375, 667], [393, 852], [667, 375], [852, 393]]) {
+  // The largest text must fit as well, on tablets and in windows, too.
+  for (const [width, height, size = 0] of [[320, 568], [375, 667], [393, 852], [667, 375], [852, 393], [375, 667, 2], [430, 932, 2], [852, 393, 2], [820, 1180, 2], [1280, 720, 1], [1280, 720, 2]]) {
     await p.setViewportSize({ width, height })
+    await p.evaluate((size) => document.querySelectorAll('#textSize button')[size].click(), size)
+    if (size) assert(await p.evaluate(() => Number(document.documentElement.style.getPropertyValue('--zoom')) > 1), 'The text grows at ' + width + 'x' + height)
     const faults = await p.evaluate(() => {
       const { stations, nav, warp } = window.tour
       const still = new window.tour.camera.position.constructor()
@@ -511,6 +514,7 @@ assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
     })
     assert.deepEqual(faults, [], width + 'x' + height)
   }
+  await p.evaluate(() => document.querySelector('#textSize button').click())
   // At home the card names the next destination, however small the screen.
   for (const [width, height] of [[320, 568], [568, 320], [720, 480]]) {
     await p.setViewportSize({ width, height })

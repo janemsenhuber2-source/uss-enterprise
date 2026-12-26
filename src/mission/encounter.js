@@ -32,7 +32,7 @@ const goals = {
   power: { station: 'engineering', title: 'Cover the Marigold', text: 'Raise the shields and set their power to 4 to stretch them around the freighter.' },
   transfer: { station: 'engineering', title: 'Start their reactor', text: 'Send power across in bursts. Let go before the line overheats.' },
   observe: { station: 'science', title: 'Scan Halden Post', text: 'Something is feeding on the station. Hold the scan to find out what.' },
-  beam: { station: 'science', title: 'Beam the crew aboard', text: 'Lower the shields. Energize while the white line crosses the green lock.' },
+  beam: { station: 'science', title: 'Beam the crew aboard', text: 'Lower the shields. Energize while the white line crosses the marked field.' },
   tow: { station: 'helm', title: 'Tow the station clear', text: 'Turn to the marker and give full thrust. The black hole tugs at you, so keep correcting.' },
   trace: { station: 'science', title: 'Trace the signal', text: 'Lower the shields. Keep the tuner on the signal that steers the drones.' },
   escape: { station: 'helm', title: 'Outrun the blast', text: 'The Foundry’s core is failing. Turn away and give full thrust. Engine power helps.' },
