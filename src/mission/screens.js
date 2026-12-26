@@ -1,0 +1,216 @@
+import * as T from 'three'
+import { t as say, german } from '../language.js'
+import { live } from '../panels.js'
+import { arc, blastRange, phaserRange } from './encounter.js'
+
+// During a fight the consoles drop their routine pages and show the real
+// state of the ship. One map serves every wide console screen, one sheet with
+// two pages every square one. Outside a fight neither is drawn nor sampled.
+const ink = '#03101c',
+  ice = '#a5d9ff',
+  white = '#eeffff',
+  cyan = '#6bd5ff',
+  dim = '#3b6d86',
+  orange = '#ff9a4d',
+  red = '#ff6248'
+const tones = { drone: orange, veil: '#cf9bff', foundry: '#ff7043', core: '#ff7043', buoy: '#7dffd0', freighter: '#f0d27a', post: '#ffd98a' }
+const strength = { drone: 60, veil: 200, foundry: 165 }
+const tau = Math.PI * 2
+
+function sheet(width, height) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  return { c: canvas.getContext('2d', { alpha: false }), map }
+}
+export function createScreens() {
+  let wide = null,
+    square = null,
+    age = 1
+  const km = (n) => (german ? n.toFixed(1).replace('.', ',') : n.toFixed(1)) + ' km'
+  function text(c, line, x, y, size, color = white, align = 'left', room) {
+    c.font = '600 ' + size + 'px Arial, sans-serif'
+    c.fillStyle = color
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.fillText(line, x, y, room)
+  }
+  function box(c, x, y, w, h, color) {
+    c.fillStyle = color
+    c.fillRect(x, y, w, h)
+  }
+  function ring(c, x, y, r, color, width = 2, from = 0, to = tau) {
+    c.beginPath()
+    c.arc(x, y, r, from, to)
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.stroke()
+  }
+  function gauge(c, x, y, w, h, n, value, color) {
+    const step = w / n
+    for (let i = 0; i < n; i++) box(c, x + i * step, y, step - 3, h, i / n < value ? color : '#17374a')
+  }
+  function ground(c, x, y, w, h, title) {
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, '#2a0d12')
+    g.addColorStop(0.3, '#0b1624')
+    g.addColorStop(1, ink)
+    box(c, x, y, w, h, g)
+    box(c, x, y, w, 44, '#8f2018')
+    box(c, x, y + 44, w, 3, red)
+    text(c, title, x + 22, y + 23, 25)
+  }
+  const mark = (c, x, y, r, kind, color) => {
+    c.fillStyle = color
+    c.beginPath()
+    if (kind === 'drone' || kind === 'veil') {
+      c.moveTo(x, y - r * 1.25)
+      c.lineTo(x + r, y + r)
+      c.lineTo(x - r, y + r)
+    } else if (kind === 'foundry' || kind === 'core') c.rect(x - r, y - r, r * 2, r * 2)
+    else c.arc(x, y, r * 0.8, 0, tau)
+    c.fill()
+  }
+  // The center and radius match the sweep that already runs on these screens.
+  function chart({ state, range, angle }) {
+    const { c } = wide,
+      X = 424,
+      Y = 237,
+      R = 168,
+      far = state.stage === 'escape' ? blastRange : 14
+    ground(c, 0, 0, 1024, 512, say(state.stage === 'escape' ? 'Outrun the blast' : 'Red alert').toUpperCase())
+    c.save()
+    c.translate(X, Y)
+    for (const f of [0.25, 0.5, 0.75, 1]) ring(c, 0, 0, R * f, f === 1 ? ice : dim, f === 1 ? 3 : 1.5)
+    for (let i = 0; i < 48; i++) {
+      c.rotate(tau / 48)
+      box(c, -1, -R - (i % 4 ? 9 : 16), 2, i % 4 ? 7 : 14, ice)
+    }
+    c.fillStyle = '#58c8f038'
+    c.beginPath()
+    c.moveTo(0, 0)
+    c.arc(0, 0, (R * phaserRange) / far, -tau / 4 - arc, -tau / 4 + arc)
+    c.fill()
+    const spot = (o) => {
+      const a = angle(o),
+        d = Math.min(R - 8, (range(o) * R) / far)
+      return [Math.sin(a) * d, -Math.cos(a) * d]
+    }
+    for (const shot of state.shots) {
+      const [x, y] = spot(shot.from)
+      const left = 1 - Math.min(1, shot.t)
+      ring(c, x * left, y * left, 5, '#ffd9a0', 4)
+    }
+    for (const o of state.contacts) {
+      const [x, y] = spot(o)
+      if (o.hidden) {
+        ring(c, x, y, 26, '#cf9bff66', 3)
+        continue
+      }
+      mark(c, x, y, 9, o.kind, tones[o.kind] || '#a9b4bd')
+      if (o.id === state.selected) ring(c, x, y, 20, white, 3)
+    }
+    mark(c, 0, 0, 9, 'drone', white)
+    c.restore()
+    // The ship on the left, everybody else on the right.
+    const hull = Math.max(0, state.hull) / 100,
+      shield = state.shield / 100
+    for (const [y, label, value, on, color] of [
+      [96, 'Hull', hull, true, hull <= 0.35 ? red : white],
+      [216, 'Shields', shield, state.shieldsUp, cyan],
+      [336, 'Phasers', state.charge, true, orange],
+    ]) {
+      text(c, say(label), 24, y, 22, ice)
+      text(c, on ? Math.ceil(value * 100) + '%' : say('Down'), 24, y + 38, 44, color, 'left', 170)
+      gauge(c, 24, y + 68, 176, 12, 12, on ? value : 0, color)
+    }
+    const others = state.contacts.filter((o) => tones[o.kind]).slice(0, 5)
+    others.forEach((o, i) => {
+      const y = 92 + i * 80,
+        chosen = o.id === state.selected
+      box(c, 652, y - 26, 348, 70, chosen ? '#1c4b6a' : '#0d2435')
+      box(c, 652, y - 26, 6, 70, tones[o.kind])
+      text(c, say(o.name), 672, y - 5, 23, white, 'left', 190)
+      text(c, o.hidden ? '– –' : km(range(o)), 988, y - 5, 22, ice, 'right')
+      if (strength[o.kind]) gauge(c, 672, y + 19, 316, 11, 20, o.hp / strength[o.kind], tones[o.kind])
+    })
+  }
+  function ship({ state }) {
+    const { c } = square
+    ground(c, 0, 0, 696, 480, say('Ship').toUpperCase())
+    const X = 212,
+      Y = 262
+    // The shield is a ring of cells around the hull. They go out one by one.
+    for (let i = 0; i < 24; i++) {
+      const lit = state.shieldsUp && i / 24 < state.shield / 100
+      ring(c, X, Y, 168, lit ? cyan : '#17374a', 20, -tau / 4 + (i * tau) / 24 + 0.03, -tau / 4 + ((i + 1) * tau) / 24 - 0.03)
+    }
+    const hull = Math.max(0, Math.ceil(state.hull)),
+      color = hull <= 35 ? red : white
+    ring(c, X, Y, 132, dim, 2)
+    text(c, say('Hull'), X, Y - 58, 30, ice, 'center')
+    text(c, hull + '%', X, Y + 6, 84, color, 'center', 230)
+    gauge(c, X - 81, Y + 62, 162, 14, 10, hull / 100, color)
+    ;['engines', 'shields', 'weapons'].forEach((id, i) => {
+      const y = 112 + i * 116
+      text(c, say(id[0].toUpperCase() + id.slice(1)), 436, y, 28, ice)
+      for (let n = 0; n < 4; n++) box(c, 436 + n * 58, y + 26, 50, 46, n < state.power[id] ? cyan : '#17374a')
+    })
+  }
+  function aim(game) {
+    const { c } = square,
+      { state } = game,
+      o = game.target()
+    c.save()
+    c.translate(0, 480)
+    ground(c, 0, 0, 696, 480, say(state.stage === 'escape' ? 'Distance' : 'Target').toUpperCase())
+    const color = (o && tones[o.kind]) || ice
+    if (state.stage === 'escape' && o) {
+      text(c, Math.ceil(state.left) + ' s', 348, 178, 150, state.left < 12 ? red : white, 'center')
+      text(c, km(game.range(o)) + ' / ' + blastRange + ' km', 348, 308, 48, ice, 'center')
+      gauge(c, 60, 372, 576, 30, 26, game.range(o) / blastRange, cyan)
+    } else if (o) {
+      ring(c, 170, 226, 108, dim, 2)
+      for (let i = 0; i < 4; i++) ring(c, 170, 226, 122, color, 9, i * (tau / 4) + 0.35, i * (tau / 4) + tau / 4 - 0.35)
+      if (o.hidden) text(c, '?', 170, 232, 130, color, 'center')
+      else mark(c, 170, 230, 50, o.kind, color)
+      const side = Math.round((game.angle(o) * 180) / Math.PI)
+      text(c, say(o.name), 326, 122, 46, white, 'left', 350)
+      text(c, o.hidden ? say('Out of sight') : km(game.range(o)), 326, 196, 42, ice, 'left', 350)
+      if (!o.hidden) text(c, Math.abs(side) + '° ' + say(side < 0 ? 'left' : 'right'), 326, 256, 34, ice, 'left', 350)
+      if (o.scan >= 1) text(c, say('Weak point marked'), 326, 312, 27, '#7dffd0', 'left', 350)
+      if (strength[o.kind]) gauge(c, 40, 372, 616, 24, 28, o.hp / strength[o.kind], color)
+      const answer = game.solution()
+      text(c, say(answer).toUpperCase(), 348, 436, 40, answer === 'Ready' ? '#7dffd0' : orange, 'center', 616)
+    } else text(c, say('No target'), 348, 250, 54, ice, 'center')
+    c.restore()
+  }
+  return {
+    update(game, on, dt) {
+      const { value } = live.amount
+      if (!on && !value) return
+      live.amount.value = Math.min(1, Math.max(0, value + (on ? dt / 0.7 : -dt / 1.1)))
+      if (!on) return
+      if (!wide) {
+        wide = sheet(1024, 512)
+        square = sheet(696, 960)
+        live.wide.value = wide.map
+        live.square.value = square.map
+      }
+      // Eight pictures a second look alive and cost little to upload.
+      age += dt
+      if (value && age < 0.125) return
+      age = 0
+      chart(game)
+      ship(game)
+      aim(game)
+      wide.map.needsUpdate = square.map.needsUpdate = true
+    },
+    reset() {
+      live.amount.value = 0
+    },
+  }
+}

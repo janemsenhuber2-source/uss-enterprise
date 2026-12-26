@@ -15,6 +15,9 @@ const sizes = {
 }
 const mode = { keys: 0, helm: 1, wide: 2, square: 3, vertical: 4, panorama: 2, dial: 5 }
 
+// In a fight the consoles switch to live pages, see src/mission/screens.js.
+export const live = { amount: { value: 0 }, wide: { value: null }, square: { value: null } }
+
 export function updatePanels(timeSeconds) {
   seconds.value = timeSeconds
 }
@@ -36,15 +39,29 @@ export function panel(kind, variant = 0) {
       shader.uniforms.screenTime = seconds
       shader.uniforms.displayType = { value: mode[kind] }
       shader.uniforms.channel = { value: v }
+      shader.uniforms.liveAmount = live.amount
+      if (kind === 'helm' || kind === 'square') shader.uniforms.livePage = live[kind === 'helm' ? 'wide' : 'square']
       shader.fragmentShader =
         `
-        uniform float screenTime, displayType, channel;
+        uniform float screenTime, displayType, channel, liveAmount;
+        uniform sampler2D livePage;
       ` +
         shader.fragmentShader.replace(
           '#include <map_fragment>',
           `
         #include <map_fragment>
         vec2 screenUV = vec2(vMapUv.x, 1.-vMapUv.y);
+        if (liveAmount > 0.) {
+          float edge = liveAmount * 1.1 - screenUV.y;
+          if (displayType == 1. || displayType == 3.) {
+            vec2 at = displayType == 1. ? vMapUv : vec2(vMapUv.x, (vMapUv.y + 1. - mod(channel, 2.)) * .5);
+            diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(livePage, at).rgb, smoothstep(0., .02, edge));
+            diffuseColor.rgb += vec3(1., .3, .16) * (1. - smoothstep(0., .05, abs(edge))) * step(liveAmount, .999);
+          } else {
+            float light = dot(diffuseColor.rgb, vec3(.25, .55, .2));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.5, .26, .16) * light, .8 * smoothstep(0., .1, edge));
+          }
+        }
         float clk = screenTime + channel * 2.84;
         // Amber indicators have separate clocks for each bank.
         float led = step(diffuseColor.g * 1.5 + .04, diffuseColor.r);

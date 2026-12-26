@@ -68,6 +68,11 @@ await step(7)
 await page.keyboard.press('Space')
 s = await state()
 assert(s.shieldsUp && s.charge < 1, 'Phasers fired')
+const pages = () => page.evaluate(async () => {
+  const { live } = await import('/src/panels.js')
+  return [live.amount.value, live.wide.value?.image.width, live.square.value?.image.height]
+})
+assert.deepEqual(await pages(), [1, 1024, 960], 'The bridge screens follow the fight')
 await page.evaluate(() => window.tour.render(30))
 assert.equal(await page.locator('#contacts button').count(), 3)
 await page.keyboard.press('c')
@@ -203,6 +208,12 @@ for (const [width, height] of [[390, 780], [740, 360], [560, 420], [860, 560], [
   }
 }
 assert.deepEqual(errors, [])
+await page.evaluate(() => {
+  window.tour.stations.game.state.stage = 'approach'
+  window.tour.stations.game.state.contacts = []
+  window.step(2)
+})
+assert.equal((await pages())[0], 0, 'After the fight the usual pages return')
 // On phones no panel covers another, and every control fits a thumb.
 {
   const phone = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true, locale: 'de-DE' })

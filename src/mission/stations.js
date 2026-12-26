@@ -7,6 +7,7 @@ import { arc, blastRange, createEncounter, levels, objective, phaserRange, quirk
 import { createOutside } from './outside.js'
 import { createJolt } from './jolt.js'
 import { createRadio } from './radio.js'
+import { createScreens } from './screens.js'
 
 const seats = [
   [/^Helm$/, 'helm'],
@@ -48,6 +49,7 @@ export function createStations(scene, room, ui, warp, reduced) {
   const radio = createRadio()
   const jolt = createJolt()
   const light = createAlarm(room)
+  const screens = createScreens()
   const experience = document.getElementById('experience'),
     view = document.getElementById('view'),
     screen = document.getElementById('interface')
@@ -662,6 +664,7 @@ export function createStations(scene, room, ui, warp, reduced) {
       const { hull, contacts } = state
       battleSound(red ? { danger: Math.min(1, (100 - hull) / 70), hidden: contacts.some((c) => c.hidden), low: hull <= 35 } : null)
       glow = red ? Math.min(1, glow + dt) : Math.max(0, glow - dt * 0.7)
+      screens.update(game, red || (started && !warp.running && state.stage === 'escape'), dt)
       light(glow * (reduced ? 0.85 : 0.84 + 0.16 * Math.sin(t * 2.6)))
       const moving = outside.update(game, dt, t, sky, warp.running, reduced)
       refresh()
@@ -671,6 +674,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     reset() {
       started = false
       battleSound(null)
+      screens.reset()
       held.clear()
       game.reset()
       radio.reset()

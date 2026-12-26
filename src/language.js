@@ -90,6 +90,7 @@ const de = {
   'Under way.': 'Wieder unterwegs.', 'Reactor cold, crew of six safe on board.': 'Reaktor kalt, sechs Leute sicher an Bord.',
   'Shields block the signal. Lower them first.': 'Die Schilde stören das Signal. Senke sie zuerst.',
   'Drifting debris': 'Treibende Trümmer', 'Drone': 'Drohne', 'Echo': 'Echo',
+  'Target': 'Ziel', 'Ship': 'Schiff', 'Ready': 'Bereit', 'Weak point marked': 'Schwachstelle markiert',
   'Red alert': 'Roter Alarm', 'Drones closing in': 'Drohnen im Anflug', 'Scan complete': 'Scan fertig', 'False echo': 'Falsches Echo', 'Only ice': 'Nur Eis',
   'All opponents beaten': 'Alle Gegner besiegt', 'Shields up': 'Schilde oben', 'Shields down': 'Schilde unten',
   // Orders
