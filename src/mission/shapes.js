@@ -557,14 +557,14 @@ function tender(blue = '#2d5c86', white = '#ccd2d6') {
     list = []
   list.push(
     part(box(1.9, 1.3, 1.8), white, at(0, 0.3, 2.5), { plate: 0.36 }),
-    part(box(1.94, 0.3, 1.84), blue, at(0, 0.02, 2.5), { plate: 0.3 }),
+    part(box(2.04, 0.3, 1.94), blue, at(0, 0.02, 2.5), { plate: 0.3 }),
     part(box(1.3, 0.55, 1), white, at(0, 1.2, 2.35), { plate: 0.26 }),
     part(tube(0.6, 0.68, 0.5, 30), dark, (g) => g.rotateX(ahead).translate(0, 0.1, 3.6), { plate: 0.2 }),
     part(ring(0.62, 0.09), orange, at(0, 0.1, 3.86), { plate: 0.16 }),
-    part(new T.CircleGeometry(0.42, 26), '#8fd6ff', at(0, 0.1, 3.87), beacon),
+    part(new T.CircleGeometry(0.42, 26), '#8fd6ff', at(0, 0.1, 3.95), beacon),
     part(box(2.3, 0.26, 4), dark, at(0, -0.3, -0.4), { plate: 0.3 }),
     part(box(2.1, 0.9, 1.1), white, at(0, 0.1, -2.8), { plate: 0.3 }),
-    part(box(2.14, 0.24, 1.14), blue, at(0, 0.1, -2.8), { plate: 0.3 }),
+    part(box(2.24, 0.24, 1.24), blue, at(0, 0.1, -2.8), { plate: 0.3 }),
     part(tube(0.03, 0.03, 0.9, 6), dark, at(0.45, 1.85, 2.1)),
     part(ball(0.1), '#ff5140', at(0.45, 2.32, 2.1), beacon),
   )
@@ -593,10 +593,10 @@ function impostor() {
   list.push(
     part(tube(1.05, 1.05, 2.9, 7), '#5a5648', (g) => g.rotateX(ahead).scale(1, 0.75, 1).translate(0, 0.28, -0.45), { plate: 0.7 }),
     part(ball(0.2), '#ffa531', at(0.62, 0.35, 1.06), lit),
-    part(box(0.9, 0.5, 0.04), rust, at(-0.45, 0.35, 3.41), { plate: 0.2 }),
-    part(box(0.04, 0.7, 0.9), rust, at(0.96, 0.45, 2.3), { plate: 0.2 }),
-    part(box(0.04, 0.5, 0.7), rust, at(-0.96, 0.6, 2.7), { plate: 0.2 }),
-    part(box(0.8, 0.04, 0.6), rust, at(0.1, 1.49, 2.4), { plate: 0.2 }),
+    part(box(0.9, 0.5, 0.12), rust, at(-0.45, 0.45, 3.44), { plate: 0.2 }),
+    part(box(0.14, 0.7, 0.9), rust, at(0.98, 0.45, 2.3), { plate: 0.2 }),
+    part(box(0.14, 0.5, 0.7), rust, at(-0.98, 0.6, 2.7), { plate: 0.2 }),
+    part(box(0.8, 0.12, 0.6), rust, at(0.1, 1.5, 2.4), { plate: 0.2 }),
   )
   for (const x of [-1, 1])
     list.push(
@@ -616,11 +616,11 @@ function hospital() {
     list = []
   list.push(
     part(turned([[0.02, 4.4], [0.36, 4.2], [0.66, 3.5], [0.8, 2.5], [0.8, -2.4], [0.66, -3.2], [0.4, -3.6], [0.02, -3.65]], 40), white, (g) => g.rotateX(ahead), { plate: 0.36 }),
-    part(turned([[0.82, 0.3], [0.84, 0.25], [0.84, -0.25], [0.82, -0.3]], 40), green, (g) => g.rotateX(ahead).translate(0, 0, 2.2), { plate: 0.3 }),
-    part(turned([[0.82, 0.16], [0.84, 0.12], [0.84, -0.12], [0.82, -0.16]], 40), green, (g) => g.rotateX(ahead).translate(0, 0, -1.9), { plate: 0.3 }),
+    part(turned([[0.76, 0.32], [0.89, 0.27], [0.89, -0.27], [0.76, -0.32]], 40), green, (g) => g.rotateX(ahead).translate(0, 0, 2.2), { plate: 0.3 }),
+    part(turned([[0.76, 0.18], [0.89, 0.14], [0.89, -0.14], [0.76, -0.18]], 40), green, (g) => g.rotateX(ahead).translate(0, 0, -1.9), { plate: 0.3 }),
     part(turned([[2.05, 0.42], [2.5, 0.42], [2.58, 0.32], [2.58, -0.32], [2.5, -0.42], [2.05, -0.42], [2.05, 0.42]], 64), white, (g) => g.rotateX(ahead).translate(0, 0, 0.2), { plate: 0.34 }),
-    part(turned([[2.59, 0.1], [2.61, 0.08], [2.61, -0.08], [2.59, -0.1]], 64), green, (g) => g.rotateX(ahead).translate(0, 0, 0.2)),
-    part(ball(0.4), '#7fb6c9', (g) => g.scale(1, 0.7, 1.5).translate(0, 0.52, 3), { plate: 0.14 }),
+    part(turned([[2.54, 0.13], [2.66, 0.1], [2.66, -0.1], [2.54, -0.13]], 64), green, (g) => g.rotateX(ahead).translate(0, 0, 0.2)),
+    part(ball(0.42), '#7fb6c9', (g) => g.scale(1, 0.75, 1.5).translate(0, 0.62, 3), { plate: 0.14 }),
     part(tube(0.03, 0.03, 0.9, 6), dark, at(0, 1.2, -2.6)),
     part(ball(0.12), '#8fffd8', at(0, 1.7, -2.6), beacon),
   )
@@ -628,9 +628,9 @@ function hospital() {
     list.push(part(tube(0.17, 0.17, 1.4, 14), dark, (g) => g.translate(0, 1.4, 0.2).rotateZ((i * Math.PI) / 2 + Math.PI / 4), { plate: 0.18 }))
     list.push(part(ball(0.13), '#8fffd8', (g) => g.translate(0, 2.62, 0.2).rotateZ((i * Math.PI) / 2 + Math.PI / 4), beacon))
   }
-  for (let i = 0; i < 40; i++) list.push(part(box(0.2, 0.14, 0.05), '#ffe9bd', (g) => g.translate(0, 2.3, 0.64).rotateZ((i * Math.PI) / 20 + 0.08), lit))
+  for (let i = 0; i < 40; i++) list.push(part(box(0.2, 0.14, 0.05), '#ffe9bd', (g) => g.translate(0, 2.3, 0.68).rotateZ((i * Math.PI) / 20 + 0.08), lit))
   for (const x of [-1, 1]) {
-    for (let i = 0; i < 12; i++) if (i < 4 || i > 6) list.push(part(box(0.05, 0.12, 0.2), '#ffe9bd', at(x * 0.8, 0.12, 2.9 - i * 0.44), lit))
+    for (let i = 0; i < 12; i++) if (i < 4 || i > 6) list.push(part(box(0.05, 0.12, 0.2), '#ffe9bd', at(x * 0.86, 0.12, 2.9 - i * 0.44), lit))
     list.push(part(box(0.9, 0.14, 0.7), dark, at(x * 0.9, -0.1, -2.7), { plate: 0.2 }))
     engine(list, x * 1.4, -0.1, -2.8, 0.95, white)
   }
@@ -652,7 +652,7 @@ function convoy() {
       part(ball(0.1), '#7dffb0', at(1.05, 0, -0.8 * long), beacon),
     ]
     for (const x of [-0.42, 0.42]) engine(parts, x, -0.1, -1.55 * long, 0.62, trim)
-    for (let i = 0; i < 4; i++) for (const x of [-1, 1]) parts.push(part(box(0.05, 0.1, 0.14), '#ffe2a0', at(x * 0.68, 0.1, 0.5 - i * 0.36), lit))
+    for (let i = 0; i < 4; i++) for (const x of [-1, 1]) parts.push(part(box(0.05, 0.1, 0.14), '#ffe2a0', at(x * 0.72, 0.1, 0.5 - i * 0.36), lit))
     return parts
   }
   // The largest one leads, with tanks on its back.
