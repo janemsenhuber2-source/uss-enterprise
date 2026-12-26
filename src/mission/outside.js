@@ -6,6 +6,7 @@ import { createJet, fire } from './jets.js'
 import { createBarrier } from './barrier.js'
 import { createWards } from './wards.js'
 import { createPhaser } from './phaser.js'
+import { createHull } from './hull.js'
 import { createSalvo } from './salvo.js'
 import { createSmoke } from './smoke.js'
 import { createIce, revealed } from './ice.js'
@@ -240,6 +241,7 @@ export function createOutside(scene) {
   let cutterAge = 9,
     cut = null
   const salvo = createSalvo({ keep, onGlass, clip })
+  const deck = createHull({ keep, onGlass, clip })
   const covers = Array.from({ length: 4 }, () => beam('#5fd4ff', 0.16))
 
   // 0 is an explosion, 1 the target bracket, 2 a ripple on the shields.
@@ -676,6 +678,7 @@ export function createOutside(scene) {
         locate(state.contacts.find((c) => c.id === aimed.id) || aimed, state.yaw, sky, out)
         if (stop) out.addScaledVector(point.set(0, -3.4, -26).sub(out).normalize(), stop)
       }, aimed?.kind === 'foundry', hidden, reduced)
+      const smoldering = deck.update(dt, state.hull, hidden, reduced)
       salvo.update(
         dt,
         state.shots,
@@ -700,7 +703,7 @@ export function createOutside(scene) {
         u.age.value = l.t
         locate(l.at, l.at.bow ? 0 : state.yaw, sky, u.at ? u.at.value : l.mesh.position)
       }
-      return !hidden && (state.contacts.length > 0 || live.length > 0 || glowing || !!trip || ice.active || weather.amount > 0 || gun.busy || salvo.busy || cutter.visible)
+      return smoldering || !hidden && (state.contacts.length > 0 || live.length > 0 || glowing || !!trip || ice.active || weather.amount > 0 || gun.busy || salvo.busy || cutter.visible)
     },
   }
 }

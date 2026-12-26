@@ -45,6 +45,7 @@ npm run dev
 | The ship's own shields, seen from the bridge | `src/mission/barrier.js` |
 | The shells a Guardian puts around others | `src/mission/wards.js` |
 | What the opponents fire: shots per kind of ship, the lance of the Veil | `src/mission/salvo.js` |
+| Burns on the hull ahead of the window | `src/scars.js` (drawn in `src/space.js`), `src/mission/hull.js` |
 | The phasers of the ship and their impact | `src/mission/phaser.js` |
 | Smoke and sparks of damaged opponents | `src/mission/smoke.js` |
 | Engine plumes: where each model has its nozzles, and their shader | `src/mission/jets.js` |

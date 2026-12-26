@@ -1,3 +1,4 @@
+import { scars, scarred, scarring } from './scars.js'
 import * as THREE from 'three'
 import driveField from './drive.glsl?raw'
 import { voyage } from './voyage.js'
@@ -125,6 +126,8 @@ const fragmentShader = /* glsl */ `
     return 1. - smoothstep(width-aa,width+aa,abs(distanceToLine));
   }
 
+  ${scarring}
+
   // The shallow forward saucer slopes away from the bridge. Intersect the
   // deck in world units so the bow moves against the stars when leaning in.
   vec3 saucer(vec3 sky, vec3 ray) {
@@ -204,6 +207,7 @@ const fragmentShader = /* glsl */ `
     brass+=stripe(abs(a)-.173,.0011)*stripe(fract(layer*.333)-.5,.41);
     plating=mix(plating,vec3(.71,.47,.209)*(.65+.32*smoothstep(13.,49.,radial)),brass*.78*protect);
 
+    if(scarred>0) plating=burned(plating,hit);
     float hull = 1.-smoothstep(69.65,70.,radial);
     plating+=spill*(.09+.35*smoothstep(10.,72.,radial)+.32*spec);
     vec3 col = mix(sky,plating,hull);
@@ -349,6 +353,8 @@ export function makeSpace(width, height) {
   bow.value.anisotropy = 8
   const material = new THREE.ShaderMaterial({
     uniforms: {
+      scars,
+      scarred,
       bow,
       flight,
       heading,
