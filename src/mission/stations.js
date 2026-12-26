@@ -3,7 +3,7 @@ import * as T from 'three'
 import { german, keyName, relabel, t as say } from '../language.js'
 import { createAlarm } from '../alarm.js'
 import { battleSound, missionSound, sampleVolume, setVolume } from '../sound.js'
-import { feeding, arc, blastRange, createEncounter, groups, drills, levels, objective, phaserRange, quirks, refits, sectorSize } from './encounter.js'
+import { feeding, arc, blastRange, createEncounter, groups, drills, levels, objective, phaserRange, quirks, reading, refits, sectorSize } from './encounter.js'
 import { calls, favors } from './calls.js'
 import { advise } from './guide.js'
 import { adviceTexts } from './advice.js'
@@ -525,19 +525,22 @@ export function createStations(scene, room, ui, warp, reduced) {
       }
     if (station === 'helm') write(speed, Math.round(state.throttle * 100) + '%')
     if (station === 'science') {
-      tuner.hidden = signal.hidden = !tuning
+      const probing = !tuning && !!c && c.scan < 1
+      tuner.hidden = !tuning && !probing
+      signal.hidden = !tuning
       for (const b of tools.querySelectorAll('button')) {
         const tune = b === down || b === up
         b.hidden = b === scan ? tuning : b === beam ? !beaming : tune ? !tuning || beaming : !tuning
       }
       write(tools.lastChild.firstChild, say(state.shieldsUp ? 'Lower shields' : 'Raise shields'))
+      write(scan.firstChild, say(state.scanning && probing ? 'Let go in the field' : 'Hold to scan'))
       scan.disabled = !c || c.scan >= 1
       scan.style.setProperty('--charge', c?.scan || 0)
       const { half } = groups[state.group]
-      tuner.firstChild.style.left = (beaming ? state.lock : state.carrier) * 100 + '%'
-      tuner.firstChild.style.width = beaming ? half * 200 + '%' : ''
-      tuner.lastChild.style.left = (beaming ? state.pattern : state.tune) * 100 + '%'
-      tuner.classList.toggle('locked', beaming && (state.beaming > 0 || Math.abs(state.pattern - state.lock) <= half))
+      tuner.firstChild.style.left = (beaming ? state.lock : probing ? state.field : state.carrier) * 100 + '%'
+      tuner.firstChild.style.width = beaming ? half * 200 + '%' : probing ? reading(c).half * 200 + '%' : ''
+      tuner.lastChild.style.left = (beaming ? state.pattern : probing ? state.sweep : state.tune) * 100 + '%'
+      tuner.classList.toggle('locked', probing ? state.scanning && Math.abs(state.sweep - state.field) <= state.width : beaming && (state.beaming > 0 || Math.abs(state.pattern - state.lock) <= half))
       tuner.classList.toggle('lost', beaming && state.jam > 0)
       if (beaming) {
         beam.disabled = state.shieldsUp || state.jam > 0 || state.beaming > 0
@@ -736,6 +739,7 @@ export function createStations(scene, room, ui, warp, reduced) {
     lance: () => 'Lance charging · Hit it now',
     broken: () => 'Lance broken off',
     scanned: (e) => 'Scan complete · ' + e.contact.name,
+    clean: () => 'Clear reading',
     echo: () => 'False echo · Only ice',
     clear: () => (state.mission === 3 && !state.patrolling ? 'The Veil is beaten' : 'All opponents beaten'),
     refit: (e) => 'Refit installed · ' + refits[e.id].title,

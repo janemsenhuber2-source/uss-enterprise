@@ -3,7 +3,7 @@ import { fit } from '../src/mission/textsize.js'
 import { adviceTexts, counsel, tally } from '../src/mission/advice.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { objective, createEncounter, drills, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
+import { objective, createEncounter, drills, reading, HOME, SITE, holdRange, missions, quirks } from '../src/mission/encounter.js'
 import { calls, favors } from '../src/mission/calls.js'
 import { advise, guideTexts } from '../src/mission/guide.js'
 import { farewells, summary } from '../src/mission/finale.js'
@@ -836,4 +836,36 @@ assert(fit(1.3, 1920, 950) === 1.3 && fit(1.3, 320, 568, true) === 1 && fit(1.3,
   assert.deepEqual(state, before)
   game.update(step, { system: 5, running: false, station: null })
   assert(state.stage === 'combat' && state.contacts.length === before.contacts.length, 'The fight goes on')
+}
+// Letting go of the scan in the marked field is faster, and missing it costs
+// nothing. Only false echoes tremble.
+{
+  const measure = (kind, skill) => {
+    const game = createEncounter(seeded(31))
+    game.resume({ mission: 4, patrolling: true, rounds: 1 })
+    game.practice(kind)
+    const { state } = game,
+      c = state.contacts.at(-1)
+    game.choose(c.id)
+    state.power.shields = 4
+    let t = 0,
+      up = 0
+    for (; c.scan < 1 && t < 20; t += step) {
+      c.cool = 99
+      const inside = Math.abs(state.sweep - state.field) < state.width * 0.6
+      if (state.scanning && skill === 'good' && inside) up = 0.2
+      if (state.scanning && skill === 'poor' && state.sweep > 0.15 && !inside && Math.abs(state.sweep - state.field) > state.width) up = 0.2
+      state.scanning = (up -= step) <= 0
+      game.update(step, { system: 0, running: false, station: 'science' })
+    }
+    return t
+  }
+  const pace = {}
+  for (const kind of ['drones', 'dart', 'guardian', 'gunner', 'veil', 'foundry']) {
+    const [plain, good] = [measure(kind), measure(kind, 'good')]
+    pace[kind] = plain.toFixed(1) + '/' + good.toFixed(1)
+    assert(plain < 4.5 && good < plain * 0.85 && good > plain * 0.35, kind + ' ' + pace[kind])
+  }
+  console.log('Scans, held and with clear readings:', JSON.stringify(pace))
+  assert(reading({ kind: 'echo' }).shake && !reading({ kind: 'echo', real: true }).shake)
 }

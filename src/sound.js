@@ -303,6 +303,7 @@ const voices = {
   alert: [0, 0.62, 1.24].map((at) => ['triangle', 392, 587, 0.09, at, 0.46]),
   raised: [['sine', 180, 520, 0.09, 0, 0.45]],
   lowered: [['sine', 480, 170, 0.08, 0, 0.4]],
+  clean: [['sine', 1175, 1319, 0.04, 0, 0.1]],
   charged: [['sine', 880, 990, 0.025, 0, 0.12]],
   scanned: [['sine', 660, 660, 0.06, 0, 0.11], ['sine', 990, 990, 0.06, 0.13, 0.2]],
   echo: [['triangle', 330, 220, 0.06, 0, 0.3]],
@@ -355,7 +356,7 @@ const voices = {
 // Measured against the bridge ambience with tests/mission-audio.mjs.
 const lift = {
   radio: 2.8,
-  refit: 1.8, phaser: 3, bolt: 2.4, shield: 1.4, miss: 3.5, alert: 2, raised: 1.8, lowered: 1.8, charged: 5.6, scanned: 2.6, echo: 2.2,
+  refit: 1.8, phaser: 3, bolt: 2.4, shield: 1.4, miss: 3.5, alert: 2, raised: 1.8, lowered: 1.8, charged: 5.6, scanned: 2.6, clean: 4.8, echo: 2.2,
   vanish: 1.9, reveal: 1.9, exposed: 1.9, lance: 2, broken: 2, struck: 1.5, order: 2.8, power: 2, clear: 2.2, success: 2,
 }
 // Cues and the sound of a fight share one limiter, so a volley, a hit and an

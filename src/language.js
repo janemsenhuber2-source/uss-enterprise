@@ -130,7 +130,7 @@ const de = {
   // Consoles
   'Hull': 'Hülle', 'Down': 'Aus', 'Go to': 'Zu:', 'Tactical, front right': 'Taktik, vorn rechts', 'Helm, front left': 'Steuer, vorn links',
   'Left': 'Links', 'Right': 'Rechts', 'Slower': 'Langsamer', 'Faster': 'Schneller', 'To Tactical': 'Zur Taktik', 'To Helm': 'Zum Steuer',
-  'Fire phasers': 'Phaser feuern', 'Raise shields': 'Schilde hoch', 'Lower shields': 'Schilde runter', 'Hold to scan': 'Halten: Scan',
+  'Fire phasers': 'Phaser feuern', 'Raise shields': 'Schilde hoch', 'Lower shields': 'Schilde runter', 'Hold to scan': 'Halten: Scan', 'Let go in the field': 'Im Feld loslassen', 'Clear reading': 'Klare Messung',
   'Tune down': 'Tiefer', 'Tune up': 'Höher', 'No target': 'Kein Ziel', 'Out of range': 'Zu weit weg', 'Turn right': 'Rechts drehen', 'Turn left': 'Links drehen',
   'Engines': 'Antrieb', 'Weapons': 'Waffen', 'Speed and turning': 'Tempo und Wendigkeit', 'Protection and recovery': 'Schutz und Erholung', 'Phaser charging': 'Phaser laden schneller',
   'Six units of reactor power. Two is normal.': 'Sechs Einheiten Reaktorenergie. Zwei sind normal.',
@@ -172,7 +172,7 @@ const de = {
   'Bring the data home': 'Bring die Daten heim', 'Kestrel 9 is transmitting again. Set a course to Sol.': 'Kestrel 9 sendet wieder. Setz Kurs auf Sol.',
   'Mission complete': 'Mission erfüllt', 'The survey data reached Sol. A distress call is waiting.': 'Die Messdaten haben Sol erreicht. Ein Notruf wartet.',
   'Answer the distress call': 'Folge dem Notruf', 'The freighter Marigold lost power near an ice moon. Set a course to Neris.': 'Der Frachter Marigold treibt ohne Strom an einem Eismond. Setz Kurs auf Neris.',
-  'Find the Marigold': 'Finde die Marigold', 'The ice throws false echoes. Scan the contacts until one answers as a freighter.': 'Das Eis wirft falsche Echos. Scanne die Kontakte, bis sich einer als Frachter meldet.',
+  'Find the Marigold': 'Finde die Marigold', 'The ice throws false echoes. Scan the contacts. If the marked field trembles, it is only ice.': 'Das Eis wirft falsche Echos. Scanne die Kontakte. Zittert das markierte Feld, ist es nur Eis.',
   'Reach the freighter': 'Flieg zum Frachter', 'Turn toward the Marigold and close to 1.5 km. The ship brakes by itself.': 'Dreh dich zur Marigold und flieg auf 1,5 km heran. Das Schiff bremst von selbst.',
   'Cover the Marigold': 'Schirme die Marigold ab', 'Raise the shields and set their power to 4 to stretch them around the freighter.': 'Schilde hoch und Schildenergie auf 4, dann reichen sie um den Frachter herum.',
   'Protect the Marigold': 'Beschütze die Marigold', 'Drones want the cargo. Hold them off until it is safe to restart the freighter.': 'Drohnen wollen die Ladung. Halte sie auf, dann bringt ihr den Frachter wieder in Gang.',

@@ -28,7 +28,7 @@ export const missions = {
 const goals = {
   survey: { station: 'science', title: 'Scan the buoy', text: 'Select Kestrel 9 and hold the scan until the reading is complete.' },
   restore: { station: 'science', title: 'Restore the signal', text: 'Lower the shields. Keep the tuner on the drifting carrier signal.' },
-  search: { station: 'science', title: 'Find the Marigold', text: 'The ice throws false echoes. Scan the contacts until one answers as a freighter.' },
+  search: { station: 'science', title: 'Find the Marigold', text: 'The ice throws false echoes. Scan the contacts. If the marked field trembles, it is only ice.' },
   power: { station: 'engineering', title: 'Cover the Marigold', text: 'Raise the shields and set their power to 4 to stretch them around the freighter.' },
   transfer: { station: 'engineering', title: 'Start their reactor', text: 'Send power across in bursts. Let go before the line overheats.' },
   observe: { station: 'science', title: 'Scan Halden Post', text: 'Something is feeding on the station. Hold the scan to find out what.' },
@@ -113,6 +113,23 @@ export const groups = [
   { size: 3, half: 0.115 },
   { size: 2, half: 0.1 },
 ]
+// While a scan runs, a line sweeps across the band. Letting go inside the
+// marked field brings a clear reading. Everything out there answers in its own
+// way: seconds for one pass, half the width of the field, and how the field
+// drifts or trembles.
+export const readings = {
+  still: { pass: 1.5, half: 0.13 },
+  echo: { pass: 1.5, half: 0.13, shake: 0.05 },
+  drone: { pass: 1.15, half: 0.11 },
+  dart: { pass: 0.8, half: 0.11 },
+  guardian: { pass: 1.4, half: 0.08 },
+  gunner: { pass: 1.6, half: 0.1 },
+  veil: { pass: 1.2, half: 0.1, drift: 0.16 },
+  foundry: { pass: 1.7, half: 0.1, drift: 0.1 },
+}
+// The real freighter answers calmly. Only ice makes the field tremble.
+export const reading = (c) => (c.kind === 'echo' && c.real ? readings.still : readings[c.role] || readings[c.kind] || readings.still)
+export const clearGain = 0.4
 // How hard a hit lands. Everything else stays the same on every level.
 export const levels = { relaxed: 0.6, normal: 1, hard: 1.3 }
 // On patrol every system bends the rules of a fight in its own way, by its
@@ -170,6 +187,11 @@ export function createEncounter(random = Math.random) {
     aim = 0,
     beat = 0,
     leaks = 0,
+    // The contact under the scanner, how long the key is down, and the middle
+    // of the field before it moves.
+    probe = null,
+    since = 0,
+    base = 0.6,
     fight = tally(),
     system = HOME,
     // The real story and its system, set aside for practice or a replay.
@@ -233,6 +255,10 @@ export function createEncounter(random = Math.random) {
     tune: 0.5,
     tuneInput: 0,
     carrier: 0.5,
+    // The scan: where the line is, where its field sits, and how wide it is.
+    sweep: 0,
+    field: 0.5,
+    width: 0,
     signal: 0,
     // The power line to the freighter: how much flows, how hot it is, and how
     // many seconds it stays shut after it tripped.
@@ -880,6 +906,30 @@ export function createEncounter(random = Math.random) {
     }
     state.shots = state.shots.filter((s) => !s.done)
   }
+  // Moves the line of the scanner. True when the key was let go in the field.
+  function focus(dt, c) {
+    if (c?.id !== probe) {
+      probe = c?.id ?? null
+      since = state.sweep = 0
+      base = 0.6
+    }
+    if (!c) return false
+    const { pass, half, drift = 0, shake = 0 } = reading(c)
+    state.width = half
+    state.field = base + drift * Math.sin(clock * 1.7) + shake * Math.sin(clock * 23) * Math.sin(clock * 7)
+    if (state.scanning) {
+      since += dt
+      // There and back again, for as long as the key is held.
+      const way = (since / pass) % 2
+      state.sweep = way > 1 ? 2 - way : way
+      return false
+    }
+    const hit = since > 0 && Math.abs(state.sweep - state.field) <= half
+    // The next field sits somewhere else, but never right at the start.
+    if (hit) base = 0.42 + 0.36 * ((clock * 3.7) % 1)
+    since = state.sweep = 0
+    return hit
+  }
   function scan(dt, station) {
     // Crew at the scanner look at the buoy first, not at the debris.
     if (station !== 'science' && state.orders.scan && (state.stage === 'survey' || state.stage === 'observe')) state.selected = goal()?.id ?? null
@@ -902,8 +952,10 @@ export function createEncounter(random = Math.random) {
     if (feeding(state.stage)) return feed(dt, station)
     if (state.stage === 'beam') return transport(dt)
     const manned = station === 'science'
-    if (!(manned ? state.scanning : state.orders.scan) || !c || c.scan >= 1) return
-    c.scan = Math.min(1, c.scan + ((manned ? dt : dt * 0.5 * (1 + 0.25 * state.refit.crew)) / (hostile(c) ? 2.2 : c.kind === 'echo' ? 3 : 4.5)) * (state.shieldsUp ? 0.6 : 1) * quirk('scan'))
+    const clear = focus(dt, manned && c && c.scan < 1 ? c : null)
+    if (!clear && (!(manned ? state.scanning : state.orders.scan) || !c || c.scan >= 1)) return
+    if (clear) emit('clean')
+    c.scan = Math.min(1, c.scan + (clear ? clearGain : ((manned ? dt : dt * 0.5 * (1 + 0.25 * state.refit.crew)) / (hostile(c) ? 2.2 : c.kind === 'echo' ? 3 : 4.5))) * (state.shieldsUp ? 0.6 : 1) * quirk('scan'))
     if (c.scan < 1) return
     if (c.kind === 'veil') {
       // Scanning in the open marks the weak point, scanning the trail exposes it.
