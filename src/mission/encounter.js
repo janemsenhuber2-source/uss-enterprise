@@ -80,6 +80,8 @@ export const refits = {
   plating: { title: 'Shields', text: 'Take 12% less damage' },
   crew: { title: 'Crew', text: 'Work 25% faster' },
 }
+// How hard a hit lands. Everything else stays the same on every level.
+export const levels = { relaxed: 0.6, normal: 1, hard: 1.3 }
 // What may turn up once a system is clear.
 export const surprises = ['pod', 'cache', 'storm']
 export function createEncounter(random = Math.random) {
@@ -91,6 +93,7 @@ export function createEncounter(random = Math.random) {
     system = HOME
   const state = {
     stage: 'depart',
+    level: 'normal',
     // Where the mission picks up again after a retreat or a defeat.
     mission: 1,
     checkpoint: 'survey',
@@ -335,6 +338,7 @@ export function createEncounter(random = Math.random) {
   }
   function hurt(blow = 14) {
     lastHit = 0
+    blow *= levels[state.level]
     const force = blow * (1 - 0.12 * state.refit.plating) * (1.3 - 0.15 * state.power.shields)
     if (state.shieldsUp && state.shield > 0) {
       const spill = Math.max(0, force - state.shield)

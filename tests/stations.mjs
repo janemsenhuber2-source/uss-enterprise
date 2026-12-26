@@ -139,6 +139,16 @@ await sit('Helm')
 assert.match(await page.locator('#readout').innerText(), /^Distance 8\.0 km of 26 km\. Turn (left|right)$/)
 await step(2)
 assert.equal(await page.locator('#radio.on b').innerText(), 'Engineering', 'The crew comments on the new scene')
+// The difficulty is a choice that lasts beyond the story.
+await page.evaluate(() => document.querySelector('#level button:last-child').click())
+assert.equal((await state()).level, 'hard')
+assert.equal(await page.evaluate(() => localStorage.getItem('first-light.level')), 'hard')
+await page.evaluate(() => {
+  window.tour.stations.game.reset()
+  window.tour.stations.game.resume({ mission: 4 })
+  document.querySelectorAll('#level button')[1].click()
+})
+assert.equal((await state()).level, 'normal')
 // The logbook keeps the best time and ignores a slower one.
 const finish = (time) => page.evaluate((time) => {
   const { state } = window.tour.stations.game

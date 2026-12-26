@@ -9,6 +9,7 @@ const de = {
   'Night watch': 'Nachtwache', 'Fewer console sounds': 'Weniger Konsolentöne', 'Active bridge': 'Volle Besetzung',
   'The main menu starts a new visit at Sol. Your mission is kept.': 'Im Hauptmenü beginnt ein neuer Besuch in Sol. Deine Mission bleibt erhalten.',
   'Start missions over': 'Missionen neu beginnen',
+  'Difficulty': 'Schwierigkeit', 'Relaxed': 'Entspannt', 'Normal': 'Normal', 'Hard': 'Schwer',
   'Logbook': 'Logbuch', 'The buoy at Asterion': 'Die Boje bei Asterion', 'The Marigold': 'Die Marigold', 'Systems cleared in a row': 'Systeme in Folge geräumt', 'New best time': 'Neue Bestzeit',
   // Radio
   'Kestrel 9 has power, but it does not say a word.': 'Kestrel 9 hat Strom, sagt aber kein Wort.',

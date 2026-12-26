@@ -608,3 +608,32 @@
   font-weight: 600;
   color: #9adcff;
 }
+
+#level {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+  text-align: left;
+}
+#level > span {
+  grid-column: 1 / -1;
+  padding: 0 14px;
+  font-size: 13px;
+  color: #acbfd5;
+}
+#pauseMenu #level button {
+  margin: 0;
+  min-height: 40px;
+  padding: 0 4px;
+  font-size: 14px;
+  background: #13263a;
+  border: 1px solid #add9ff2e;
+}
+#pauseMenu #level button:hover {
+  background: #1c3850;
+}
+#pauseMenu #level button[aria-pressed='true'] {
+  border-color: #7fd4ff;
+  background: #1f4c6b;
+}

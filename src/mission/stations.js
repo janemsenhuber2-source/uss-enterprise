@@ -2,7 +2,7 @@ import './stations.css'
 import * as T from 'three'
 import { german, keyName, t as say } from '../language.js'
 import { missionSound } from '../sound.js'
-import { arc, blastRange, createEncounter, objective, phaserRange, refits, surprises } from './encounter.js'
+import { arc, blastRange, createEncounter, levels, objective, phaserRange, refits, surprises } from './encounter.js'
 import { createOutside } from './outside.js'
 import { createRadio } from './radio.js'
 
@@ -512,6 +512,29 @@ export function createStations(scene, ui, warp, reduced) {
     el('details', { id: 'logbook' }, el('summary', { text: say('Logbook') }),
       el('dl', {}, ...entries.flatMap(({ label, value }) => [el('dt', { text: say(label) }), value]), el('dt', { text: say('Systems cleared in a row') }), longest)),
   )
+  const scale = el('div', { id: 'level', role: 'group', 'aria-label': say('Difficulty') }, el('span', { text: say('Difficulty') }))
+  const steps = Object.keys(levels).map((id) => {
+    const b = el('button', { type: 'button', text: say(id[0].toUpperCase() + id.slice(1)), onclick: () => grade(id) })
+    scale.append(b)
+    return { id, b }
+  })
+  document.getElementById('pauseNightWatch').before(scale)
+  function grade(id) {
+    state.level = Object.hasOwn(levels, id) ? id : 'normal'
+    for (const s of steps) s.b.setAttribute('aria-pressed', String(s.id === state.level))
+    try {
+      localStorage.setItem('first-light.level', state.level)
+    } catch {
+      // Without storage the choice lasts for this visit.
+    }
+  }
+  let wanted = null
+  try {
+    wanted = localStorage.getItem('first-light.level')
+  } catch {
+    // Start on normal.
+  }
+  grade(wanted)
   function chronicle() {
     for (const { mission, value } of entries) value.textContent = records.times[mission] ? clock(records.times[mission]) : '–'
     longest.textContent = records.streak || '–'
